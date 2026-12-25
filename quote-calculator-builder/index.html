@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Quote Calculator Builder: Copy-Paste HTML Embed</title>
+<meta name="description" content="Build a price calculator, test it, and copy one self-contained HTML block. No signup, no monthly fee, no external scripts.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+[hidden]{display:none!important}
+.studio{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);align-items:start}
+.studio>*{min-width:0}
+@media(min-width:860px){.studio{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.out{order:2;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.campo-editor{margin-bottom:14px}
+.mini{display:flex;flex-wrap:wrap;gap:8px}.mini .btn{padding:6px 14px;font-size:.85rem}
+#code{font-family:var(--mono);font-size:.75rem}
+input[type=color]{height:44px;padding:4px}
+.cap{width:100%;max-width:420px;border:1px solid var(--linea);border-radius:var(--radio)}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/quote-calculator-builder/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Free Quote Calculator Builder: Copy-Paste HTML Embed">
+<meta property="og:description" content="Build a price calculator, test it, and copy one self-contained HTML block. No signup, no monthly fee, no external scripts.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/quote-calculator-builder/">
+</head>
+<body>
+<header class="contenedor hero" style="padding:28px 0 12px">
+<h1>Free quote calculator builder for your website</h1>
+<p class="bajada">Set your prices, try the result, copy one block of HTML. No signup, no monthly fee, no external scripts, no credit line.</p>
+<div class="acciones">
+<button type="button" class="btn btn-secundario" data-template="painting">Painting example</button>
+<button type="button" class="btn btn-secundario" data-template="cleaning">Cleaning example</button>
+<button type="button" class="btn btn-secundario" data-template="fencing">Fencing example</button>
+<button type="button" class="btn btn-secundario" data-template="blank">Start blank</button>
+<button type="button" class="btn btn-secundario" id="undo" hidden>Undo</button>
+</div>
+<p id="msg" class="pequeno tenue" role="status">Example loaded. The prices are made up: replace them with yours.</p>
+</header>
+<main class="contenedor studio">
+<div class="out">
+<div id="preview"></div>
+<p id="nocontact" class="nota">Add your email or WhatsApp number under "Your business" so visitors can send you the quote. Without one they only get "Copy details".</p>
+<div class="acciones">
+<button type="button" class="btn" id="copy">Copy HTML block</button>
+<button type="button" class="btn btn-secundario" id="testpage">Download test page</button>
+</div>
+<details id="codebox"><summary>See the code</summary><textarea id="code" rows="10" readonly aria-label="HTML block"></textarea></details>
+</div>
+<div>
+<h2>1. Your questions and prices</h2>
+<div id="fields"></div>
+<div class="fila">
+<div class="campo"><label for="newtype">New field type</label><select id="newtype"><option value="number">Number × price per unit</option><option value="area">Length × width × price</option><option value="choice">Drop-down options</option><option value="check">Yes / no extra</option></select></div>
+<div class="campo"><button type="button" class="btn btn-secundario" id="add">Add field</button></div>
+</div>
+<h2>2. Your business</h2>
+<div id="general"></div>
+<h2>3. Save or move your calculator</h2>
+<p class="pequeno">Your work is saved in this browser. To move it to another computer, export the file, or paste a block you copied before.</p>
+<div class="acciones"><button type="button" class="btn btn-secundario" id="export">Export settings (.json)</button></div>
+<div class="campo"><label for="file">Import a settings file or a test page</label><input type="file" id="file" accept=".json,.html,.txt"></div>
+<div class="campo"><label for="pasted">Or paste an old block here</label><textarea id="pasted" rows="3"></textarea></div>
+<div class="acciones"><button type="button" class="btn btn-secundario" id="paste">Load pasted block</button></div>
+</div>
+</main>
+
+<section class="estrecho">
+<h2>How the price is calculated</h2>
+<ol>
+<li>Start with the base price.</li>
+<li>Apply your fields from top to bottom. A number adds value × price per unit. An area adds length × width × price. An option or extra adds (+150) or multiplies (x1.2) everything above it.</li>
+<li>Take the total minus and plus your range percentage, then round both ends.</li>
+<li>Neither end can be lower than your minimum job price.</li>
+</ol>
+<p>Order matters. Put extras that should not be multiplied below the multipliers. Example: 800 sq ft × $2 = $1,600, two coats x1.45 = $2,320, trim +$250 = $2,570. With a 10% range rounded to 5, visitors see $2,315 to $2,825.</p>
+<h2>Add it to your site</h2>
+<ul class="limpia">
+<li><b>Plain HTML:</b> paste the block where the calculator should appear, inside &lt;body&gt;.</li>
+<li><b>WordPress (self-hosted):</b> add a Custom HTML block and paste. Your user needs the unfiltered_html permission (by default administrators and editors on a single site), or the script is removed on save. <a href="https://wordpress.org/documentation/article/custom-html/" rel="noopener">WordPress docs</a></li>
+<li><b>WordPress.com:</b> scripts need a paid plan with hosting features activated. <a href="https://wordpress.com/support/wordpress-editor/blocks/custom-html-block/" rel="noopener">WordPress.com docs</a></li>
+<li><b>Wix Editor:</b> Add Elements, Embed Code, Popular Embeds, Embed HTML, Enter Code. It runs inside a frame, so make the element tall enough. <a href="https://support.wix.com/en/article/wix-editor-embedding-a-site-or-a-widget" rel="noopener">Wix docs</a></li>
+<li><b>Squarespace:</b> Code block. JavaScript needs the Core, Plus or Advanced plan. <a href="https://support.squarespace.com/hc/en-us/articles/206543167-Code-blocks" rel="noopener">Squarespace docs</a></li>
+</ul>
+<p class="pequeno tenue">Platform rules checked on December 25, 2026 in the linked help pages. They change: verify the current version. The block was tested as a plain HTML page in Microsoft Edge on a computer; it has not been tested inside WordPress, Wix or Squarespace, or on a physical phone.</p>
+<h2>Limits you should know</h2>
+<ul class="limpia no">
+<li>Anyone who views your page source can read your prices and formula.</li>
+<li>It does not store leads. The email and WhatsApp buttons open the visitor's own app, and the visitor has to press send.</li>
+<li>No photo uploads, payments, booking or tax calculation.</li>
+<li>The result is an estimate. You decide the final quote.</li>
+</ul>
+<h2>Questions</h2>
+<details><summary>Is this quote calculator for a website really free?</summary><p>Yes. Build, copy and use the block, including on client sites. There is no view limit and no credit link.</p></details>
+<details><summary>How do I embed a price calculator in HTML?</summary><p>Press "Copy HTML block" and paste it into your page. The HTML, CSS and JavaScript are all inside the block.</p></details>
+<details><summary>Can I use it as a contractor estimate calculator widget?</summary><p>Yes. Start from the painting or fencing example, change the questions and set a minimum job price.</p></details>
+<details><summary>Does it give instant quotes to my visitors?</summary><p>The range updates as the visitor types. Sending it to you takes one more tap by email or WhatsApp.</p></details>
+<details><summary>Is there a monthly fee?</summary><p>No. The code lives on your page and does not call any server to work.</p></details>
+<details><summary>Will it clash with my theme?</summary><p>The calculator is drawn in an isolated shadow DOM, so your theme's styles for buttons and inputs do not reach inside it.</p></details>
+<details><summary>How do I change prices later?</summary><p>Paste your old block into "Load pasted block", edit, copy again and replace the block on your site.</p></details>
+<p><a data-par href="#">Rather not set it up yourself? Have the calculator installed and tested on your WordPress site.</a></p>
+</section>
+
+
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

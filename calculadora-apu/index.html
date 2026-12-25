@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora APU: precios unitarios a Excel con fórmulas</title>
+<meta name="description" content="Calcula un APU con equipo, mano de obra, materiales, transporte e indirectos y expórtalo a Excel, sin registrarte.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 26px 0 8px; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); }
+#app { padding-top: 10px; }
+#app .tarjeta { margin-bottom: 16px; }
+.btn.chico { padding: 8px 15px; font-size: .9rem; }
+.botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.precio-ahora { position: sticky; top: 0; z-index: 5; background: var(--tinta); color: #fff; border-radius: 12px; padding: 8px 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.precio-ahora b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.seccion { border-top: 1px solid var(--linea); padding-top: 14px; margin-top: 16px; }
+.seccion h3 { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.linea { display: grid; grid-template-columns: minmax(160px, 3fr) 1fr 1fr 1fr 90px 34px; gap: 8px; align-items: end; margin-bottom: 8px; }
+.linea.con-extra { grid-template-columns: minmax(150px, 3fr) 1fr 1fr 1fr 1fr 80px 34px; }
+.mini { display: block; margin: 0; min-width: 0; }
+.mini span { display: block; font-size: .72rem; font-weight: 600; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app input, #app select { padding: 7px 8px; }
+.costo { text-align: right; }
+.costo b { display: block; padding: 8px 0; font-variant-numeric: tabular-nums; }
+.quitar { border: 1.5px solid var(--linea); background: transparent; border-radius: 8px; height: 38px; width: 34px; cursor: pointer; font-size: 1.1rem; color: var(--gris); }
+.hm { display: grid; grid-template-columns: 1fr 80px 90px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.hm label { margin: 0; font-weight: 500; }
+.hm b, .fila-ind b { text-align: right; font-variant-numeric: tabular-nums; }
+select.anadir { max-width: 320px; border-style: dashed; }
+.fila-ind { display: grid; grid-template-columns: minmax(0, 1fr) 76px 16px 84px 34px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.barra-peso { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--linea); margin: 10px 0; }
+.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+#comparar td, #comparar th { white-space: nowrap; }
+#comparar td:first-child { white-space: normal; min-width: 180px; }
+tr.abierto td { background: var(--naranja-suave); }
+.enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--naranja-osc); text-decoration: underline; cursor: pointer; text-align: left; }
+#impreso { display: none; }
+@media (max-width: 700px) {
+  .linea, .linea.con-extra { grid-template-columns: repeat(6, 1fr); background: var(--crema); padding: 8px; border-radius: 10px; }
+  .linea .mini { grid-column: span 2; }
+  .linea .mini.desc { grid-column: 1 / -1; }
+  .linea .costo { grid-column: span 4; }
+  .linea.con-extra .costo { grid-column: span 3; }
+  .linea .quitar { grid-column: span 2; width: 100%; }
+  .linea.con-extra .quitar { grid-column: span 1; }
+  .fila-ind { grid-template-columns: minmax(0, 1fr) 62px 12px 58px 34px; gap: 5px; }
+  .hm { grid-template-columns: 1fr 66px 56px; }
+}
+@media print {
+  body > *:not(#impreso) { display: none !important; }
+  #impreso { display: block; }
+  #impreso table { margin-bottom: 12px; }
+}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/calculadora-apu/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Calculadora APU: precios unitarios a Excel con fórmulas">
+<meta property="og:description" content="Calcula un APU con equipo, mano de obra, materiales, transporte e indirectos y expórtalo a Excel, sin registrarte.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/calculadora-apu/">
+</head>
+<body>
+
+<header class="hero contenedor">
+  <h1>Calculadora APU: tu precio unitario, a Excel con fórmulas</h1>
+  <p class="tenue">Equipo, mano de obra, materiales, transporte e indirectos. Sin registro: tus datos no salen de este equipo.</p>
+</header>
+
+<main id="app" class="contenedor">
+  <p class="nota" id="esEjemplo">Estás viendo un <b>ejemplo</b> con precios inventados. Cambia cualquier número, o pulsa «Empezar en blanco».</p>
+  <div class="precio-ahora" role="status"><span>Precio unitario <span class="pequeno" id="porUn"></span></span><b id="total2">0.00</b></div>
+
+  <div class="tarjeta">
+    <label for="sel">Rubro abierto</label>
+    <select id="sel"></select>
+    <div class="botones">
+      <button type="button" class="btn chico" id="nuevo">Nuevo rubro</button>
+      <button type="button" class="btn btn-secundario chico" id="duplicar">Duplicar</button>
+      <button type="button" class="btn btn-secundario chico" id="borrar">Borrar</button>
+      <button type="button" class="btn btn-secundario chico" id="blanco">Empezar en blanco</button>
+      <button type="button" class="btn btn-secundario chico" id="verEjemplo">Cargar ejemplos</button>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="fila">
+      <div class="campo"><label for="cod">Código</label><input id="cod"></div>
+      <div class="campo" style="grid-column: span 2; min-width: 0"><label for="nom">Nombre del rubro</label><input id="nom" placeholder="Ej.: Hormigón simple f'c = 210"></div>
+      <div class="campo"><label for="un">Unidad</label><input id="un" placeholder="m3, m2, kg"></div>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="rend">Rendimiento</label><input id="rend" inputmode="decimal"></div>
+      <div class="campo"><label for="modo">Expresado en</label><select id="modo"><option value="uh">unidades por hora</option><option value="hu">horas por unidad</option><option value="ud">unidades por día</option></select></div>
+      <div class="campo" id="cajaJornada"><label for="jornada">Horas por jornada</label><input id="jornada" inputmode="decimal"></div>
+    </div>
+    <p class="pequeno tenue" id="conv" style="margin:0"></p>
+    <p class="nota pequeno" id="aviso" hidden style="margin:10px 0 0"></p>
+    <div id="secciones"></div>
+    <p class="pequeno tenue" style="margin-top:14px">El nombre, la unidad y el precio de un insumo son de la <b>lista única</b>: al cambiarlos, cambian en todos tus rubros.</p>
+  </div>
+
+  <div class="dos">
+    <div class="tarjeta">
+      <h3>Indirectos y utilidad</h3>
+      <p class="pequeno tenue">Nombres editables (por ejemplo A, I, U). Cada porcentaje va sobre el costo directo y vale para todos los rubros.</p>
+      <div id="ind"></div>
+      <button type="button" class="btn btn-secundario chico" id="masInd">Añadir porcentaje</button>
+    </div>
+    <div class="tarjeta">
+      <h3>Resultado</h3>
+      <p class="tenue" style="margin:0">Costo directo: <b id="directo"></b></p>
+      <p style="margin:0">Precio unitario (sin impuestos)</p>
+      <div class="resultado" id="total"></div>
+      <div class="barra-peso" id="barra" aria-hidden="true"></div>
+      <table><tbody id="pesos"></tbody></table>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <h3>Llévatelo</h3>
+    <div class="botones">
+      <button type="button" class="btn chico" id="xlsxUno">Excel de este rubro</button>
+      <button type="button" class="btn chico" id="xlsxTodos">Excel de todos mis rubros</button>
+      <button type="button" class="btn btn-secundario chico" id="imprimir">Imprimir o guardar PDF</button>
+      <button type="button" class="btn btn-secundario chico" id="respaldo">Descargar respaldo</button>
+      <label class="btn btn-secundario chico" style="margin:0">Restaurar respaldo<input type="file" id="restaurar" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    </div>
+    <p class="pequeno tenue" id="guardado" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="tarjeta">
+    <h3>Comparar rubros</h3>
+    <p class="pequeno tenue">Duplica un rubro, cambia la cuadrilla o el rendimiento y mira la diferencia.</p>
+    <div class="tabla-scroll"><table id="comparar"></table></div>
+  </div>
+
+  <details class="tarjeta">
+    <summary>Actualizar mi lista de precios pegando desde Excel</summary>
+    <p>Se busca cada insumo por su descripción. Si existe, cambia el precio; si no, se crea (como material, salvo que la columna Tipo diga otra cosa).</p>
+    <div id="precios"></div>
+    <div id="previa"></div>
+    <button type="button" class="btn chico" id="aplicar" hidden>Aplicar estos precios</button>
+  </details>
+</main>
+
+<section class="estrecho">
+  <h2>Cómo calcular un APU en construcción</h2>
+  <p>Un análisis de precios unitarios reparte el costo de <b>una unidad</b> de un rubro (un m3, un m2, un kg) en sus componentes. Estas son las reglas que usa la calculadora:</p>
+  <div class="tabla-scroll"><table>
+    <tr><th>Componente</th><th>Fórmula por unidad</th></tr>
+    <tr><td>Horas por unidad</td><td>1 ÷ unidades por hora. Con rendimiento diario: horas de la jornada ÷ unidades por día.</td></tr>
+    <tr><td>Equipo</td><td>cantidad × tarifa por hora × horas por unidad</td></tr>
+    <tr><td>Mano de obra</td><td>trabajadores × costo por hora × horas por unidad</td></tr>
+    <tr><td>Herramienta menor</td><td>porcentaje × mano de obra (se suma al equipo)</td></tr>
+    <tr><td>Materiales</td><td>cantidad × (1 + desperdicio) × precio</td></tr>
+    <tr><td>Transporte</td><td>cantidad × distancia × tarifa. Si cobras por viaje o por flete fijo, pon distancia 1.</td></tr>
+    <tr><td>Precio unitario</td><td>costo directo + costo directo × cada porcentaje</td></tr>
+  </table></div>
+  <p><b>Ejemplo a mano.</b> Rendimiento 4 unidades por hora (0.25 h). Un equipo de 20 por hora cuesta 5.00. Dos trabajadores de 4 por hora cuestan 2.00 y la herramienta menor del 5 % suma 0.10. Tres unidades de material a 2, con 5 % de desperdicio, son 6.30. Media unidad a 10 km por 0.30 es 1.50. Directo: 14.90. Con 15 % de indirectos y 10 % de utilidad: 18.625.</p>
+
+  <h2>Qué no hace</h2>
+  <ul class="limpia no">
+    <li>No trae precios ni rendimientos oficiales. Los ejemplos son inventados.</li>
+    <li>No calcula impuestos ni el costo real por hora de un trabajador con sus beneficios: tú ingresas ese valor.</li>
+    <li>No redondea los pasos intermedios. Si tu contratante exige redondear, puede haber diferencias de centavos.</li>
+    <li>No aplica porcentajes unos sobre otros. Todos van sobre el costo directo.</li>
+    <li>No arma el presupuesto de la obra ni suma cantidades de obra.</li>
+  </ul>
+  <p class="nota">Cada entidad o contratante puede exigir su propio formato. Verifica la norma vigente y las bases antes de entregar una oferta.</p>
+
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Sirve como formato de análisis de precios unitarios en Excel?</summary><p>Sí. El botón de Excel genera un libro con una hoja de resumen, la lista de insumos, los porcentajes y una hoja por rubro. Las sumas y los precios son fórmulas: cambias un precio en la hoja Insumos y se recalcula. Revisa que el orden de columnas sea el que te piden.</p></details>
+  <details><summary>¿Puedo cambiar el rendimiento dentro del Excel exportado?</summary><p>Sí. El rendimiento, las cantidades, los precios y los porcentajes quedan como celdas editables. El modo (por hora, por unidad o por día) queda fijo en el que elegiste al exportar.</p></details>
+  <details><summary>¿Es una plantilla APU en Excel gratis?</summary><p>La calculadora y sus exportaciones son gratuitas y sin registro. Lo que exportes es tuyo y lo puedes usar como plantilla.</p></details>
+  <details><summary>¿Dónde quedan mis datos?</summary><p>En el almacenamiento de este navegador. No se sube nada. Si borras los datos del navegador o cambias de equipo, se pierden: descarga un respaldo.</p></details>
+  <details><summary>¿Cómo escribo los decimales?</summary><p>Con punto o con coma. Si escribes un solo separador, se toma como decimal y la calculadora te avisa cuando podía ser de miles.</p></details>
+  <details><summary>¿Funciona en el teléfono y en Google Sheets?</summary><p>La pantalla se adapta a anchos de teléfono, probada en un navegador de computadora con esa medida. No la hemos probado en un teléfono real. El Excel no se ha probado en Google Sheets.</p></details>
+  <p><a data-par>¿Prefieres que te armen la matriz de precios unitarios de tu obra? Mira el servicio.</a></p>
+</section>
+
+
+
+<div id="impreso"></div>
+
+<script src="../comun/tabla.js"></script>
+<script src="ejemplos.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

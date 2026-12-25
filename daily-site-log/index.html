@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Site Log: free one-page construction report</title>
+<meta name="description" content="Log today's crew, equipment and progress on your phone and get a numbered one-page report. No account needed.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+.hero{padding:26px 0 8px}.hero h1{font-size:clamp(1.6rem,4vw,2.4rem);margin-bottom:.3em}.hero p.bajada{font-size:1rem;margin:0}
+section{padding:18px 0}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
+.tabs button{flex:0 0 auto;font:inherit;font-weight:600;font-size:.92rem;background:var(--papel);border:1.5px solid var(--linea);border-radius:999px;padding:8px 14px;cursor:pointer;color:var(--tinta)}
+.tabs button[aria-selected=true]{background:var(--naranja);border-color:var(--naranja);color:#fff}
+.panel[hidden],[hidden]{display:none!important}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn.mini{padding:8px 14px;font-size:.9rem}
+.line{display:grid;gap:6px;grid-template-columns:2fr 1.4fr .8fr 2fr 40px;margin-bottom:8px}
+.line.eq{grid-template-columns:2.4fr .8fr .8fr 2fr 40px}
+.line input{padding:9px 8px;min-width:0}
+.del{font:inherit;border:1.5px solid var(--linea);background:var(--papel);border-radius:10px;cursor:pointer;color:var(--rojo)}
+h3.sec{margin:20px 0 8px}
+#actions .btn{padding:10px 16px}
+@media(max-width:600px){.line,.line.eq{grid-template-columns:1fr 1fr 1fr 40px;border-bottom:1px dashed var(--linea);padding-bottom:8px}.line input:first-child{grid-column:1/4}.line .del{grid-column:4;grid-row:1}.line input:last-of-type{grid-column:3/5}.line.eq input:last-of-type{grid-column:3/5}.line:not(.eq) input:nth-of-type(2){grid-column:1/2}}
+textarea{min-height:64px}
+#actions{position:sticky;bottom:0;background:var(--crema);padding:10px 0;border-top:1px solid var(--linea);z-index:2}
+#printroot{width:min(760px,100% - 24px);margin:12px auto}
+#sheet{background:#fff;color:#111;border:1px solid var(--linea);padding:22px;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+#sheet h2{font-size:19px;margin:0}
+#sheet h4{margin:10px 0 3px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1.5px solid #111;padding-bottom:2px}
+#sheet table{font-size:12px}#sheet th,#sheet td{padding:2px 6px 2px 0;border-bottom:1px solid #ddd}#sheet th{font-size:10px;color:#444}
+#sheet p{margin:0;white-space:pre-wrap}
+#sheet .head{display:flex;justify-content:space-between;gap:12px;border-bottom:3px solid #111;padding-bottom:8px}
+#sheet .no{font-size:20px;font-weight:750;text-align:right;white-space:nowrap}
+#sheet .sign{display:flex;gap:30px;margin-top:26px}#sheet .sign div{flex:1;border-top:1px solid #111;padding-top:3px;font-size:11px}
+#warnfit{margin:8px 0}
+@page{margin:12mm}
+@media print{
+ body{background:#fff}
+ body>*:not(#printroot){display:none!important}
+ #printroot{width:auto;margin:0;display:block!important}
+ #printroot>:not(#sheet){display:none!important}
+ #sheet{border:0;padding:0;width:700px;zoom:var(--fit,1)}
+ #sheet tr{break-inside:avoid}
+}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/daily-site-log/">
+<meta property="og:title" content="Daily Site Log: free one-page construction report">
+<meta property="og:description" content="Log today&#x27;s crew, equipment and progress on your phone and get a numbered one-page report. No account needed.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/daily-site-log/">
+</head>
+<body>
+<main class="contenedor">
+<header class="hero">
+  <h1>Daily site log: one page, numbered, done on your phone</h1>
+  <p class="bajada">Fill in crew, equipment and progress. Save. Print or save as PDF. No account, and your reports stay on this device.</p>
+  <p class="pequeno tenue" id="offline" role="status"></p>
+</header>
+
+<section id="app">
+  <div class="nota" id="backupWarn" hidden><span id="backupMsg"></span> <button class="btn mini" type="button" id="backupNow">Back up now</button></div>
+  <div class="nota mal" id="storeWarn" hidden role="alert"></div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="today" aria-selected="true">Report</button>
+    <button type="button" role="tab" data-tab="saved" aria-selected="false">Saved</button>
+    <button type="button" role="tab" data-tab="week" aria-selected="false">Week hours</button>
+    <button type="button" role="tab" data-tab="backup" aria-selected="false">Backup</button>
+  </div>
+
+  <div class="panel tarjeta" id="p-today">
+    <div class="bar" style="margin-bottom:14px">
+      <button type="button" class="btn btn-secundario mini" id="example">Load example</button>
+      <button type="button" class="btn btn-secundario mini" id="removeExample" hidden>Remove example</button>
+      <button type="button" class="btn btn-secundario mini" id="newReport">New blank report</button>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="job">Job / site</label><select id="job"></select></div>
+      <div class="campo"><label for="date">Date</label><input type="date" id="date"></div>
+    </div>
+    <div class="bar">
+      <button type="button" class="btn btn-secundario mini" id="addJob">+ New job</button>
+      <button type="button" class="btn btn-secundario mini" id="editJob">Edit job</button>
+    </div>
+    <div id="jobBox" class="nota" hidden style="margin-top:10px">
+      <div class="fila">
+        <div class="campo"><label for="jName">Job name</label><input id="jName" maxlength="80"></div>
+        <div class="campo"><label for="jAddr">Address (optional)</label><input id="jAddr" maxlength="120"></div>
+        <div class="campo"><label for="jNext">Next report no.</label><input id="jNext" inputmode="numeric"></div>
+      </div>
+      <div class="bar"><button type="button" class="btn mini" id="jobOk">Save job</button><button type="button" class="btn btn-secundario mini" id="jobCancel">Cancel</button></div>
+    </div>
+
+    <p style="margin:14px 0 0"><strong id="numberLabel"></strong></p>
+    <div class="fila">
+      <div class="campo"><label for="weather">Weather</label><select id="weather"><option value="">Not set</option><option>Clear</option><option>Partly cloudy</option><option>Cloudy</option><option>Rain</option><option>Storm</option><option>Snow</option><option>Windy</option><option>Fog</option><option>Extreme heat</option></select></div>
+      <div class="campo"><label for="temp">Temperature</label><input id="temp" maxlength="30" placeholder="e.g. 48-61 F"></div>
+      <div class="campo"><label for="by">Prepared by</label><input id="by" maxlength="60"></div>
+    </div>
+
+    <div class="bar"><button type="button" class="btn mini" id="copyLast">Copy crew &amp; equipment from last report</button></div>
+    <h3 class="sec">Crew <span class="tenue pequeno" id="crewTotal"></span></h3>
+    <p class="pequeno tenue">Name · crew · hours · task</p>
+    <div id="crewLines"></div>
+    <button type="button" class="btn btn-secundario mini" id="addCrew">+ Add person</button>
+    <h3 class="sec">Equipment <span class="tenue pequeno" id="equipTotal"></span></h3>
+    <p class="pequeno tenue">Equipment · hours used · idle hours · note</p>
+    <div id="equipLines"></div>
+    <button type="button" class="btn btn-secundario mini" id="addEquip">+ Add equipment</button>
+
+    <h3 class="sec">Progress and events</h3>
+    <div class="campo"><label for="work">Work done today</label><textarea id="work"></textarea></div>
+    <div class="campo"><label for="delays">Delays or problems</label><textarea id="delays"></textarea></div>
+    <div class="campo"><label for="deliveries">Deliveries and materials</label><textarea id="deliveries"></textarea></div>
+    <div class="campo"><label for="visitors">Visitors and inspections</label><textarea id="visitors"></textarea></div>
+    <div class="campo"><label for="incidents">Safety incidents (write "None" if there were none)</label><textarea id="incidents"></textarea></div>
+    <div class="campo"><label for="notes">Notes / plan for tomorrow</label><textarea id="notes"></textarea></div>
+    <div id="actions">
+      <div class="bar">
+        <button type="button" class="btn" id="save">Save report</button>
+        <button type="button" class="btn btn-secundario" id="view">See one page</button>
+      </div>
+      <p class="pequeno" id="msg" role="status" style="margin:6px 0 0"></p>
+    </div>
+  </div>
+
+  <div class="panel tarjeta" id="p-saved" hidden>
+    <h2>Saved reports</h2>
+    <div id="savedList"></div>
+  </div>
+
+  <div class="panel tarjeta" id="p-week" hidden>
+    <h2>Weekly hours</h2>
+    <div class="fila">
+      <div class="campo"><label for="wDate">Any day in the week</label><input type="date" id="wDate"></div>
+      <div class="campo"><label for="wJob">Job</label><select id="wJob"></select></div>
+    </div>
+    <div id="weekOut"></div>
+    <div class="acciones"><button type="button" class="btn" id="xlsx">Export to Excel (.xlsx)</button></div>
+    <p class="pequeno tenue">The file has this week's summary plus the report log, labor lines and equipment lines of every week for the job selected.</p>
+  </div>
+
+  <div class="panel tarjeta" id="p-backup" hidden>
+    <h2>Backup and restore</h2>
+    <p><strong>Your reports live only in this browser.</strong> Clearing browsing data, using a private window, losing the phone or reinstalling the browser deletes them. Save a backup file every week and keep a copy somewhere else (email it to yourself or put it in your cloud drive).</p>
+    <p class="pequeno tenue" id="lastBackup"></p>
+    <div class="acciones">
+      <button type="button" class="btn" id="backup">Download backup</button>
+      <label class="btn btn-secundario" for="restore">Restore from backup</label>
+      <input type="file" id="restore" accept=".json,application/json" hidden>
+    </div>
+    <p class="pequeno" id="bmsg" role="status"></p>
+  </div>
+</section>
+
+<section>
+  <h2>How it works</h2>
+  <ul class="limpia">
+    <li><strong>Numbering:</strong> each job has its own sequence. A report takes the next number when you first save it and keeps it when you edit it. Deleted numbers are not reused. If you already have reports on paper, set "Next report no." in "Edit job".</li>
+    <li><strong>Crew hours:</strong> the report total is the sum of every person's hours. The weekly table adds hours per person and per crew from Monday to Sunday. The same name typed with different capitals counts as one person.</li>
+    <li><strong>Equipment:</strong> hours used and idle hours are added separately.</li>
+    <li><strong>Copy from last report:</strong> brings names, crews, hours, tasks and equipment from the latest earlier report of the same job. Check the hours before saving.</li>
+    <li><strong>One page:</strong> "See one page" shows the sheet. Printing shrinks it to fit. A very long day can still need a second page, and you get a warning.</li>
+    <li><strong>Offline:</strong> open this page once with signal and wait for "Ready to work offline". After that it opens and saves without a connection. This does not work if you open the file in a private window.</li>
+    <li><strong>Add to home screen:</strong> use your browser menu. On iPhone, Safari can delete a website's stored data after seven days of Safari use without visiting it; home screen web apps keep their own count (<a href="https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/">WebKit, official blog</a>, checked December 25, 2026). Data saved in Safari does not necessarily appear in the home screen app, so add it first, then start logging.</li>
+  </ul>
+  <h3 class="sec">Limits</h3>
+  <ul class="limpia no">
+    <li>No photos, drawings or signatures on screen (there is a line to sign the printout).</li>
+    <li>No sync between phones and no team accounts.</li>
+    <li>Not payroll: it adds the hours you type and does not apply overtime rules.</li>
+    <li>It is not a legal or contractual record by itself. Check what your contract requires in a daily report.</li>
+    <li>Tested in desktop Edge, including a narrow phone-size window. Not tested on real iPhone or Android devices.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Questions</h2>
+  <details><summary>Can I use this as a construction daily report template?</summary><p>Yes. The sheet has job, date, report number, weather, crew, equipment, work done, delays, deliveries, visitors, safety incidents, notes and two signature lines. Press "Load example" to see it filled in.</p></details>
+  <details><summary>Is this a free daily site log app?</summary><p>The tool on this page is free and needs no account. It is a web page, not a store app, so there is nothing to install.</p></details>
+  <details><summary>Can I get my daily work report for construction into Excel?</summary><p>Yes. Open "Week hours" and press "Export to Excel". You get an .xlsx file with the report log, labor lines, equipment lines and the weekly summary.</p></details>
+  <details><summary>Do I need a construction daily log template in Excel as well?</summary><p>Not to use this page. A spreadsheet helps if you work on an office computer and want to edit or total the data yourself.</p></details>
+  <details><summary>Does this site diary app work with no signal?</summary><p>After one visit with signal, yes, in browsers that support offline web pages. Look for "Ready to work offline" under the title, then try airplane mode before you rely on it.</p></details>
+  <details><summary>How do I send the report by WhatsApp or email?</summary><p>Press "See one page", then "Print / save as PDF" and choose "Save as PDF" in the print window. Share that file. Or press "Copy as text" and paste it into a message.</p></details>
+  <p style="margin-top:18px"><a data-par href="#">Need a tracker built around the way your own job works? See the custom Excel tracker service.</a></p>
+</section>
+
+
+</main>
+
+<div id="printroot" hidden>
+  <div class="bar" style="margin-bottom:8px">
+    <button type="button" class="btn mini" id="print">Print / save as PDF</button>
+    <button type="button" class="btn btn-secundario mini" id="copyText">Copy as text</button>
+    <button type="button" class="btn btn-secundario mini" id="back">Back to editing</button>
+  </div>
+  <p class="nota" id="warnfit" hidden>This report is long and may print on two pages. Shorten the text to keep it on one.</p>
+  <div id="sheet"></div>
+</div>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var KEY = 'sitelog100_v1';
+var TEXTS = ['work', 'delays', 'deliveries', 'visitors', 'incidents', 'notes'];
+var TITLES = { work: 'Work done', delays: 'Delays or problems', deliveries: 'Deliveries and materials', visitors: 'Visitors and inspections', incidents: 'Safety incidents', notes: 'Notes / plan for tomorrow' };
+var DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parseIso(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); }
+function addDays(s, n) { var d = parseIso(s); d.setDate(d.getDate() + n); return iso(d); }
+function monday(s) { return addDays(s, -((parseIso(s).getDay() + 6) % 7)); }
+function longDate(s) { return parseIso(s).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); }
+function round(n) { return Math.round(n * 100) / 100; }
+/* "7,5" and "7.5" are both seven and a half. Returns 0 for blank, NaN outside 0-24. */
+function hours(v) {
+  var s = String(v == null ? '' : v).trim().replace(',', '.');
+  if (!s) return 0;
+  var n = /^(\d+(\.\d*)?|\.\d+)$/.test(s) ? Number(s) : NaN;
+  return n <= 24 ? n : NaN;
+}
+function sum(list, k) { return round(list.reduce(function (a, x) { return a + (hours(x[k]) || 0); }, 0)); }
+
+/* ---------- pure logic (tested by __autoprueba) ---------- */
+function lastBefore(reports, jobId, date, skipId) {
+  var c = reports.filter(function (r) { return r.jobId === jobId && r.id !== skipId; })
+    .sort(function (a, b) { return a.date === b.date ? a.no - b.no : (a.date < b.date ? -1 : 1); });
+  var earlier = c.filter(function (r) { return r.date < date; });
+  return (earlier.length ? earlier : c).pop() || null;
+}
+function weekly(reports, anyDay, jobId) {
+  var start = monday(anyDay), end = addDays(start, 6), people = {}, crews = {}, equip = {}, total = 0, count = 0;
+  function row(map, name, extra) {
+    var k = name.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!Object.prototype.hasOwnProperty.call(map, '#' + k)) map['#' + k] = Object.assign({ name: name.trim(), days: [0, 0, 0, 0, 0, 0, 0], total: 0, idle: 0 }, extra);
+    return map['#' + k];
+  }
+  reports.forEach(function (r) {
+    if (r.date < start || r.date > end || (jobId && r.jobId !== jobId)) return;
+    count++;
+    var d = (parseIso(r.date).getDay() + 6) % 7;
+    r.crew.forEach(function (p) {
+      var h = hours(p.hours) || 0, crew = (p.crew || '').trim() || 'No crew';
+      if (!(p.name || '').trim() && !h) return;
+      var a = row(people, p.name || 'Unnamed'), b = row(crews, crew);
+      a.days[d] = round(a.days[d] + h); a.total = round(a.total + h);
+      b.days[d] = round(b.days[d] + h); b.total = round(b.total + h);
+      total = round(total + h);
+    });
+    r.equip.forEach(function (q) {
+      var h = hours(q.hours) || 0, i = hours(q.idle) || 0;
+      if (!(q.name || '').trim() && !h && !i) return;
+      var e = row(equip, q.name || 'Unnamed');
+      e.days[d] = round(e.days[d] + h); e.total = round(e.total + h); e.idle = round(e.idle + i);
+    });
+  });
+  function list(m) { return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
+  return { start: start, end: end, people: list(people), crews: list(crews), equip: list(equip), total: total, count: count };
+}
+function nextNumber(job, reports) {
+  var max = reports.reduce(function (m, r) { return r.jobId === job.id ? Math.max(m, r.no) : m; }, 0);
+  return Math.max(job.next || 1, max + 1);
+}
+/* Rebuilds a backup from scratch so a damaged or edited file cannot break the page. */
+function clean(data) {
+  if (!data || !Array.isArray(data.jobs) || !Array.isArray(data.reports)) throw new Error('not a backup');
+  function s(v) { return v == null ? '' : String(v); }
+  var jobs = data.jobs.filter(function (j) { return j && j.id; }).map(function (j) { return { id: s(j.id), name: s(j.name) || 'Job', addr: s(j.addr), next: parseInt(j.next, 10) || 1, example: !!j.example }; });
+  var ids = jobs.map(function (j) { return j.id; });
+  var reports = data.reports.filter(function (r) { return r && ids.indexOf(s(r.jobId)) > -1 && /^\d{4}-\d{2}-\d{2}$/.test(r.date); }).map(function (r) {
+    var o = { id: s(r.id) || uid(), jobId: s(r.jobId), no: parseInt(r.no, 10) || 1, date: r.date, weather: s(r.weather), temp: s(r.temp), by: s(r.by) };
+    TEXTS.forEach(function (k) { o[k] = s(r[k]); });
+    o.crew = (Array.isArray(r.crew) ? r.crew : []).map(function (p) { p = p || {}; return { name: s(p.name), crew: s(p.crew), hours: s(p.hours), task: s(p.task) }; });
+    o.equip = (Array.isArray(r.equip) ? r.equip : []).map(function (p) { p = p || {}; return { name: s(p.name), hours: s(p.hours), idle: s(p.idle), note: s(p.note) }; });
+    return o;
+  });
+  return { jobs: jobs, reports: reports, job: s(data.job), by: s(data.by), draft: data.draft || null, changes: +data.changes || 0, lastBackup: s(data.lastBackup) };
+}
+
+/* ---------- storage ---------- */
+var S, broken = false;
+function fresh() { return { jobs: [{ id: uid(), name: 'My job site', addr: '', next: 1 }], reports: [], job: '', by: '', draft: null, changes: 0, lastBackup: '' }; }
+function load() {
+  var raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { storeError('This browser is blocking storage (private window?). Nothing you type will be kept.'); }
+  try { S = raw ? clean(JSON.parse(raw)) : fresh(); }
+  catch (e) { S = fresh(); broken = true; storeError('Your saved data could not be read. It has not been overwritten. Restore a backup in the Backup tab.'); }
+  if (!S.jobs.length) S.jobs = fresh().jobs;
+  if (!S.jobs.some(function (j) { return j.id === S.job; })) S.job = S.jobs[0].id;
+}
+function storeError(t) { $('storeWarn').textContent = t; $('storeWarn').hidden = false; }
+function persist() {
+  if (broken) return false;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+  catch (e) { storeError('Could not save on this device (storage full or blocked). Download a backup now.'); return false; }
+}
+
+/* ---------- form ---------- */
+var editing = null, dirty = false;
+function job() { return S.jobs.filter(function (j) { return j.id === S.job; })[0]; }
+function line(kind, d) {
+  d = d || {};
+  var div = document.createElement('div');
+  var f = kind === 'crew' ? [['name', 'Name'], ['crew', 'Crew'], ['hours', 'Hrs'], ['task', 'Task']] : [['name', 'Equipment'], ['hours', 'Hrs'], ['idle', 'Idle'], ['note', 'Note']];
+  div.className = 'line' + (kind === 'equip' ? ' eq' : '');
+  div.innerHTML = f.map(function (x) {
+    var num = x[0] === 'hours' || x[0] === 'idle';
+    return '<input data-k="' + x[0] + '" aria-label="' + x[1] + '" placeholder="' + x[1] + '"' + (num ? ' inputmode="decimal"' : ' maxlength="80"') + ' value="' + esc(d[x[0]] || '') + '">';
+  }).join('') + '<button type="button" class="del" aria-label="Remove line">✕</button>';
+  $(kind + 'Lines').appendChild(div);
+  return div;
+}
+function lines(kind) {
+  return Array.prototype.map.call($(kind + 'Lines').children, function (div) {
+    var o = {};
+    Array.prototype.forEach.call(div.querySelectorAll('input'), function (i) { o[i.dataset.k] = i.value.trim(); });
+    return o;
+  }).filter(function (o) { return Object.keys(o).some(function (k) { return o[k]; }); });
+}
+function read() {
+  var o = { id: editing, jobId: S.job, date: $('date').value, weather: $('weather').value, temp: $('temp').value.trim(), by: $('by').value.trim(), crew: lines('crew'), equip: lines('equip') };
+  TEXTS.forEach(function (k) { o[k] = $(k).value.trim(); });
+  return o;
+}
+function fill(r) {
+  r = r || { date: iso(new Date()), by: S.by, crew: [], equip: [] };
+  editing = r.id || null; dirty = false;
+  $('date').value = r.date; $('weather').value = r.weather || ''; $('temp').value = r.temp || ''; $('by').value = r.by || '';
+  TEXTS.forEach(function (k) { $(k).value = r[k] || ''; });
+  $('crewLines').innerHTML = ''; $('equipLines').innerHTML = '';
+  (r.crew && r.crew.length ? r.crew : [{}]).forEach(function (p) { line('crew', p); });
+  (r.equip && r.equip.length ? r.equip : [{}]).forEach(function (p) { line('equip', p); });
+  refresh();
+}
+function saved() { return S.reports.filter(function (r) { return r.id === editing; })[0]; }
+function refresh() {
+  var r = saved();
+  $('numberLabel').textContent = r ? 'Editing report No. ' + r.no : 'New report: it will be No. ' + nextNumber(job(), S.reports);
+  var c = lines('crew'), e = lines('equip');
+  $('crewTotal').textContent = sum(c, 'hours') + ' h · ' + c.filter(function (p) { return p.name; }).length + ' people';
+  $('equipTotal').textContent = sum(e, 'hours') + ' h used · ' + sum(e, 'idle') + ' h idle';
+}
+function jobOptions() {
+  var o = S.jobs.map(function (j) { return '<option value="' + esc(j.id) + '">' + esc(j.name) + '</option>'; }).join('');
+  $('job').innerHTML = o; $('job').value = S.job;
+  var w = $('wJob').value;
+  $('wJob').innerHTML = '<option value="">All jobs</option>' + o;
+  $('wJob').value = w === '' || S.jobs.some(function (j) { return j.id === w; }) ? w : S.job;
+  $('removeExample').hidden = !S.jobs.some(function (j) { return j.example; });
+}
+function keepDraft() {
+  dirty = true;
+  S.draft = read(); persist(); refresh();
+  $('msg').textContent = 'Draft kept on this device. Press "Save report" to number it.';
+}
+function save() {
+  var o = read(), j = job();
+  if (!o.date) return say('Pick a date first.', true);
+  var bad = o.crew.some(function (p) { return isNaN(hours(p.hours)); }) || o.equip.some(function (p) { return isNaN(hours(p.hours)) || isNaN(hours(p.idle)); });
+  if (bad) return say('Check the hours: each one must be a number from 0 to 24 (7.5 for seven and a half).', true);
+  if (!o.crew.length && !o.equip.length && !TEXTS.some(function (k) { return o[k]; })) return say('The report is empty.', true);
+  var old = saved();
+  if (!old && S.reports.some(function (r) { return r.jobId === o.jobId && r.date === o.date; }) && !confirm('There is already a report for this job and date. Save a second one?')) return false;
+  if (old) { o.no = old.no; S.reports[S.reports.indexOf(old)] = o; }
+  else { o.id = uid(); o.no = nextNumber(j, S.reports); j.next = o.no + 1; S.reports.push(o); editing = o.id; }
+  S.by = o.by; S.draft = null; S.changes++; dirty = false;
+  var ok = persist();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  refresh(); reminder();
+  if (ok) say('Saved as report No. ' + o.no + '.');
+  return o;
+}
+function say(t, bad) { $('msg').textContent = t; $('msg').className = 'pequeno ' + (bad ? 'mal' : 'ok'); return false; }
+
+/* ---------- one-page sheet ---------- */
+var shown = null;
+function sheetHtml(r, j) {
+  var h = '<div class="head"><div><h2>Daily Site Report</h2><strong>' + esc(j.name) + '</strong>' + (j.addr ? '<br>' + esc(j.addr) : '') + '</div><div class="no">No. ' + r.no + '<br><span style="font-size:12px;font-weight:400">' + esc(longDate(r.date)) + '</span></div></div>';
+  h += '<div style="margin-top:6px"><strong>Weather:</strong> ' + esc(r.weather || 'Not recorded') + (r.temp ? ', ' + esc(r.temp) : '') + ' &nbsp; <strong>Prepared by:</strong> ' + esc(r.by || '-') + '</div>';
+  h += '<h4>Crew: ' + r.crew.filter(function (p) { return p.name; }).length + ' people, ' + sum(r.crew, 'hours') + ' hours</h4>';
+  if (r.crew.length) h += '<table><tr><th>Name</th><th>Crew</th><th class="num">Hours</th><th>Task</th></tr>' + r.crew.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.crew) + '</td><td class="num">' + (hours(p.hours) || 0) + '</td><td>' + esc(p.task) + '</td></tr>'; }).join('') + '</table>';
+  h += '<h4>Equipment: ' + sum(r.equip, 'hours') + ' h used, ' + sum(r.equip, 'idle') + ' h idle</h4>';
+  if (r.equip.length) h += '<table><tr><th>Equipment</th><th class="num">Used</th><th class="num">Idle</th><th>Note</th></tr>' + r.equip.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td class="num">' + (hours(p.hours) || 0) + '</td><td class="num">' + (hours(p.idle) || 0) + '</td><td>' + esc(p.note) + '</td></tr>'; }).join('') + '</table>';
+  TEXTS.forEach(function (k) { h += '<h4>' + TITLES[k] + '</h4><p>' + esc(r[k] || 'None recorded') + '</p>'; });
+  return h + '<div class="sign"><div>Prepared by: signature and date</div><div>Received by: signature and date</div></div>';
+}
+function textOf(r, j) {
+  var t = ['DAILY SITE REPORT No. ' + r.no, j.name + (j.addr ? ', ' + j.addr : ''), longDate(r.date), 'Weather: ' + (r.weather || 'Not recorded') + (r.temp ? ', ' + r.temp : ''), 'Prepared by: ' + (r.by || '-'), '', 'CREW (' + sum(r.crew, 'hours') + ' h)'];
+  r.crew.forEach(function (p) { t.push('- ' + [p.name, p.crew, (hours(p.hours) || 0) + ' h', p.task].filter(Boolean).join(' | ')); });
+  t.push('', 'EQUIPMENT');
+  r.equip.forEach(function (p) { t.push('- ' + [p.name, (hours(p.hours) || 0) + ' h used', (hours(p.idle) || 0) + ' h idle', p.note].filter(Boolean).join(' | ')); });
+  TEXTS.forEach(function (k) { t.push('', TITLES[k].toUpperCase(), r[k] || 'None recorded'); });
+  return t.join('\n');
+}
+function showSheet(r) {
+  var j = S.jobs.filter(function (x) { return x.id === r.jobId; })[0];
+  shown = { r: r, j: j };
+  $('sheet').innerHTML = sheetHtml(r, j);
+  $('printroot').hidden = false;
+  document.querySelector('main').hidden = true;
+  fit(); window.scrollTo(0, 0);
+}
+/* Measures the sheet at print width and shrinks it to one Letter or A4 page. */
+function fit() {
+  var s = $('sheet'), old = s.style.cssText;
+  s.style.cssText = 'width:700px;border:0;padding:0';
+  var h = s.offsetHeight;
+  s.style.cssText = old;
+  var z = Math.min(1, 940 / h);
+  document.documentElement.style.setProperty('--fit', Math.max(0.65, z).toFixed(3));
+  $('warnfit').hidden = z >= 0.65;
+}
+
+/* ---------- saved, week, export ---------- */
+function jobName(id) { var j = S.jobs.filter(function (x) { return x.id === id; })[0]; return j ? j.name : ''; }
+function drawSaved() {
+  var l = S.reports.slice().sort(function (a, b) { return a.date === b.date ? b.no - a.no : (a.date < b.date ? 1 : -1); });
+  $('savedList').innerHTML = l.length ? l.map(function (r) {
+    return '<div style="border-bottom:1px solid var(--linea);padding:10px 0"><strong>No. ' + r.no + ' · ' + r.date + '</strong> · ' + esc(jobName(r.jobId)) + '<br><span class="pequeno tenue">' + sum(r.crew, 'hours') + ' crew h · ' + esc((r.work || '').slice(0, 90)) + '</span><div class="bar" data-id="' + esc(r.id) + '"><button type="button" class="btn mini" data-a="view">See page</button><button type="button" class="btn btn-secundario mini" data-a="edit">Edit</button><button type="button" class="btn btn-secundario mini" data-a="del">Delete</button></div></div>';
+  }).join('') : '<p class="tenue">No reports yet. Fill one in, or press "Load example" in the Report tab.</p>';
+}
+function weekRows(w) {
+  function block(title, list, equip) {
+    var rows = [[title].concat(DAYS, equip ? ['Used', 'Idle'] : ['Total'])];
+    list.forEach(function (p) { rows.push([p.name].concat(p.days, equip ? [p.total, p.idle] : [p.total])); });
+    return rows;
+  }
+  return [block('Person', w.people), block('Crew', w.crews), block('Equipment', w.equip, true)];
+}
+function drawWeek() {
+  if (!$('wDate').value) $('wDate').value = $('date').value || iso(new Date());
+  var w = weekly(S.reports, $('wDate').value, $('wJob').value);
+  var h = '<p><strong>' + w.start + ' to ' + w.end + '</strong> · ' + w.count + ' report(s)</p><p class="resultado">' + w.total + ' crew hours</p>';
+  weekRows(w).forEach(function (b) {
+    if (b.length < 2) return;
+    h += '<div class="tabla-scroll"><table>' + b.map(function (r, i) { var t = i ? 'td' : 'th'; return '<tr>' + r.map(function (c, k) { return '<' + t + (k ? ' class="num"' : '') + '>' + esc(c) + '</' + t + '>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  });
+  $('weekOut').innerHTML = h;
+}
+/* Column order matches the Log, Labor and Equipment sheets of a spreadsheet log: paste and go. */
+function exportSheets(anyDay, jobId) {
+  var l = S.reports.filter(function (r) { return !jobId || r.jobId === jobId; }).sort(function (a, b) { return a.date === b.date ? a.no - b.no : (a.date < b.date ? -1 : 1); });
+  var log = [['Date', 'Job', 'Report No', 'Weather', 'Temperature', 'Work done', 'Delays or problems', 'Deliveries and materials', 'Visitors and inspections', 'Safety incidents', 'Notes', 'Prepared by']];
+  var lab = [['Date', 'Job', 'Name', 'Crew', 'Hours', 'Task']], eq = [['Date', 'Job', 'Equipment', 'Hours used', 'Idle hours', 'Note']];
+  l.forEach(function (r) {
+    var j = jobName(r.jobId);
+    log.push([r.date, j, r.no, r.weather, r.temp, r.work, r.delays, r.deliveries, r.visitors, r.incidents, r.notes, r.by]);
+    r.crew.forEach(function (p) { lab.push([r.date, j, p.name, p.crew, hours(p.hours) || 0, p.task]); });
+    r.equip.forEach(function (p) { eq.push([r.date, j, p.name, hours(p.hours) || 0, hours(p.idle) || 0, p.note]); });
+  });
+  var w = weekly(S.reports, anyDay, jobId), b = weekRows(w);
+  var summary = [['Week', w.start + ' to ' + w.end], ['Job', jobId ? jobName(jobId) : 'All jobs'], ['Crew hours', w.total], []].concat(b[0], [[]], b[1], [[]], b[2]);
+  return [{ nombre: 'Week summary', filas: summary, anchos: [24, 12, 9, 9, 9, 9, 9, 9, 9, 9] }, { nombre: 'Log', filas: log, anchos: [12, 22, 10, 14, 14, 50, 30, 30, 30, 30, 30, 18] },
+    { nombre: 'Labor', filas: lab, anchos: [12, 22, 22, 16, 8, 30] }, { nombre: 'Equipment', filas: eq, anchos: [12, 22, 24, 11, 11, 30] }];
+}
+
+/* ---------- backup ---------- */
+function download(name, blob) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+}
+function backup() {
+  S.changes = 0; S.lastBackup = iso(new Date());
+  download('site-log-backup-' + S.lastBackup + '.json', new Blob([JSON.stringify(S)], { type: 'application/json' }));
+  persist(); reminder();
+  $('bmsg').textContent = 'Backup file created. Check your downloads and keep a copy off this phone.';
+}
+function reminder() {
+  var old = !S.lastBackup || (parseIso(iso(new Date())) - parseIso(S.lastBackup)) / 864e5 >= 7;
+  var due = S.reports.some(function (r) { return jobName(r.jobId) && !S.jobs.filter(function (j) { return j.id === r.jobId; })[0].example; }) && S.changes > 0 && (S.changes >= 5 || (old && (S.lastBackup || S.changes >= 3)));
+  $('backupWarn').hidden = !due;
+  $('backupMsg').textContent = S.changes + ' saved change(s) without a backup. Clearing your browser would delete them.';
+  $('lastBackup').textContent = 'Last backup: ' + (S.lastBackup || 'never') + ' · ' + S.reports.length + ' report(s) on this device.';
+}
+
+/* ---------- example ---------- */
+function exampleData() {
+  var id = 'example', t = iso(new Date());
+  var crew = [{ name: 'Alex (sample)', crew: 'Concrete', hours: '8', task: 'Formwork, grid A-C' }, { name: 'Sam (sample)', crew: 'Concrete', hours: '8', task: 'Rebar, footing F3' }, { name: 'Jordan (sample)', crew: 'Framing', hours: '7.5', task: 'Wall layout' }];
+  var equip = [{ name: 'Mini excavator', hours: '5', idle: '1', note: 'Refuelled' }, { name: 'Plate compactor', hours: '2', idle: '0', note: '' }];
+  var days = [['Excavated footings F1 to F3. Set batter boards.', 'Clear', '41-55 F', 'None'],
+    ['Placed rebar in footings F1 and F2. Started formwork on grid A.', 'Cloudy', '39-50 F', 'None'],
+    ['Poured footings F1 and F2 (6 cu yd). Formwork on grid B and C. Backfilled north trench.', 'Rain', '37-46 F', 'None']];
+  return { job: { id: id, name: 'Example job (sample)', addr: 'Lot 7, sample address', next: 4, example: true }, reports: days.map(function (d, i) {
+    var last = i === 2;
+    return { id: 'ex' + i, jobId: id, no: i + 1, date: addDays(t, i - 2), weather: d[1], temp: d[2], by: 'Foreman (sample)', work: d[0], incidents: d[3],
+      delays: last ? 'Rain stopped work from 1:00 to 1:45 pm.' : '', deliveries: last ? 'Ready-mix, 6 cu yd. Lumber for wall plates.' : '',
+      visitors: last ? 'Building inspector, footing inspection, passed.' : '', notes: last ? 'Tomorrow: strip forms F1, F2. Order anchor bolts.' : '',
+      crew: crew.map(function (p) { return Object.assign({}, p); }), equip: equip.map(function (p) { return Object.assign({}, p); }) };
+  }) };
+}
+function loadExample() {
+  if (!S.jobs.some(function (j) { return j.id === 'example'; })) { var x = exampleData(); S.jobs.push(x.job); S.reports = S.reports.concat(x.reports); }
+  S.job = 'example'; S.draft = null; persist(); jobOptions(); $('wJob').value = 'example';
+  var last = S.reports.filter(function (r) { return r.jobId === 'example'; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).pop();
+  fill(last); if (last) { $('wDate').value = last.date; say('Example loaded: 3 sample reports. Press "See one page" or open "Week hours".'); }
+}
+
+/* ---------- events ---------- */
+function tab(name) {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
+    var on = b.dataset.tab === name; b.setAttribute('aria-selected', on); $('p-' + b.dataset.tab).hidden = !on;
+  });
+  if (name === 'saved') drawSaved();
+  if (name === 'week') drawWeek();
+  if (name === 'backup') reminder();
+}
+function closeSheet() { $('printroot').hidden = true; document.querySelector('main').hidden = false; }
+var jobMode = 'new';
+function openJob(mode) {
+  jobMode = mode; var j = job();
+  $('jName').value = mode === 'edit' ? j.name : ''; $('jAddr').value = mode === 'edit' ? j.addr : ''; $('jNext').value = mode === 'edit' ? nextNumber(j, S.reports) : 1;
+  $('jobBox').hidden = false; $('jName').focus();
+}
+function init() {
+  load(); jobOptions();
+  if (S.draft && S.draft.jobId === S.job) { fill(S.draft); dirty = true; say('Unsaved draft recovered.'); } else fill(null);
+  $('wDate').value = $('date').value;
+  reminder();
+  document.querySelector('.tabs').addEventListener('click', function (e) { if (e.target.dataset.tab) tab(e.target.dataset.tab); });
+  $('p-today').addEventListener('input', function (e) { if (e.target.id !== 'job' && !$('jobBox').contains(e.target)) keepDraft(); });
+  $('p-today').addEventListener('click', function (e) {
+    if (e.target.classList.contains('del')) { e.target.parentNode.remove(); keepDraft(); }
+  });
+  $('addCrew').onclick = function () { line('crew').querySelector('input').focus(); };
+  $('addEquip').onclick = function () { line('equip').querySelector('input').focus(); };
+  $('job').onchange = function () {
+    var cur = read(); S.job = this.value; S.draft = null; persist();
+    if (dirty && !editing) { cur.jobId = S.job; fill(cur); keepDraft(); } else fill(null);
+  };
+  $('addJob').onclick = function () { openJob('new'); };
+  $('editJob').onclick = function () { openJob('edit'); };
+  $('jobCancel').onclick = function () { $('jobBox').hidden = true; };
+  $('jobOk').onclick = function () {
+    var name = $('jName').value.trim(), n = parseInt($('jNext').value, 10) || 1;
+    if (!name) return $('jName').focus();
+    if (jobMode === 'new') {
+      var j = { id: uid(), name: name, addr: $('jAddr').value.trim(), next: n }; S.jobs.push(j); S.job = j.id; S.draft = null; fill(null);
+    } else {
+      var c = job(), min = S.reports.reduce(function (m, r) { return r.jobId === c.id ? Math.max(m, r.no + 1) : m; }, 1);
+      c.name = name; c.addr = $('jAddr').value.trim(); c.next = Math.max(n, min);
+      if (n < min) say('Next number set to ' + min + ': lower numbers are already used.', true);
+    }
+    $('jobBox').hidden = true; S.changes++; persist(); jobOptions(); refresh(); reminder();
+  };
+  $('newReport').onclick = function () {
+    if (dirty && !confirm('Discard the unsaved changes?')) return;
+    S.draft = null; persist(); fill(null); say('Blank report.');
+  };
+  $('copyLast').onclick = function () {
+    var prev = lastBefore(S.reports, S.job, $('date').value || iso(new Date()), editing);
+    if (!prev) return say('There is no earlier saved report for this job yet.', true);
+    if ((lines('crew').length || lines('equip').length) && !confirm('Replace the crew and equipment lines with those of report No. ' + prev.no + '?')) return;
+    $('crewLines').innerHTML = ''; $('equipLines').innerHTML = '';
+    prev.crew.forEach(function (p) { line('crew', p); }); prev.equip.forEach(function (p) { line('equip', p); });
+    keepDraft(); say('Copied from report No. ' + prev.no + ' (' + prev.date + '). Check the hours.');
+  };
+  $('save').onclick = save;
+  $('view').onclick = function () {
+    var o = saved();
+    if (!o || dirty) o = save();
+    if (o) showSheet(o);
+  };
+  $('back').onclick = closeSheet;
+  $('print').onclick = function () { window.print(); };
+  window.addEventListener('beforeprint', function () { if (!$('printroot').hidden) fit(); });
+  $('copyText').onclick = function () {
+    var t = textOf(shown.r, shown.j), b = this;
+    function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy as text'; }, 1800); }
+    function old() { var a = document.createElement('textarea'); a.value = t; $('printroot').appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (e) { } a.remove(); }
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, old); else old();
+  };
+  $('savedList').addEventListener('click', function (e) {
+    var a = e.target.dataset.a; if (!a) return;
+    var id = e.target.parentNode.dataset.id, r = S.reports.filter(function (x) { return x.id === id; })[0];
+    if (a === 'view') showSheet(r);
+    if (a === 'edit') {
+      if (dirty && !confirm('Discard the unsaved changes in the Report tab?')) return;
+      S.job = r.jobId; S.draft = null; persist(); jobOptions(); fill(r); tab('today');
+    }
+    if (a === 'del' && confirm('Delete report No. ' + r.no + '? This cannot be undone.')) {
+      S.reports.splice(S.reports.indexOf(r), 1); S.changes++;
+      if (editing === id) fill(null);
+      persist(); drawSaved(); refresh(); reminder();
+    }
+  });
+  $('wDate').onchange = drawWeek; $('wJob').onchange = drawWeek;
+  $('xlsx').onclick = function () {
+    var d = $('wDate').value || iso(new Date());
+    Tabla.descargarXLSX('site-log-week-' + monday(d) + '.xlsx', exportSheets(d, $('wJob').value));
+  };
+  $('backup').onclick = backup; $('backupNow').onclick = backup;
+  $('restore').onchange = function () {
+    var f = this.files[0], inp = this; if (!f) return;
+    f.text().then(function (t) {
+      var d = clean(JSON.parse(t));
+      if (!confirm('Replace everything on this device with the backup (' + d.reports.length + ' reports)?')) return;
+      S = d; broken = false; $('storeWarn').hidden = true;
+      if (!S.jobs.length) S.jobs = fresh().jobs;
+      if (!S.jobs.some(function (j) { return j.id === S.job; })) S.job = S.jobs[0].id;
+      S.draft = null; S.changes = 0; persist(); jobOptions(); fill(null); reminder();
+      $('bmsg').textContent = 'Restored ' + S.reports.length + ' report(s).';
+    }).catch(function () { $('bmsg').textContent = 'That file is not a backup from this tool. Nothing was changed.'; }).then(function () { inp.value = ''; });
+  };
+  $('example').onclick = function () {
+    if (dirty && !confirm('Discard the unsaved changes?')) return;
+    loadExample(); reminder();
+  };
+  $('removeExample').onclick = function () {
+    S.reports = S.reports.filter(function (r) { return r.jobId !== 'example'; });
+    S.jobs = S.jobs.filter(function (j) { return j.id !== 'example'; });
+    if (!S.jobs.length) S.jobs = fresh().jobs;
+    S.job = S.jobs[0].id; S.draft = null; persist(); jobOptions(); fill(null); say('Example removed.');
+  };
+  offline();
+}
+function offline() {
+  if (!/^https?:$/.test(location.protocol) || !('serviceWorker' in navigator)) return;
+  var m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.webmanifest'; document.head.appendChild(m);
+  navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; })
+    .then(function () { $('offline').textContent = '✓ Ready to work offline on this browser.'; })
+    .catch(function () { $('offline').textContent = 'Offline mode is not available in this browser.'; });
+}
+
+window.__autoprueba = function () {
+  var fail = [];
+  function eq(a, b, n) { if (JSON.stringify(a) !== JSON.stringify(b)) fail.push(n + ': ' + JSON.stringify(a)); }
+  eq([hours('7,5'), hours('8'), hours(''), isNaN(hours('25')), isNaN(hours('-1')), isNaN(hours('abc'))], [7.5, 8, 0, true, true, true], 'hours');
+  eq([monday('2026-12-25'), monday('2026-12-27'), monday('2027-01-01'), addDays('2026-12-31', 1)], ['2026-12-21', '2026-12-21', '2026-12-28', '2027-01-01'], 'week');
+  var R = [
+    { id: 'a', jobId: 'j', no: 1, date: '2026-12-21', crew: [{ name: 'Ann', crew: 'A', hours: '8' }, { name: 'Bo', crew: 'A', hours: '7,5' }], equip: [{ name: 'Lift', hours: '3', idle: '1' }] },
+    { id: 'b', jobId: 'j', no: 2, date: '2026-12-22', crew: [{ name: 'ann ', crew: 'a', hours: '10' }], equip: [{ name: 'lift', hours: '2.5', idle: '' }] },
+    { id: 'c', jobId: 'k', no: 1, date: '2026-12-28', crew: [{ name: 'Ann', crew: 'A', hours: '6' }], equip: [] }];
+  var w = weekly(R, '2026-12-24', 'j');
+  eq([w.total, w.count, w.people.length, w.people[0].total, w.people[1].total, w.crews.length, w.crews[0].total, w.equip[0].total, w.equip[0].idle], [25.5, 2, 2, 18, 7.5, 1, 25.5, 5.5, 1], 'weekly');
+  eq([nextNumber({ id: 'j', next: 1 }, R), nextNumber({ id: 'j', next: 40 }, R), nextNumber({ id: 'z' }, R)], [3, 40, 1], 'numbering');
+  eq([lastBefore(R, 'j', '2026-12-22').id, lastBefore(R, 'j', '2026-12-30').id, lastBefore(R, 'z', '2026-12-30')], ['a', 'b', null], 'copy');
+  return { ok: !fail.length, detalle: fail.length ? fail.join('; ') : 'hours, week, weekly totals, numbering and copy: 5 groups ok' };
+};
+init();
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submittal Log Builder: Spec Text to Excel, in Your Browser</title>
+<meta name="description" content="Paste a spec section, get a submittal log with the source sentence for every item. Edit and download it. Your text stays in your browser.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 30px 0 8px; }
+  .hero h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); }
+  section { padding: 22px 0; }
+  #spec { min-height: 190px; font-family: var(--mono); font-size: .84rem; }
+  .item { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 14px; margin-bottom: 12px; }
+  .item.off { opacity: .55; }
+  .item .fila { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .item label { font-size: .76rem; color: var(--gris); margin-bottom: 2px; }
+  .item input, .item select, .item textarea { font-size: .9rem; padding: 7px 9px; }
+  .item textarea { min-height: 62px; margin-bottom: 8px; }
+  .cab { display: flex; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .cab label { margin: 0; color: var(--tinta); font-size: .9rem; }
+  blockquote { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--naranja); background: var(--crema); font-size: .88rem; overflow-wrap: anywhere; }
+  .mini { font: inherit; font-size: .8rem; background: none; border: 1px solid var(--linea); border-radius: 999px; padding: 3px 10px; cursor: pointer; color: var(--tinta); }
+  #leido { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 12px 14px; max-height: 460px; overflow: auto; font-size: .9rem; overflow-wrap: anywhere; }
+  #leido p { margin: 0 0 8px; }
+  #leido .np { color: var(--gris); font-size: .75rem; margin-right: 6px; }
+  mark.cap { background: #dcefe2; color: inherit; }
+  mark.flag { background: #ffe08a; color: inherit; }
+  #vacio, [hidden] { display: none !important; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/submittal-log-builder/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Submittal Log Builder: Spec Text to Excel, in Your Browser">
+<meta property="og:description" content="Paste a spec section, get a submittal log with the source sentence for every item. Edit and download it. Your text stays in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/submittal-log-builder/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Submittal log builder from spec text</h1>
+  <p class="bajada">Paste a spec section. Get one row per submittal, with the sentence it came from. Edit it and download it to Excel. Your text stays in your browser: nothing is uploaded.</p>
+</header>
+
+<section class="contenedor" aria-labelledby="h-paste">
+  <h2 id="h-paste">1. Paste the spec text</h2>
+  <div class="campo">
+    <label for="spec">Spec section (CSI three-part, DOT style or plain running text)</label>
+    <textarea id="spec" spellcheck="false" placeholder="SECTION 31 23 00 - EXCAVATION AND FILL&#10;1.4 SUBMITTALS&#10;A. Product Data: For each type of geotextile..."></textarea>
+  </div>
+  <label><input type="checkbox" id="keep"> Keep the rows already in the log (to add another section)</label>
+  <div class="acciones">
+    <button type="button" class="btn" id="run">Build the log</button>
+    <button type="button" class="btn btn-secundario" id="example">Try an example</button>
+    <button type="button" class="btn btn-secundario" id="undo" hidden>Undo last replace</button>
+  </div>
+  <p id="msg" class="pequeno tenue" role="status" style="margin-top:12px">Extraction follows fixed wording rules. It can miss items: check the highlighted text below the log.</p>
+</section>
+
+<section class="contenedor" id="results" hidden aria-labelledby="h-log">
+  <h2 id="h-log">2. Check and edit the log</h2>
+  <p id="summary" class="tenue"></p>
+  <div id="items"></div>
+  <div class="acciones">
+    <button type="button" class="btn btn-secundario" id="add">Add a row by hand</button>
+  </div>
+
+  <h2 style="margin-top:28px">3. Check what was not captured</h2>
+  <p class="pequeno"><mark class="cap">Green</mark> is in the log. <mark class="flag">Yellow</mark> mentions submit, furnish, certify or test but was not logged: read it and add it if it is a submittal. Numbers like ¶7 are the paragraph number in your pasted text.</p>
+  <div id="leido"></div>
+
+  <h2 style="margin-top:28px">4. Download</h2>
+  <p class="pequeno tenue">Columns: item, spec section, reference, type, description, timing stated in spec, source sentence, required on site, lead time (days). Only ticked rows are exported.</p>
+  <div class="acciones">
+    <button type="button" class="btn" id="xlsx">Download Excel (.xlsx)</button>
+    <button type="button" class="btn btn-secundario" id="csv">Download CSV</button>
+    <button type="button" class="btn btn-secundario" id="backup">Save backup</button>
+    <label class="btn btn-secundario" style="margin:0">Restore backup<input type="file" id="restore" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    <button type="button" class="btn btn-secundario" id="clear">Clear everything</button>
+  </div>
+  <p class="pequeno tenue" style="margin-top:12px">The log and the pasted text are saved in this browser (local storage) on this device. Use "Clear everything" on a shared computer.</p>
+</section>
+
+<section class="estrecho">
+  <p><a data-par>Would you rather have someone prepare the register from your sitework sections for you?</a></p>
+
+  <h2>How it decides what is a submittal</h2>
+  <ul class="limpia">
+    <li>Inside a "SUBMITTALS" article or subsection, each listed paragraph becomes a row. Detail lines under it stay with that row.</li>
+    <li>Under a lead-in such as "submit the following:", each item of the list becomes a row.</li>
+    <li>In running text (common in DOT specs), a sentence becomes a row if it says to submit or certify something, or to furnish or provide a document such as a certificate, test report, mix design, sample or warranty.</li>
+    <li>One sentence that asks for several documents gives several rows.</li>
+    <li>The type comes from the words used. "Other (check)" means the rules could not tell.</li>
+    <li>"Timing" copies phrases such as "at least 30 days before paving". It is not turned into a date.</li>
+  </ul>
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>It does not read PDF files or scans. Copy the text out of the PDF and paste it.</li>
+    <li>It reads English only.</li>
+    <li>It does not follow cross-references ("submit per Section 01 33 00"): paste that section too.</li>
+    <li>Unusual wording, tables and two-column PDFs can cause missed or merged items.</li>
+    <li>A sentence that asks for a document without using submit, furnish, certify or test can be missed and not highlighted. Read the section once yourself.</li>
+    <li>It is a drafting aid. Your contract documents decide what must be submitted.</li>
+  </ul>
+
+  <h2>Common questions</h2>
+  <details><summary>Is this a submittal register template for Excel?</summary><p>It fills one for you: the download is an Excel file with one row per submittal and empty columns for the required on site date and lead time.</p></details>
+  <details><summary>How do I extract submittal requirements from specifications?</summary><p>Copy one section at a time from the PDF, paste it above and build the log. Then read the yellow sentences. For the next section, tick "Keep the rows already in the log".</p></details>
+  <details><summary>What goes in a construction submittal log?</summary><p>At least the spec section, paragraph reference, type, description, the date the material is required on site and its lead time. Dates sent, returned and the review result are added as the job moves. Your contract may ask for more.</p></details>
+  <details><summary>Can I use it as a construction submittal tracker?</summary><p>This page handles submittal log creation: the list of what is owed, with required dates and lead times. It does not calculate due dates or track review rounds.</p></details>
+  <details><summary>Where does my text go?</summary><p>Nowhere. The extraction runs as JavaScript in this page and the text is not sent to a server.</p></details>
+</section>
+
+
+
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+<script src="../comun/tabla.js"></script>
+<script src="parser.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'submittal-log-v1';
+  var state = { items: [], text: '' }, previous = null, blocks = [], next = 1;
+
+  var EXAMPLE = [
+    'SECTION 31 23 00 - EXCAVATION AND FILL', 'PART 1 - GENERAL', '1.4 SUBMITTALS',
+    'A. Product Data: For each type of geotextile, warning tape and detectable tracer wire.',
+    'B. Samples: 12-by-12-inch sample of subsurface drainage geotextile.',
+    'C. Material Test Reports: For each on-site and borrow soil material proposed for fill, as follows:',
+    '1. Classification according to ASTM D2487.', '2. Laboratory compaction curve according to ASTM D1557.',
+    'D. Dewatering Plan: Submit at least 14 days before excavation begins.',
+    '1.5 QUALITY ASSURANCE', 'A. The testing agency will test compaction of fills and backfills.',
+    'PART 3 - EXECUTION', '3.2 EXCAVATION',
+    'A. Protect excavations. Where shoring is used, submit shoring calculations', 'signed by the designer prior to starting excavation.',
+    'B. Furnish and place bedding material to the grades shown.', 'END OF SECTION', '',
+    '401.02 Materials. Furnish a certificate of compliance for each shipment of asphalt binder. Furnish aggregates that meet Subsection 703.',
+    '401.03 Mix Design. Submit a job mix formula with supporting test results to the Engineer at least 30 days before paving.',
+    '401.09 Acceptance. Test each lot for in-place density. The Contractor shall warrant the pavement against defects for one year after final acceptance.'
+  ].join('\n');
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { $('msg').textContent = 'This browser would not save the log. Download it before closing the page.'; } }
+  function keyOf(i) { return [i.section, i.ref, i.type, i.source].join('|'); }
+  function reference(i) { return (i.ref || '') + (i.para ? (i.ref ? ' ' : '') + '(¶' + i.para + ')' : ''); }
+
+  function newItem(o) {
+    var it = { id: next++, include: true, section: '', ref: '', para: '', type: 'Other (check)', desc: '', timing: '', source: '', required: '', lead: '' };
+    Object.keys(o || {}).forEach(function (k) { if (k !== 'id' && k in it) it[k] = o[k]; });
+    return it;
+  }
+
+  function summary() {
+    var on = state.items.filter(function (i) { return i.include; }), by = {};
+    on.forEach(function (i) { by[i.type] = (by[i.type] || 0) + 1; });
+    var flags = document.querySelectorAll('#leido mark.flag').length;
+    $('summary').textContent = on.length + (on.length === 1 ? ' submittal' : ' submittals') + ' ticked' +
+      (on.length ? ' · ' + Object.keys(by).map(function (k) { return by[k] + ' ' + k.toLowerCase(); }).join(', ') : '') +
+      (flags ? ' · ' + flags + ' yellow ' + (flags === 1 ? 'sentence' : 'sentences') + ' to check below' : '');
+  }
+
+  function field(card, row, it, prop, label, type) {
+    var box = el('div'), l = el('label', '', label), input;
+    input = el(type === 'select' ? 'select' : type === 'area' ? 'textarea' : 'input');
+    input.id = 'f-' + it.id + '-' + prop; l.htmlFor = input.id;
+    if (type === 'select') Submittals.TYPES.forEach(function (t) { var o = el('option', '', t); o.value = t; input.appendChild(o); });
+    else if (type !== 'area') input.type = type;
+    if (type === 'number') { input.min = 0; input.step = 1; input.inputMode = 'numeric'; }
+    input.value = it[prop];
+    input.addEventListener(type === 'select' ? 'change' : 'input', function () { it[prop] = input.value; save(); if (prop === 'type') summary(); });
+    box.appendChild(l); box.appendChild(input); (row || card).appendChild(box);
+    return input;
+  }
+
+  function drawItems() {
+    var box = $('items'); box.textContent = '';
+    state.items.forEach(function (it, k) {
+      var card = el('article', 'item' + (it.include ? '' : ' off')), head = el('div', 'cab'), inc = el('label'), chk = el('input'), del = el('button', 'mini', 'Delete');
+      chk.type = 'checkbox'; chk.checked = it.include;
+      chk.addEventListener('change', function () { it.include = chk.checked; card.classList.toggle('off', !it.include); save(); summary(); });
+      inc.appendChild(chk); inc.appendChild(document.createTextNode(' Item ' + (k + 1) + (it.para ? ' · ¶' + it.para : ' · added by hand')));
+      del.type = 'button';
+      del.addEventListener('click', function () { state.items.splice(k, 1); save(); drawItems(); summary(); });
+      head.appendChild(inc); head.appendChild(del); card.appendChild(head);
+      if (it.source) card.appendChild(el('blockquote', '', it.source));
+      field(card, null, it, 'desc', 'Description', 'area');
+      var a = el('div', 'fila'), b = el('div', 'fila');
+      b.style.marginTop = '10px';
+      field(card, a, it, 'type', 'Type', 'select'); field(card, a, it, 'section', 'Spec section', 'text'); field(card, a, it, 'ref', 'Paragraph ref', 'text');
+      field(card, b, it, 'timing', 'Timing stated in spec', 'text'); field(card, b, it, 'required', 'Required on site', 'date'); field(card, b, it, 'lead', 'Lead time (days)', 'number');
+      card.appendChild(a); card.appendChild(b); box.appendChild(card);
+    });
+  }
+
+  function addFromSentence(p, x) {
+    var found = Submittals.detectTypes(x.text);
+    state.items.push(newItem({ para: p.n, section: p.section, type: found[0] || 'Other (check)', desc: x.text.slice(0, 150), timing: Submittals.timing(x.text), source: x.text }));
+    x.state = 'captured'; save(); drawItems(); drawText(); summary();
+  }
+
+  function drawText() {
+    var box = $('leido'), section = ''; box.textContent = '';
+    if (!blocks.length) { box.appendChild(el('p', 'tenue', 'Build the log again to see the text here.')); return; }
+    blocks.forEach(function (p) {
+      var m = p.text.match(/^SECTION\s+([\d .]+\d)/i);
+      if (m) section = m[1];
+      if (/^END OF SECTION/i.test(p.text)) section = '';
+      var dot = p.text.match(/^(\d{3,4})[.\-]\d/);
+      if (dot) section = dot[1];
+      p.section = dot ? dot[1] : section;
+      var line = el('p');
+      line.appendChild(el('span', 'np', '¶' + p.n));
+      p.parts.forEach(function (x) {
+        if (x.state === 'captured' || x.state === 'covered') line.appendChild(el('mark', 'cap', x.text));
+        else if (x.state === 'flag') {
+          line.appendChild(el('mark', 'flag', x.text));
+          line.appendChild(document.createTextNode(' '));
+          var b = el('button', 'mini', '+ add to log'); b.type = 'button';
+          b.addEventListener('click', function () { addFromSentence(p, x); });
+          line.appendChild(b);
+        } else line.appendChild(document.createTextNode(x.text));
+        line.appendChild(document.createTextNode(' '));
+      });
+      box.appendChild(line);
+    });
+  }
+
+  function show() { $('results').hidden = false; drawText(); drawItems(); summary(); }
+
+  function run() {
+    var text = $('spec').value;
+    if (!text.trim()) { $('msg').textContent = 'Paste some spec text first, or try the example.'; return; }
+    var r = Submittals.extract(text), keep = $('keep').checked;
+    previous = state.items.length ? state.items.slice() : null;
+    var have = {}, list = keep ? state.items.slice() : [];
+    list.forEach(function (i) { have[keyOf(i)] = 1; });
+    r.items.forEach(function (i) { if (!have[keyOf(i)]) list.push(newItem(i)); });
+    state = { items: list, text: text }; blocks = r.blocks; save(); show();
+    $('undo').hidden = !previous;
+    $('msg').textContent = r.items.length ? 'Found ' + r.items.length + ' submittal rows in this text. Review them below.' :
+      'No submittal wording matched. Read the yellow sentences below, or add rows by hand.';
+    if ($('results').scrollIntoView) $('results').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function rows() {
+    var out = [['Item', 'Spec section', 'Reference', 'Type', 'Description', 'Timing stated in spec', 'Source sentence', 'Required on site', 'Lead time (days)']];
+    state.items.filter(function (i) { return i.include; }).forEach(function (i, k) {
+      var lead = i.lead === '' || isNaN(Number(i.lead)) ? '' : Number(i.lead);
+      out.push([k + 1, i.section, reference(i), i.type, i.desc, i.timing, i.source, i.required, lead]);
+    });
+    return out;
+  }
+  function exportable() { if (rows().length > 1) return true; $('msg').textContent = 'There are no ticked rows to download.'; $('msg').scrollIntoView(); return false; }
+
+  $('run').addEventListener('click', run);
+  $('example').addEventListener('click', function () { $('spec').value = EXAMPLE; run(); });
+  $('undo').addEventListener('click', function () { if (previous) { state.items = previous; previous = null; save(); drawItems(); summary(); $('undo').hidden = true; $('msg').textContent = 'Previous rows restored.'; } });
+  $('add').addEventListener('click', function () { state.items.push(newItem({})); save(); drawItems(); summary(); var c = $('items').lastElementChild; c.scrollIntoView(); c.querySelector('textarea').focus(); });
+  $('xlsx').addEventListener('click', function () { if (exportable()) Tabla.descargarXLSX('submittal-log.xlsx', [{ nombre: 'Submittal log', filas: rows(), anchos: [6, 13, 16, 18, 50, 28, 70, 16, 16] }]); });
+  $('csv').addEventListener('click', function () { if (exportable()) Tabla.descargarCSV('submittal-log.csv', rows()); });
+  $('backup').addEventListener('click', function () { Tabla.descargar('submittal-log-backup.json', JSON.stringify(state), 'application/json'); });
+  function load(data) {
+    if (!data || !Array.isArray(data.items)) throw new Error('format');
+    next = 1;
+    state = { items: data.items.map(function (i) { var n = newItem(i); n.include = i.include !== false; return n; }), text: String(data.text || '') };
+    $('spec').value = state.text;
+    blocks = state.text ? Submittals.extract(state.text).blocks : [];
+  }
+  $('restore').addEventListener('change', function () {
+    var f = this.files[0]; this.value = '';
+    if (!f) return;
+    f.text().then(function (t) { load(JSON.parse(t)); save(); show(); $('msg').textContent = 'Backup restored.'; })
+      .catch(function () { $('msg').textContent = 'That file is not a backup made by this page.'; });
+  });
+  $('clear').addEventListener('click', function () {
+    if (!window.confirm('Delete the pasted text and the whole log from this browser?')) return;
+    state = { items: [], text: '' }; blocks = []; previous = null; $('spec').value = ''; $('results').hidden = true; $('undo').hidden = true;
+    try { localStorage.removeItem(KEY); } catch (e) { /* nothing saved */ }
+    $('msg').textContent = 'Cleared.';
+  });
+
+  try { var saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.items && (saved.items.length || saved.text)) { load(saved); show(); } } catch (e) { /* nothing to restore */ }
+
+  window.__autoprueba = function () {
+    var fails = [];
+    function sig(t) { var r = Submittals.extract(t); return { got: r.items.map(function (i) { return [i.section, i.ref, i.type].join('/'); }).join(' | '), flags: r.blocks.reduce(function (n, p) { return n + p.parts.filter(function (x) { return x.state === 'flag'; }).length; }, 0), items: r.items }; }
+    function check(name, got, want) { if (got !== want) fails.push(name + ': got "' + got + '", expected "' + want + '"'); }
+    var a = sig('SECTION 31 23 00 - EARTHWORK\n1.4 SUBMITTALS\nA. Product Data: For geotextile.\nB. Samples: Of drainage fabric.\nC. Material Test Reports: For each soil, as follows:\n1. Classification.\n2. Compaction curve.');
+    check('CSI article', a.got, '31 23 00/1.4.A/Product data | 31 23 00/1.4.B/Sample | 31 23 00/1.4.C/Test report');
+    var b = sig('401.02 Submit a job mix formula with supporting test results at least 30 days before paving. Furnish and place the mixture. Test each lot.');
+    check('DOT text', b.got, '401/401.02/Mix design'); check('DOT flags', b.flags, 2); check('timing', (b.items[0] || {}).timing, 'at least 30 days before paving');
+    var c = sig('Furnish a certificate of compliance for each load of pipe. Furnish and install the pipe.');
+    check('certificate', c.got, '//Certificate'); check('certificate flags', c.flags, 1);
+    var d = sig('The Contractor shall sub-\nmit shop draw-\nings, product data, and samples for review.');
+    check('wrapped lines', d.got, '//Shop drawings | //Product data | //Sample');
+    var e = sig('No submittal is required for this item. The Engineer will furnish test reports.');
+    check('negatives', e.got, '');
+    var f = sig('Each load shall be accompanied by a delivery ticket. Furnish a copy of the laboratory results.');
+    check('accompanied, lab results', f.got, '//Delivery tickets | //Test report');
+    return { ok: !fails.length, detalle: fails.length ? fails.join('; ') : '9 checks on 6 spec snippets passed' };
+  };
+})();
+</script>
+</body>
+</html>

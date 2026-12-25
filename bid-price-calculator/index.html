@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bid Price Calculator: Unit Prices, Markup vs Margin, Bond</title>
+<meta name="description" content="Paste bid items, get unit prices with overhead, profit, bond and tax, and see the margin you lose if costs rise 5%.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:28px 0 8px}.hero h1{font-size:clamp(1.6rem,4vw,2.4rem)}
+section{padding:22px 0}
+#settings .fila{flex-wrap:wrap}#settings .campo{min-width:140px;flex:1}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 16px}
+.cifras .tarjeta{margin:0;padding:16px}.cifras .resultado{font-size:1.55rem}
+.mal{color:var(--rojo)}
+td.num,th.num{white-space:nowrap}
+tr.total td{font-weight:700;border-top:2px solid var(--tinta)}
+@media screen and (max-width:600px){#units th:nth-child(2),#units td:nth-child(2),#units th:nth-child(5),#units td:nth-child(5){display:none}#units th,#units td{padding-left:5px;padding-right:5px;font-size:.85rem}}
+.check{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.check input{margin-top:5px}
+@media print{main>*:not(#bidsheet){display:none!important}#bidsheet .acciones{display:none}#bidsheet .campo,#bidsheet h2{display:none}#bidsheet{padding:0}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/bid-price-calculator/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Bid Price Calculator: Unit Prices, Markup vs Margin, Bond">
+<meta property="og:description" content="Paste bid items, get unit prices with overhead, profit, bond and tax, and see the margin you lose if costs rise 5%.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/bid-price-calculator/">
+</head>
+<body>
+<main>
+<header class="contenedor hero">
+  <h1>Bid price calculator: unit prices with overhead, profit, bond and tax</h1>
+  <p class="bajada">Paste your bid items. Get a unit price per line, the difference between markup and margin, and what a cost increase does to your profit.</p>
+</header>
+
+<section class="contenedor" id="tool">
+  <div class="tarjeta">
+    <h2>1. Your bid items</h2>
+    <p class="pequeno tenue">Columns: Item, Description, Unit, Qty, and either Unit cost or Labor / Material / Equipment / Sub (per unit). Direct costs only. A decimal point is expected (1,800 means one thousand eight hundred).</p>
+    <div id="input"></div>
+    <p id="inputmsg" class="pequeno" role="status"></p>
+  </div>
+  <div class="tarjeta" id="settings">
+    <h2>2. Indirects, overhead, profit, bond, tax</h2>
+    <div class="fila">
+      <div class="campo"><label for="ind">Job indirects, lump sum</label><input id="ind" type="number" min="0" step="100" value="6500"></div>
+      <div class="campo"><label for="cont">Contingency %</label><input id="cont" type="number" min="0" max="95" step="0.5" value="3"></div>
+      <div class="campo"><label for="oh">Overhead %</label><input id="oh" type="number" min="0" max="95" step="0.5" value="10"></div>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="mode">Profit method</label><select id="mode"><option value="markup">Markup on total cost</option><option value="margin">Margin on price</option></select></div>
+      <div class="campo"><label for="profit">Profit %</label><input id="profit" type="number" min="0" max="95" step="0.5" value="10"></div>
+      <div class="campo"><label for="tax">Sales tax / VAT %</label><input id="tax" type="number" min="0" max="95" step="0.25" value="0"></div>
+      <div class="campo"><label for="rise">Cost increase test %</label><input id="rise" type="number" min="0" max="95" step="0.5" value="5"></div>
+    </div>
+    <h3>Bond premium tiers (per 1,000 of contract price)</h3>
+    <p class="pequeno tenue">These rates are invented examples. Ask your surety or broker for yours. No bond: set the three rates to 0.</p>
+    <div class="fila">
+      <div class="campo"><label for="u1">Tier 1 up to</label><input id="u1" type="number" min="0" step="1000" value="100000"></div>
+      <div class="campo"><label for="r1">Rate 1</label><input id="r1" type="number" min="0" max="200" step="0.5" value="25"></div>
+      <div class="campo"><label for="u2">Tier 2 up to</label><input id="u2" type="number" min="0" step="1000" value="500000"></div>
+      <div class="campo"><label for="r2">Rate 2</label><input id="r2" type="number" min="0" max="200" step="0.5" value="15"></div>
+      <div class="campo"><label for="r3">Rate 3 (above)</label><input id="r3" type="number" min="0" max="200" step="0.5" value="10"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="bondtax"> <span>The bond is charged on the price including tax</span></label>
+    <label class="check"><input type="checkbox" id="absorb" checked> <span>Put the rounding difference into the first item with quantity 1 (for example mobilization)</span></label>
+  </div>
+</section>
+
+<section class="contenedor" id="results" aria-live="polite">
+  <h2>3. Your price</h2>
+  <p id="problem" class="mal"></p>
+  <div id="out">
+    <div class="cifras" id="cards"></div>
+    <div class="tabla-scroll"><table id="units"></table></div>
+    <p id="rounding" class="pequeno tenue"></p>
+    <h3>Cost build-up</h3>
+    <div class="tabla-scroll"><table id="build"></table></div>
+    <p id="bondnote" class="pequeno"></p>
+    <h3>If your costs change after the bid</h3>
+    <p class="pequeno tenue">Unit prices stay fixed. All direct costs and job indirects move by the same percentage.</p>
+    <div class="tabla-scroll"><table id="sens"></table></div>
+    <h3>Markup is not margin</h3>
+    <div class="tabla-scroll"><table id="mvm"></table></div>
+    <div class="acciones no-imprimir">
+      <button type="button" class="btn btn-secundario" id="csvint">Download internal CSV (with costs)</button>
+      <button type="button" class="btn btn-secundario" id="backup">Save backup file</button>
+      <label class="btn btn-secundario">Restore backup<input type="file" id="restore" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    </div>
+    <p class="pequeno tenue">Your entries are saved in this browser only.</p>
+  </div>
+</section>
+
+<section class="contenedor" id="bidsheet">
+  <h2>4. Bid sheet for the client</h2>
+  <div class="fila">
+    <div class="campo"><label for="company">Your company</label><input id="company" placeholder="Company name"></div>
+    <div class="campo"><label for="project">Project</label><input id="project" placeholder="Project name"></div>
+    <div class="campo"><label for="client">Submitted to</label><input id="client" placeholder="Owner or client"></div>
+  </div>
+  <p id="sheethead"></p>
+  <div class="tabla-scroll"><table id="sheet"></table></div>
+  <p>Signature: ______________________ &nbsp; Date: ____________</p>
+  <div class="acciones">
+    <button type="button" class="btn" id="print">Print or save as PDF</button>
+    <button type="button" class="btn btn-secundario" id="csvbid">Download bid sheet CSV</button>
+  </div>
+</section>
+
+<section class="estrecho">
+  <h2>How the price is calculated</h2>
+  <pre>Base       = direct cost + job indirects
+Total cost = Base x (1 + contingency) x (1 + overhead)
+Markup:  P - bond(P) = Total cost x (1 + markup)
+Margin:  P - bond(P) - Total cost = margin x P
+Unit price = P x (item unit cost / direct cost), rounded to cents
+Subtotal   = sum of (quantity x rounded unit price)
+Tax        = subtotal x tax rate</pre>
+  <p>The bond premium depends on the price, and the price includes the premium. A flat percentage added to cost comes up short. This tool solves it exactly inside each tier. If <code>a</code> is the fixed part of a tier, <code>r</code> its rate and <code>f</code> 1 (or 1 + tax):</p>
+  <pre>Markup:  P = (cost x (1 + markup) + a) / (1 - r x f)
+Margin:  P = (cost + a) / (1 - margin - r x f)</pre>
+  <p>Tiers are marginal: each rate applies only to the slice of the price inside its band. Overhead, contingency and job indirects are spread over the items in proportion to their direct cost.</p>
+  <h3>Limits</h3>
+  <ul class="limpia no">
+    <li>No production rates, crew build-ups or cost database. You bring the direct costs.</li>
+    <li>No uneven (front-loaded) spreading. Some owners reject materially unbalanced bids.</li>
+    <li>Tax and bonding rules differ by place and owner. Verify the current rule and your surety's rates before you bid.</li>
+  </ul>
+  <h2>Questions</h2>
+  <details><summary>Markup vs margin in construction: what is the difference?</summary><p>Markup is profit divided by cost. Margin is profit divided by price. A 10% markup on 100,000 of cost gives a price of 110,000 and a margin of 9.09%. To keep a 10% margin you need a price of 111,111.</p></details>
+  <details><summary>How to price a construction bid by unit prices?</summary><p>Estimate the direct unit cost of every bid item. Add the job indirects, contingency, overhead and profit. Cover the bond on the final price. Spread the result back over the items, round each unit price, then add the extensions. That sum is your bid.</p></details>
+  <details><summary>How does a contractor overhead and profit calculator treat overhead?</summary><p>Here overhead is a percentage of cost, applied before profit. One common way to set it is last year's office overhead divided by last year's job costs. Use your own books, not an industry average.</p></details>
+  <details><summary>Is this a contractor markup calculator too?</summary><p>Yes. Choose "Markup on total cost" and the results show the margin that markup really gives you.</p></details>
+  <details><summary>Can I paste from a construction estimating spreadsheet?</summary><p>Yes. Copy the header row and the item rows and paste them. You can also open an .xlsx or .csv file. Nothing is uploaded.</p></details>
+  <p><a data-par href="#">Need your own estimate spreadsheet fixed or built? See the unit price estimating service.</a></p>
+</section>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+  'use strict';
+  var R = Tabla.redondear, $ = function (id) { return document.getElementById(id); };
+  var KEY = 'bid-price-calc-v1';
+  var EXAMPLE = 'Item\tDescription\tUnit\tQty\tUnit cost\n1\tMobilization\tLS\t1\t3500\n2\tClearing and grubbing\tAC\t1.5\t2800\n3\tUnclassified excavation\tCY\t1800\t7.40\n4\tCompacted aggregate base\tTON\t950\t28.50\n5\t12" storm pipe\tLF\t240\t46\n6\tConcrete curb and gutter\tLF\t600\t19.75';
+  var NUMS = ['ind', 'cont', 'oh', 'profit', 'tax', 'rise', 'u1', 'r1', 'u2', 'r2', 'r3'], TEXTS = ['mode', 'company', 'project', 'client'], CHECKS = ['bondtax', 'absorb'];
+  var items = [], last = null, entry;
+
+  // ---------------- pure calculation
+  function bond(x, s) {
+    var r1 = s.r1 / 1000, r2 = s.r2 / 1000, r3 = s.r3 / 1000;
+    if (x <= s.u1) return x * r1;
+    if (x <= s.u2) return s.u1 * r1 + (x - s.u1) * r2;
+    return s.u1 * r1 + (s.u2 - s.u1) * r2 + (x - s.u2) * r3;
+  }
+  function solve(K, mode, p, s) {
+    var f = s.bondtax ? 1 + s.tax : 1;
+    var r = [s.r1 / 1000, s.r2 / 1000, s.r3 / 1000];
+    var a = [0, (r[0] - r[1]) * s.u1, (r[0] - r[1]) * s.u1 + (r[1] - r[2]) * s.u2];
+    var lim = [s.u1, s.u2, Infinity], i, den, P;
+    for (i = 0; i < 3; i++) {
+      den = (mode === 'markup' ? 1 : 1 - p) - r[i] * f;
+      if (den <= 0) return NaN;
+      P = ((mode === 'markup' ? K * (1 + p) : K) + a[i]) / den;
+      if (P * f <= lim[i] + 1e-7) return P;
+    }
+    return NaN;
+  }
+  function calc(list, s) {
+    var direct = list.reduce(function (t, it) { return t + it.qty * it.cost; }, 0);
+    var base = direct + s.ind, cont = base * s.cont, over = (base + cont) * s.oh, K = base + cont + over;
+    var P = solve(K, s.mode, s.profit, s);
+    if (!(P > 0) || !(direct > 0)) return null;
+    var lines = list.map(function (it) { return { it: it, unit: R(P * it.cost / direct, 2) }; });
+    var sum = function () { return R(lines.reduce(function (t, l) { l.amount = R(l.it.qty * l.unit, 2); return t + l.amount; }, 0), 2); };
+    var sub = sum(), absorbed = null;
+    if (s.absorb) {
+      var one = lines.filter(function (l) { return l.it.qty === 1; })[0];
+      if (one) { var d = R(R(P, 2) - sub, 2); if (d && one.unit + d > 0) { one.unit = R(one.unit + d, 2); absorbed = { d: d, it: one.it }; sub = sum(); } }
+    }
+    var f = s.bondtax ? 1 + s.tax : 1, G = bond(sub * f, s), profit = sub - K - G, tax = R(sub * s.tax, 2);
+    return { direct: direct, base: base, cont: cont, over: over, K: K, P: P, lines: lines, sub: sub, diff: R(sub - R(P, 2), 2), absorbed: absorbed, bond: G, profit: profit, margin: profit / sub, markup: profit / K, tax: tax, total: R(sub + tax, 2), f: f };
+  }
+  function scenario(c, s, change) {
+    var K = c.K * (1 + change), profit = c.sub - c.bond - K, keep = c.margin < 1 ? solve(K, 'margin', c.margin, s) : NaN;
+    return { K: K, profit: profit, margin: profit / c.sub, keep: keep };
+  }
+
+  // ---------------- reading the table
+  var ALIAS = {
+    item: ['item', 'item no', 'item no.', 'item #', 'no', 'no.', '#', 'code', 'line'],
+    desc: ['description', 'item description', 'desc', 'activity', 'work item'],
+    unit: ['unit', 'uom', 'units', 'u/m'],
+    qty: ['qty', 'quantity', 'bid qty', 'bid quantity', 'est. qty', 'estimated quantity'],
+    cost: ['unit cost', 'direct unit cost', 'cost', 'direct cost', 'cost per unit', 'unit direct cost'],
+    lab: ['labor', 'labour', 'labor / unit', 'labor per unit'],
+    mat: ['material', 'materials', 'material / unit', 'material per unit'],
+    eqp: ['equipment', 'equip', 'equip.', 'equipment / unit', 'equipment per unit'],
+    subc: ['sub', 'subcontract', 'subcontractor', 'sub / unit', 'subcontract per unit']
+  };
+  function findCol(head, key) {
+    var h = head.map(Tabla.norm), i;
+    for (i = 0; i < ALIAS[key].length; i++) { var j = h.indexOf(ALIAS[key][i]); if (j > -1) return j; }
+    return -1;
+  }
+  function parse(rows) {
+    var head = rows[0], c = {}, out = [], bad = [];
+    Object.keys(ALIAS).forEach(function (k) { c[k] = findCol(head, k); });
+    var parts = ['lab', 'mat', 'eqp', 'subc'].filter(function (k) { return c[k] > -1; });
+    if (c.qty < 0 || (c.cost < 0 && !parts.length)) return { items: [], msg: 'I need a header row with "Qty" and "Unit cost" (or Labor, Material, Equipment, Sub). Your headers: ' + head.join(' | ') };
+    rows.slice(1).forEach(function (r, n) {
+      var q = Tabla.numero(r[c.qty]), cost = NaN, broken = false;
+      if (c.cost > -1) cost = Tabla.numero(r[c.cost]);
+      if (c.cost < 0 || (isNaN(cost) && parts.length && String(r[c.cost]).trim() === '')) {
+        var seen = false, t = 0;
+        parts.forEach(function (k) { var raw = String(r[c[k]]).trim(); if (raw === '' || raw === '-') return; var v = Tabla.numero(raw); if (isNaN(v) || v < 0) broken = true; else { t += v; seen = true; } });
+        cost = seen ? t : NaN;
+      }
+      if (broken || !(q > 0) || !(cost > 0)) { bad.push(n + 2); return; }
+      out.push({ item: c.item > -1 ? String(r[c.item]) : String(out.length + 1), desc: c.desc > -1 ? String(r[c.desc]) : '', unit: c.unit > -1 ? String(r[c.unit]) : '', qty: q, cost: cost });
+    });
+    return { items: out, msg: bad.length ? 'Not included: row ' + bad.join(', ') + ' (header is row 1). Each item needs a quantity and a cost above zero.' : '', bad: bad.length };
+  }
+
+  // ---------------- screen
+  function money(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(n) { return (n * 100).toFixed(2) + '%'; }
+  function qtyf(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 4 }); }
+  function table(el, rows, numFrom, totals) {
+    el.textContent = '';
+    rows.forEach(function (row, i) {
+      var tr = el.insertRow();
+      if (totals && i >= rows.length - totals) tr.className = 'total';
+      row.forEach(function (v, k) {
+        var td = document.createElement(i ? 'td' : 'th');
+        td.textContent = v;
+        if (k >= numFrom) td.className = 'num';
+        tr.appendChild(td);
+      });
+    });
+  }
+  function settings() {
+    var s = { mode: $('mode').value, bondtax: $('bondtax').checked, absorb: $('absorb').checked }, bad = '';
+    NUMS.forEach(function (id) {
+      var v = $(id).value === '' ? 0 : Number($(id).value);
+      if (!isFinite(v) || v < 0) bad = 'Values cannot be negative.';
+      s[id] = v;
+    });
+    ['cont', 'oh', 'profit', 'tax', 'rise'].forEach(function (id) { if (s[id] > 95) bad = 'Percentages must be 95 or less.'; s[id] /= 100; });
+    if (s.u2 < s.u1) bad = 'The tier 2 limit must not be below the tier 1 limit.';
+    return { s: s, bad: bad };
+  }
+  function save() {
+    var d = { table: entry ? entry.area.value : '' };
+    NUMS.concat(TEXTS).forEach(function (id) { d[id] = $(id).value; });
+    CHECKS.forEach(function (id) { d[id] = $(id).checked; });
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* private mode */ }
+    return d;
+  }
+  function load(d) {
+    NUMS.concat(TEXTS).forEach(function (id) { if (typeof d[id] === 'string') $(id).value = d[id]; });
+    CHECKS.forEach(function (id) { if (typeof d[id] === 'boolean') $(id).checked = d[id]; });
+  }
+  function render() {
+    var q = settings(), s = q.s, c = q.bad || !items.length ? null : calc(items, s);
+    last = c ? { c: c, s: s } : null;
+    $('problem').textContent = c ? '' : q.bad || (!items.length ? 'Add your bid items above, or try the example.' : 'No price can be solved: margin plus bond rate reaches 100%.');
+    $('out').hidden = !c; $('bidsheet').hidden = !c;
+    save();
+    if (!c) return;
+    var sc = scenario(c, s, s.rise);
+    var cards = [
+      ['Bid total' + (s.tax ? ' with tax' : ''), money(c.total), 'Before tax ' + money(c.sub)],
+      ['Margin on price', pct(c.margin), 'Markup on total cost ' + pct(c.markup)],
+      ['Margin if costs rise ' + pct(s.rise), pct(sc.margin), 'You lose ' + ((c.margin - sc.margin) * 100).toFixed(2) + ' points (' + money(c.profit - sc.profit) + ')'],
+      ['Price that keeps your margin', isNaN(sc.keep) ? 'n/a' : money(sc.keep), 'Before tax, with costs up ' + pct(s.rise)]
+    ];
+    $('cards').textContent = '';
+    cards.forEach(function (k) {
+      var d = document.createElement('div'); d.className = 'tarjeta';
+      ['pequeno tenue', 'resultado', 'pequeno'].forEach(function (cl, i) { var p = document.createElement('div'); p.className = cl; p.textContent = k[i]; d.appendChild(p); });
+      $('cards').appendChild(d);
+    });
+    table($('units'), [['Item', 'Description', 'Unit', 'Qty', 'Unit cost', 'Unit price', 'Amount']].concat(c.lines.map(function (l) {
+      return [l.it.item, l.it.desc, l.it.unit, qtyf(l.it.qty), money(l.it.cost), money(l.unit), money(l.amount)];
+    }), [['', 'Subtotal', '', '', '', '', money(c.sub)]]), 3, 1);
+    $('rounding').textContent = c.absorbed ? 'Rounding unit prices to cents left a difference. An adjustment of ' + money(c.absorbed.d) + ' went into item ' + c.absorbed.it.item + ' so the items add up to the target price.' :
+      (c.diff ? 'Rounding unit prices to cents moves the total by ' + money(c.diff) + ' against the target of ' + money(c.P) + '.' : 'The items add up to the target price.');
+    table($('build'), [['Step', 'Amount', 'Running total'],
+      ['Direct cost', money(c.direct), money(c.direct)],
+      ['Job indirects', money(s.ind), money(c.base)],
+      ['Contingency ' + pct(s.cont), money(c.cont), money(c.base + c.cont)],
+      ['Overhead ' + pct(s.oh), money(c.over), money(c.K)],
+      ['Profit', money(c.profit), money(c.K + c.profit)],
+      ['Bond premium', money(c.bond), money(c.sub)],
+      ['Sales tax / VAT ' + pct(s.tax), money(c.tax), money(c.total)]], 1);
+    var noBond = s.mode === 'markup' ? c.K * (1 + s.profit) : c.K / (1 - s.profit);
+    var flat = noBond + bond(noBond * c.f, s);
+    $('bondnote').textContent = c.bond ? 'Bond = ' + money(c.bond) + ' on a base of ' + money(c.sub * c.f) + ' (effective ' + (c.bond / (c.sub * c.f) * 1000).toFixed(2) + ' per 1,000). If you had charged it on the price without bond, you would have bid ' + money(flat) + ', which is ' + money(c.P - flat) + ' short.' : 'No bond premium in this bid.';
+    var steps = [-0.05, 0, s.rise, 0.10, 0.15].filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
+    table($('sens'), [['Cost change', 'Total cost', 'Profit', 'Margin', 'Price to keep margin']].concat(steps.map(function (v) {
+      var x = scenario(c, s, v);
+      return [(v > 0 ? '+' : '') + pct(v), money(x.K), money(x.profit), pct(x.margin), isNaN(x.keep) ? 'n/a' : money(x.keep)];
+    })), 1);
+    var p = s.profit;
+    table($('mvm'), [['With ' + pct(p) + ' and no bond', 'Price', 'Markup', 'Margin'],
+      ['Used as markup', money(c.K * (1 + p)), pct(p), pct(p / (1 + p))],
+      ['Used as margin', money(c.K / (1 - p)), pct(p / (1 - p)), pct(p)]], 1);
+    var rows = bidRows();
+    table($('sheet'), rows.map(function (r, i) { return i ? r.map(function (v, k) { return typeof v === 'number' ? (k === 3 ? qtyf(v) : money(v)) : v; }) : r; }), 3, s.tax ? 3 : 1);
+    $('sheethead').textContent = [$('company').value, $('project').value && 'Bid for: ' + $('project').value, $('client').value && 'Submitted to: ' + $('client').value].filter(Boolean).join(' · ');
+  }
+  function bidRows() {
+    var c = last.c, rows = [['Item', 'Description', 'Unit', 'Quantity', 'Unit price', 'Amount']];
+    c.lines.forEach(function (l) { rows.push([l.it.item, l.it.desc, l.it.unit, l.it.qty, l.unit, l.amount]); });
+    if (last.s.tax) rows.push(['', 'Subtotal', '', '', '', c.sub], ['', 'Sales tax / VAT ' + pct(last.s.tax), '', '', '', c.tax]);
+    rows.push(['', 'TOTAL BID', '', '', '', c.total]);
+    return rows;
+  }
+
+  window.__autoprueba = function () {
+    var fails = [], near = function (name, a, b, tol) { if (!(Math.abs(a - b) <= (tol || 0.01))) fails.push(name + ': ' + a + ' vs ' + b); };
+    var z = { u1: 100000, u2: 500000, r1: 0, r2: 0, r3: 0, tax: 0, bondtax: false };
+    near('markup', solve(100000, 'markup', 0.10, z), 110000);
+    near('margin with 1% bond', solve(100000, 'margin', 0.10, { u1: 1e9, u2: 1e9, r1: 10, r2: 10, r3: 10, tax: 0 }), 112359.55);
+    var t = { u1: 100000, u2: 500000, r1: 25, r2: 15, r3: 10, tax: 0, bondtax: false };
+    near('tiered bond', solve(200000, 'markup', 0, t), 204060.91);
+    near('bond amount', bond(204060.91, t), 4060.91);
+    var one = scenario({ K: 100000, sub: 110000, bond: 0, margin: 10000 / 110000 }, z, 0.05);
+    near('margin after +5%', one.margin * 100, 4.545, 0.001);
+    near('price to keep margin', one.keep, 115500);
+    var ex = calc(parse(Tabla.leerTexto(EXAMPLE)).items, { ind: 6500, cont: 0.03, oh: 0.10, mode: 'markup', profit: 0.10, tax: 0, u1: 100000, u2: 500000, r1: 25, r2: 15, r3: 10, bondtax: false, absorb: true });
+    near('example subtotal', ex.sub, 99045.70);
+    near('excavation unit price', ex.lines[2].unit, 10.33);
+    near('lines add up', ex.lines.reduce(function (a, l) { return a + l.amount; }, 0), ex.sub, 0.001);
+    return { ok: !fails.length, detalle: fails.join('; ') || '9 checks passed' };
+  };
+
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { saved = null; }
+  if (saved) load(saved);
+  entry = Tabla.entrada($('input'), {
+    ejemplo: EXAMPLE, boton: 'Calculate', alto: 8,
+    alCargar: function (rows, origin) {
+      if (origin !== 'texto' && origin !== 'ejemplo') entry.area.value = rows.map(function (r) { return r.join('\t'); }).join('\n');
+      var p = parse(rows);
+      items = p.items;
+      $('inputmsg').textContent = (origin === 'ejemplo' ? 'Example job (invented data). ' : '') + p.msg;
+      $('inputmsg').className = 'pequeno ' + (p.bad || !items.length ? 'mal' : 'tenue');
+      render();
+    }
+  });
+  entry.poner(saved && saved.table ? saved.table : EXAMPLE);
+  if (!saved || saved.table === EXAMPLE) $('inputmsg').textContent = 'Showing an example job with invented data. Paste yours over it and press Calculate.';
+
+  NUMS.concat(TEXTS, CHECKS).forEach(function (id) { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
+  $('print').addEventListener('click', function () { window.print(); });
+  $('csvbid').addEventListener('click', function () { if (last) Tabla.descargarCSV('bid-sheet.csv', bidRows()); });
+  $('csvint').addEventListener('click', function () {
+    if (!last) return;
+    var c = last.c;
+    Tabla.descargarCSV('bid-internal.csv', [['Item', 'Description', 'Unit', 'Qty', 'Unit cost', 'Unit price', 'Amount']].concat(
+      c.lines.map(function (l) { return [l.it.item, l.it.desc, l.it.unit, l.it.qty, R(l.it.cost, 4), l.unit, l.amount]; }),
+      [[], ['Direct cost', R(c.direct)], ['Job indirects', last.s.ind], ['Contingency', R(c.cont)], ['Overhead', R(c.over)], ['Total cost', R(c.K)], ['Bond', R(c.bond)], ['Profit', R(c.profit)], ['Margin %', R(c.margin * 100)], ['Subtotal', c.sub], ['Tax', c.tax], ['Total bid', c.total]]));
+  });
+  $('backup').addEventListener('click', function () { Tabla.descargar('bid-backup.json', JSON.stringify(save(), null, 1), 'application/json'); });
+  $('restore').addEventListener('change', function () {
+    var f = this.files[0]; this.value = '';
+    if (!f) return;
+    f.text().then(function (t) {
+      var d = JSON.parse(t);
+      if (!d || typeof d.table !== 'string') throw new Error('not a backup');
+      load(d); entry.poner(d.table);
+    }).catch(function () { $('inputmsg').textContent = 'That file is not a backup from this calculator.'; $('inputmsg').className = 'pequeno mal'; });
+  });
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

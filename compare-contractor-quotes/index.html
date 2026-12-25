@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quote Leveler: Compare Contractor Quotes Line by Line</title>
+<meta name="description" content="Paste up to 4 quotes, see what each one leaves out, and compare totals with your own estimates for the gaps.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:32px 0 6px}.hero h1{font-size:clamp(1.7rem,4vw,2.5rem)}
+section{padding:22px 0}
+.cot textarea{font-family:var(--mono);font-size:.82rem;white-space:pre;overflow-x:auto}
+.cot input{margin-bottom:8px;font-weight:650}
+.cot{padding:14px}
+.matriz td,.matriz th{min-width:130px}.matriz td:first-child,.matriz th:first-child{min-width:150px;position:sticky;left:0;background:var(--papel);z-index:1}
+.matriz input{padding:5px 8px;max-width:120px;font-size:.9rem;display:block;margin-top:4px}
+td.hueco{background:#fdecea}td.lleno{background:#fff6dc}td.prov{background:var(--naranja-suave)}
+.marca-e{font-size:.78rem;font-weight:650;text-transform:uppercase;letter-spacing:.04em;display:block}
+.leido select,.leido input{padding:5px 8px;font-size:.85rem}.leido td{min-width:110px}.leido td:first-child{min-width:190px}
+.mini{font:inherit;font-size:.8rem;background:none;border:1px solid var(--linea);border-radius:999px;padding:3px 10px;cursor:pointer;margin-top:4px}
+@media(max-width:600px){.matriz td,.matriz th{min-width:96px;padding:7px 6px}.matriz td:first-child,.matriz th:first-child{min-width:105px;max-width:115px}.matriz input{max-width:92px}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/compare-contractor-quotes/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Quote Leveler: Compare Contractor Quotes Line by Line">
+<meta property="og:description" content="Paste up to 4 quotes, see what each one leaves out, and compare totals with your own estimates for the gaps.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/compare-contractor-quotes/">
+</head>
+<body>
+<main>
+<div class="contenedor hero">
+  <h1>Compare contractor quotes line by line</h1>
+  <p class="bajada">Paste up to 4 quotes. See what each one leaves out, add your own estimate for every gap, and compare totals that cover the same scope.</p>
+  <p class="nota">Your quotes are not uploaded. Everything is read and calculated inside this browser.</p>
+  <div class="acciones"><button type="button" class="btn" id="bEjemplo">Try the kitchen example</button><button type="button" class="btn btn-secundario" id="bLimpiar">Start empty</button></div>
+</div>
+
+<section class="contenedor" aria-labelledby="h1p">
+  <h2 id="h1p">1. Paste each quote</h2>
+  <p class="pequeno tenue">One item per line, price at the end. Copying rows from Excel works too. Words such as <em>allowance</em>, <em>included</em>, <em>by owner</em>, <em>TBD</em> or an <em>Exclusions:</em> list are recognized. Keep the line that says <em>Total:</em>. Use US number format (1,250.50).</p>
+  <div class="rejilla" id="cajas"></div>
+  <div class="acciones"><button type="button" class="btn" id="bComparar">Compare quotes</button><button type="button" class="btn btn-secundario" id="bCuarto">Add a 4th quote</button></div>
+  <p class="pequeno mal" id="aviso" role="status"></p>
+</section>
+
+<div id="salida" hidden>
+<section class="contenedor" aria-labelledby="h2p">
+  <h2 id="h2p">2. Leveled totals</h2>
+  <p id="veredicto" class="nota" role="status"></p>
+  <div class="rejilla" id="totales"></div>
+</section>
+
+<section class="contenedor" aria-labelledby="h3p">
+  <h2 id="h3p">3. Scope side by side</h2>
+  <p class="pequeno tenue">Red cells are gaps: another quote lists the item and this one does not. Type your estimate in the box. Type <strong>0</strong> only if the contractor confirms it is already in the price. Yellow cells are allowances: a placeholder that can change after you sign.</p>
+  <div class="acciones"><button type="button" class="btn btn-secundario" id="bRellenar">Fill empty gaps with the highest price others quoted</button></div>
+  <div class="tabla-scroll tarjeta" style="padding:6px;margin-top:14px"><table class="matriz" id="matriz"></table></div>
+</section>
+
+<section class="contenedor" aria-labelledby="h4p">
+  <h2 id="h4p">4. Check how each line was read</h2>
+  <p class="pequeno tenue">Fix anything here. If two lines describe the same work, pick the same row under <em>Scope row</em> for both.</p>
+  <div id="leido"></div>
+</section>
+
+<section class="contenedor" aria-labelledby="h5p">
+  <h2 id="h5p">5. Questions to send each contractor</h2>
+  <div class="rejilla" id="preguntas"></div>
+  <div class="acciones">
+    <button type="button" class="btn btn-secundario" id="bCSV">Download comparison (.csv)</button>
+    <button type="button" class="btn btn-secundario" id="bImprimir">Print</button>
+    <button type="button" class="btn btn-secundario" id="bRespaldo">Save a backup</button>
+    <label class="btn btn-secundario" style="margin:0">Restore backup<input type="file" id="fRestaurar" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+  </div>
+  <p class="pequeno tenue">Your work is also kept in this browser. On a shared computer, press <em>Start empty</em> when you finish.</p>
+</section>
+</div>
+
+<section class="estrecho">
+  <h2>How the leveled total is calculated</h2>
+  <p class="nota"><strong>Leveled total</strong> = quoted price + your estimates for gaps + allowance adjustments.</p>
+  <ul class="limpia">
+    <li><strong>Quoted price</strong>: the <em>Total:</em> line of the quote. Without one, the sum of the priced lines.</li>
+    <li><strong>Gap</strong>: excluded, TBD or not mentioned, while at least one other quote includes it. Tax, overhead and profit lines are not counted as gaps: they appear in the questions instead.</li>
+    <li><strong>Allowance adjustment</strong>: if you set one amount for a row, each quote with an allowance there gets (your amount minus its allowance).</li>
+    <li><strong>Not comparable</strong>: any quote with a gap that has no estimate. No lowest quote is named until every gap has one.</li>
+    <li><strong>Matching</strong>: lines are paired by shared trade words (demo and demolition, sheetrock and drywall). It can be wrong, so you can move any line.</li>
+  </ul>
+  <h2>What this tool does not do</h2>
+  <ul class="limpia no">
+    <li>It does not read PDFs or photos. Copy the text and paste it.</li>
+    <li>It does not know local prices. Every gap estimate is yours.</li>
+    <li>It does not check licenses, insurance, contract terms or workmanship.</li>
+    <li>It cannot see work that no quote mentions. Walk the job and write your own scope list.</li>
+  </ul>
+  <h2>Questions people ask</h2>
+  <details><summary>How to compare contractor quotes when one is much cheaper?</summary><p>Do not compare the totals yet. List every item from every quote, mark what each one leaves out, and price the gaps. Then look at allowances and quantities. The order of the bids can change once they cover the same scope.</p></details>
+  <details><summary>What is a bid leveling sheet?</summary><p>A table with scope items in rows and bidders in columns. Each cell says whether the item is included, excluded, carried as an allowance or unclear. It is also called a contractor bid comparison spreadsheet.</p></details>
+  <details><summary>Can I use this instead of a bid leveling sheet in Excel?</summary><p>For a quick check, yes: download the CSV and open it in your spreadsheet. The CSV holds values, not formulas, so if quotes get revised, compare them again here.</p></details>
+  <details><summary>Where do I get an estimate for a gap?</summary><p>Ask that contractor for a price on the missing item. Until then, use another bidder's price for it or your own past cost, and treat it as a placeholder.</p></details>
+  <details><summary>What is an allowance?</summary><p>An amount set aside in the price for something not chosen yet, such as countertops or light fixtures. Ask what it covers and how a higher or lower actual cost is billed.</p></details>
+  <p><a data-par>Prefer to have the comparison sheet prepared for you from your three quotes?</a></p>
+</section>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

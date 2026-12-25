@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV Points to DXF: Survey Points with Layers by Code</title>
+<meta name="description" content="Paste survey points and download a DXF with points, labels and lines on layers by code. Your data stays in your browser.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 30px 0 10px; }
+.hero h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); }
+#preview { width: 100%; display: block; border: 1px solid var(--linea); border-radius: 10px; }
+#codes input[type="text"] { min-width: 110px; padding: 6px 8px; }
+#codes select { min-width: 100px; padding: 6px 8px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 12px; }
+.checks label { font-weight: 500; }
+section { padding: 22px 0; }
+.btn:disabled { opacity: .45; cursor: default; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/survey-points-to-dxf/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="CSV Points to DXF: Survey Points with Layers by Code">
+<meta property="og:description" content="Paste survey points and download a DXF with points, labels and lines on layers by code. Your data stays in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/survey-points-to-dxf/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>CSV survey points to DXF, with layers by code</h1>
+  <p class="bajada">Paste points from a CSV, TXT or Excel file. Get a DXF with 3D points, number, elevation and description labels, and polylines by field code. Free, no sign-up, nothing uploaded.</p>
+</header>
+<main class="contenedor">
+  <div class="tarjeta">
+    <div id="input"></div>
+    <p class="pequeno tenue">No file at hand? Press <strong>Try the example</strong>. Also: <a data-cta="muestra" href="sample-points.csv" download>sample CSV</a> and the <a data-cta="muestra" href="sample-points.dxf" download>DXF it produces</a>.</p>
+  </div>
+
+  <section id="output" hidden>
+    <p class="resultado" id="summary" role="status"></p>
+    <p class="pequeno tenue" id="reading"></p>
+    <div id="warnings"></div>
+    <canvas id="preview" aria-label="Plan view preview of points and lines, north up"></canvas>
+    <p class="pequeno tenue">Preview: north is up. If your site looks mirrored or rotated, northing and easting are swapped.</p>
+    <div class="fila">
+      <div class="campo"><label for="o-name">File name</label><input id="o-name" type="text" value="points"></div>
+    </div>
+    <div class="acciones" style="margin-top:0">
+      <button class="btn" type="button" id="download">Download DXF</button>
+      <button class="btn btn-secundario" type="button" id="swap">Swap N / E</button>
+    </div>
+    <h2 style="margin-top:28px">Codes, layers and lines</h2>
+    <p class="pequeno tenue">The code is the first word of the description. Tick a code to join its points in file order.</p>
+    <div class="tabla-scroll" id="codes"></div>
+    <div class="acciones">
+      <button class="btn btn-secundario" type="button" id="codes-save">Save code table (codes.csv)</button>
+      <label class="btn btn-secundario" for="codes-load">Load code table</label>
+      <input id="codes-load" type="file" accept=".csv,.xlsx" style="position:absolute;width:1px;height:1px;opacity:0">
+      <button class="btn btn-secundario" type="button" id="codes-reset">Reset codes</button>
+    </div>
+    <p class="pequeno tenue" id="codes-msg" role="status">Your code rules are remembered in this browser.</p>
+  </section>
+
+  <section>
+    <details>
+      <summary>Options: column order, decimal mark, line markers, labels</summary>
+      <div class="fila" style="margin-top:14px">
+        <div class="campo"><label for="o-order">Column order</label><select id="o-order"><option value="auto">Auto (column names, else PNEZD)</option><option value="PNEZD">PNEZD: point, N, E, Z, desc</option><option value="PENZD">PENZD: point, E, N, Z, desc</option><option value="NEZD">NEZD: N, E, Z, desc</option><option value="ENZD">ENZD: E, N, Z, desc (X,Y,Z)</option></select></div>
+        <div class="campo"><label for="o-decimal">Decimal mark</label><select id="o-decimal"><option value="auto">Auto</option><option value="dot">Dot (1000.25)</option><option value="comma">Comma (1000,25)</option></select></div>
+        <div class="campo"><label for="o-height">Text height (drawing units)</label><input id="o-height" type="number" min="0" step="any" placeholder="auto"></div>
+        <div class="campo"><label for="o-zdec">Elevation decimals</label><input id="o-zdec" type="number" min="0" max="6" value="3"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><label for="o-start">Start-line words</label><input id="o-start" type="text" value="ST BEG"></div>
+        <div class="campo"><label for="o-end">End-line words</label><input id="o-end" type="text" value="END"></div>
+        <div class="campo"><label for="o-close">Close-figure words</label><input id="o-close" type="text" value="CLS CLOSE"></div>
+        <div class="campo"><label for="o-gap">Break lines longer than (0 = off)</label><input id="o-gap" type="number" min="0" step="any" value="0"></div>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="o-suffix"> EP1, EP2 are separate lines on layer EP</label>
+        <label><input type="checkbox" id="o-num" checked> Point numbers</label>
+        <label><input type="checkbox" id="o-elev" checked> Elevations</label>
+        <label><input type="checkbox" id="o-desc" checked> Descriptions</label>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="dos">
+      <div>
+        <h3>Layers</h3>
+        <p>For a code such as <code>EP</code> the DXF has:</p>
+        <ul class="limpia">
+          <li><code>EP</code>: 3D polylines</li>
+          <li><code>EP-PT</code>: points, at their real Z</li>
+          <li><code>EP-NO</code>: point numbers</li>
+          <li><code>EP-Z</code>: elevation labels</li>
+          <li><code>EP-DESC</code>: full descriptions</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Line rules</h3>
+        <ul class="limpia">
+          <li>Points with the same code are joined in file order.</li>
+          <li><code>EP ST</code> starts a new line at that point.</li>
+          <li><code>EP END</code> ends the line at that point.</li>
+          <li><code>BLDG CLS</code> closes the figure back to its first point.</li>
+          <li>With no markers, two separate objects with the same code get connected. Add markers or a maximum segment length.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>Limits</h3>
+    <ul class="limpia no">
+      <li>No coordinate system conversion and no latitude/longitude. Coordinates are written as typed, in your units.</li>
+      <li>No curves, surfaces, contours or blocks.</li>
+      <li>One code per point. Markers must be separate words.</li>
+      <li>If your file has both a "Code" and a "Description" column, only the first one is read.</li>
+      <li>Text is plain ASCII: accents are removed and other symbols may show as "?".</li>
+      <li>The file is ASCII DXF R12. We check its structure with automated tests, but we have not opened it in AutoCAD, Civil 3D, QGIS or LibreCAD. Check the result before you rely on it.</li>
+    </ul>
+  </section>
+
+  <section class="estrecho" style="width:auto">
+    <h2>Questions</h2>
+    <details><summary>How do I convert CSV points to DXF?</summary><p>Paste the rows or open the file, check the first point under the summary, set which codes are lines, and press Download DXF.</p></details>
+    <details><summary>Can I go from XLSX to DXF?</summary><p>Yes. Use "Open file" and pick the .xlsx. If it has several sheets you can choose one. Old .xls files must be saved as .xlsx first.</p></details>
+    <details><summary>How do I import points into AutoCAD from Excel?</summary><p>Make the DXF here and open it with the OPEN command, or insert it into your drawing. Then run Zoom Extents (type Z, Enter, E, Enter) to see the points.</p></details>
+    <details><summary>How do I import a CSV into CAD with a Z label?</summary><p>Keep "Elevations" ticked. Each elevation is a text entity on the CODE-Z layer, placed at the point's Z, so you can turn it off per code.</p></details>
+    <details><summary>Is my survey data uploaded?</summary><p>No. The page reads the file and writes the DXF inside your browser. Once the page has loaded, converting does not need a connection.</p></details>
+    <details><summary>Why can't I see the points in my CAD program?</summary><p>Run Zoom Extents first. Point display size depends on your program's point style; the number labels are ordinary text and follow the text height you set.</p></details>
+  </section>
+  <p><a data-par>Only have a sketch or a PDF, no coordinates? Get one sheet redrawn as layered CAD, with doubtful dimensions listed.</a></p>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

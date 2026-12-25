@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scope of Work Generator by Trade, with Exclusions</title>
+<meta name="description" content="Tick tasks for your trade and get an editable scope of work with inclusions, exclusions and who does what. No signup, no AI limits.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 30px 0 6px; }
+#tool section { padding: 16px 0; }
+.item { padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.item p { margin: 0 0 7px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.seg button { font: inherit; font-size: .85rem; border: 1.5px solid var(--linea); background: var(--papel); color: inherit; border-radius: 999px; padding: 7px 13px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: #fff; font-weight: 650; }
+.seg button.i[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); }
+.seg button.x[aria-pressed="true"] { background: var(--rojo); border-color: var(--rojo); }
+.seg button.o[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); }
+.seg input { flex: 1; min-width: 130px; padding: 6px 10px; font-size: .9rem; }
+#doc { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 24px; box-shadow: var(--sombra); overflow-wrap: anywhere; }
+#doc h2 { font-size: 1.4rem; margin: 0 0 .5em; }
+#doc h3 { font-size: 1.05rem; margin: 1.3em 0 .4em; }
+#doc ul { padding-left: 20px; margin: 0 0 .6em; }
+#editedNote[hidden], #view[hidden] { display: none; }
+#view { position: fixed; right: 14px; bottom: 14px; z-index: 5; box-shadow: var(--sombra); padding: 10px 18px; }
+@media (max-width: 600px) { #doc { padding: 16px; } h1 { font-size: 1.7rem; } }
+@media print { .hero, #tool > :not(#output), main > :not(#tool), #output > :not(#doc), #view { display: none !important; } #doc { border: 0; box-shadow: none; padding: 0; } }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/scope-of-work-generator/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Scope of Work Generator by Trade, with Exclusions">
+<meta property="og:description" content="Tick tasks for your trade and get an editable scope of work with inclusions, exclusions and who does what. No signup, no AI limits.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/scope-of-work-generator/">
+</head>
+<body>
+<header class="hero estrecho">
+<h1>Scope of work generator by trade</h1>
+<p class="bajada">Mark each task Included, Excluded or By others. Your scope writes itself below, ready to edit, copy or print. No signup, no AI, no limits. Nothing you type leaves your device.</p>
+</header>
+<main>
+<div id="tool" class="estrecho">
+<section class="no-imprimir">
+<div class="campo"><label for="trade">Your trade</label><select id="trade"></select></div>
+<div class="acciones" style="margin-top:0"><button type="button" class="btn" id="example">See a filled example</button><button type="button" class="btn btn-secundario" id="reset">Clear this trade</button></div>
+<p class="pequeno tenue" id="msg" role="status" style="margin-top:10px"></p>
+<details><summary>Job details (optional)</summary>
+<div class="fila" style="margin-top:12px">
+<div class="campo"><label for="company">Your company</label><input id="company" data-p="company"></div>
+<div class="campo"><label for="client">Client</label><input id="client" data-p="client"></div>
+<div class="campo"><label for="project">Project name</label><input id="project" data-p="project"></div>
+<div class="campo"><label for="address">Site address</label><input id="address" data-p="address"></div>
+<div class="campo"><label for="date">Date</label><input id="date" type="date" data-p="date"></div>
+<div class="campo"><label for="by">Prepared by</label><input id="by" data-p="by"></div>
+</div></details>
+</section>
+<section class="no-imprimir">
+<h2>1. Tasks</h2>
+<p class="pequeno tenue">Tap once to mark, tap again to unmark. Unmarked tasks are listed under "Not included".</p>
+<div id="tasks"></div>
+<div class="campo" style="margin-top:14px"><label for="custom">Add your own line</label><input id="custom" placeholder="For example: Replace two damaged ceiling tiles"></div>
+<button type="button" class="btn btn-secundario" id="add">Add line</button>
+</section>
+<section class="no-imprimir">
+<h2>2. Gray areas, already filled in</h2>
+<p class="pequeno tenue">The items most often left unsaid. They are preset: check every one and change what is part of your price.</p>
+<div id="faces"></div>
+</section>
+<section class="no-imprimir">
+<details id="paste"><summary>3. Paste quantities from Excel (optional)</summary>
+<p class="pequeno tenue" style="margin-top:10px">Copy rows with a header such as Description, Qty, Unit. They become included line items. Price and cost columns are ignored, and rows noted "by others" or "alternate" are set aside and listed for you. Also mark the matching tasks above, or they stay under "Not included".</p>
+<div id="import"></div>
+<p class="pequeno" id="importInfo" role="status"></p>
+<button type="button" class="btn btn-secundario" id="clearItems">Remove imported lines</button>
+</details>
+<details><summary>4. Assumptions and responsibilities</summary>
+<div class="campo" style="margin-top:12px"><label for="assume">Assumptions (one per line)</label><textarea id="assume" rows="6"></textarea></div>
+<div class="campo"><label for="ours">We provide (one per line)</label><textarea id="ours" rows="4"></textarea></div>
+<div class="campo"><label for="provide">Client or general contractor provides (one per line)</label><textarea id="provide" rows="5"></textarea></div>
+<label><input type="checkbox" id="silent"> List unmarked tasks as "Not included"</label>
+<label><input type="checkbox" id="changes"> Add a change order clause</label>
+<label><input type="checkbox" id="sign"> Add signature lines</label>
+</details>
+</section>
+<section id="output">
+<h2 class="no-imprimir">Your scope of work</h2>
+<p class="pequeno tenue no-imprimir">You can type directly in the document.</p>
+<p class="nota no-imprimir" id="editedNote" hidden>You edited the text, so checklist changes are not applied to it. <button type="button" class="btn btn-secundario" id="rebuild">Discard my edits and rebuild</button></p>
+<div id="doc" contenteditable="true" spellcheck="true" aria-label="Editable scope of work"></div>
+<div class="acciones no-imprimir">
+<button type="button" class="btn" id="copy">Copy</button>
+<button type="button" class="btn btn-secundario" id="print">Print or save as PDF</button>
+<button type="button" class="btn btn-secundario" id="txt">Download .txt</button>
+</div>
+<div class="acciones no-imprimir">
+<button type="button" class="btn btn-secundario" id="backup">Save backup</button>
+<label class="btn btn-secundario" style="margin:0">Restore backup<input type="file" id="restore" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+</div>
+<p class="pequeno tenue no-imprimir">Your work is saved in this browser only. Save a backup to move it to another device.</p>
+</section>
+</div>
+
+<section class="estrecho no-imprimir">
+<h2>How the text is built</h2>
+<ul>
+<li><strong>Included work:</strong> tasks and gray areas you marked Include, your own lines and the rows you pasted.</li>
+<li><strong>Exclusions:</strong> everything marked Exclude.</li>
+<li><strong>Work by others:</strong> everything marked By others, with the party you name.</li>
+<li><strong>Not included:</strong> trade tasks you left unmarked, so silence is never read as a yes.</li>
+<li>Quantities are printed as you typed them. Nothing is calculated, converted or priced.</li>
+</ul>
+<h2>Limits</h2>
+<p>This is a writing aid, not a contract and not legal advice. The preset lines are general starting points. They do not know your drawings, your contract or the rules where you work. It has no payment terms, warranty or lien language. Read the whole document before you send it, and verify the requirements that apply to your job.</p>
+<h2>Questions</h2>
+<details><summary>Is there a free scope of work template for construction?</summary><p>Yes. This page is a construction scope of work template you fill by ticking boxes. Pick a trade, mark the tasks and copy the result into your estimate or proposal.</p></details>
+<details><summary>How is this different from an AI construction scope of work generator?</summary><p>It does not write with AI. The same choices always give the same text, there is no usage quota and your notes are not sent to any server.</p></details>
+<details><summary>What should a subcontractor scope of work template include?</summary><p>At least: the job and site, the included work with quantities, the exclusions, work by others, assumptions, what the other side must provide and how changes are approved. The general contractor's own contract may add more, so read it.</p></details>
+<details><summary>Is there an HVAC scope of work template?</summary><p>Yes: <a href="hvac-scope-of-work-template.html">HVAC scope of work template</a>. Also for
+<a href="electrical-scope-of-work-template.html">electrical</a>, <a href="plumbing-scope-of-work-template.html">plumbing</a>, <a href="drywall-scope-of-work-template.html">drywall</a>, <a href="painting-scope-of-work-template.html">painting</a>, <a href="roofing-scope-of-work-template.html">roofing</a>, <a href="concrete-scope-of-work-template.html">concrete</a>, <a href="flooring-tile-scope-of-work-template.html">flooring and tile</a>, <a href="framing-carpentry-scope-of-work-template.html">framing and carpentry</a> and <a href="demolition-scope-of-work-template.html">demolition</a>.</p></details>
+<details><summary>Why list exclusions at all?</summary><p>Patching, painting, permits and debris are easy to assume and hard to argue about afterwards. A written line settles who does them before the price is accepted.</p></details>
+<p><a data-par>Have a takeoff spreadsheet and no time to write? See the done-for-you scope and proposal service.</a></p>
+</section>
+
+
+</main>
+<a class="btn" id="view" href="#output">View scope</a>
+<script src="../comun/tabla.js"></script>
+<script src="datos.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

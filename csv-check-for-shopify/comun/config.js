@@ -1,0 +1,1 @@
+window.CFG = {"marca": "CROSS-AI", "slug": "060_csv-pre-import-check-for-shopify-products", "servicio": false, "pago_url": "", "par_url": "", "contacto_url": "", "hub_url": "../", "goatcounter": ""};

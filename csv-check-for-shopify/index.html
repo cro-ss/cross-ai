@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopify CSV Pre-Import Check: catch errors and variant loss</title>
+<meta name="description" content="Find rejected rows and variant-deleting traps before you import. Runs in your browser; your file is never uploaded.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 6px}
+.hero h1{font-size:clamp(1.6rem,4.5vw,2.4rem)}
+section{padding:22px 0}
+input[type=file]{font-size:.85rem;padding:8px}
+textarea{font-family:var(--mono);font-size:.82rem;white-space:pre;overflow-x:auto}
+.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.lista{list-style:none;margin:0 0 1em;padding:0}
+.lista li{border-bottom:1px solid var(--linea);padding:8px 0;font-size:.93rem;overflow-wrap:anywhere}
+.lista code{display:block;background:#f3ede2;border-radius:6px;padding:4px 8px;margin-top:4px;white-space:pre-wrap}
+.sev{display:inline-block;font-size:.7rem;font-weight:700;text-transform:uppercase;border-radius:6px;padding:1px 7px;margin-right:6px;background:#eee6d8}
+.sev.destroy{background:var(--rojo);color:#fff}
+.sev.reject{background:var(--naranja);color:#fff}
+.tarjeta h3{margin-top:1.2em}
+.tarjeta h3:first-child{margin-top:0}
+.rejilla>.tarjeta .resultado{display:block}
+#mapa{margin-bottom:12px}
+#out .rejilla{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+#out .rejilla .tarjeta{padding:12px}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/csv-check-for-shopify/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Shopify CSV Pre-Import Check: catch errors and variant loss">
+<meta property="og:description" content="Find rejected rows and variant-deleting traps before you import. Runs in your browser; your file is never uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/csv-check-for-shopify/">
+</head>
+<body>
+<main>
+<div class="estrecho hero">
+  <span class="etiqueta">Free · no sign-up · nothing uploaded</span>
+  <h1>Check your Shopify product CSV before you import it</h1>
+  <p class="bajada">Find rejected rows and variant-deleting traps. Add your current product export and see what the import would delete, erase or change.</p>
+</div>
+
+<section class="estrecho" aria-label="Checker">
+  <div class="tarjeta">
+    <div class="campo">
+      <label for="fNew">1. The file you are about to import (.csv, or .xlsx)</label>
+      <input type="file" id="fNew" accept=".csv,.tsv,.txt,.xlsx">
+    </div>
+    <details class="campo">
+      <summary>Or paste it as text</summary>
+      <textarea id="paste" rows="6" spellcheck="false" aria-label="Paste CSV text or spreadsheet cells"></textarea>
+    </details>
+    <div class="campo">
+      <label for="fCur">2. Your current Shopify product export (optional, recommended)</label>
+      <input type="file" id="fCur" accept=".csv">
+      <p class="pequeno tenue">In Shopify admin: Products &gt; Export &gt; All products &gt; CSV. Keep that file: it is also your backup.</p>
+    </div>
+    <label class="chk"><input type="checkbox" id="over" checked> <span>I will tick “Overwrite products with matching handles”</span></label>
+    <div class="acciones">
+      <button type="button" class="btn" id="go">Check my file</button>
+      <button type="button" class="btn btn-secundario" id="demo">Try the example</button>
+      <button type="button" class="btn btn-secundario" id="clear">Clear</button>
+    </div>
+    <p class="pequeno tenue" id="status" role="status">Your files are read by this page and stay on your device.</p>
+  </div>
+</section>
+
+<section class="estrecho" id="out" hidden aria-live="polite"></section>
+
+<section class="estrecho">
+  <details id="conv">
+    <summary>Start from a supplier list (one row per variant)</summary>
+    <p>Pick which supplier column is which. Rows with the same product name become one product with variants. Handles and option columns are created for you. Meant for new products; they are set to draft unless you change it.</p>
+    <div class="campo"><label for="fSup">Supplier file (.xlsx or .csv)</label><input type="file" id="fSup" accept=".csv,.tsv,.txt,.xlsx"></div>
+    <div class="acciones"><button type="button" class="btn btn-secundario" id="demoSup">Use an example supplier list</button></div>
+    <div id="mapArea" hidden>
+      <div class="fila" id="mapa"></div>
+      <div class="fila">
+        <div class="campo"><label for="vend">Vendor, if the list has none</label><input type="text" id="vend"></div>
+        <div class="campo"><label for="stat">Status</label><select id="stat"><option value="draft">draft</option><option value="active">active</option></select></div>
+      </div>
+      <button type="button" class="btn" id="build">Build the Shopify CSV and check it</button>
+    </div>
+  </details>
+</section>
+
+<section class="estrecho">
+  <h2>What it checks, and why</h2>
+  <ul class="limpia">
+    <li><strong>Data loss.</strong> Variant columns such as SKU or Price without Option1 name and Option1 value. Shopify's help page says existing variants are deleted and a default one is created.</li>
+    <li><strong>Against your export.</strong> Variants missing from the new file, changed option values (they get new variant IDs), blank cells that would erase data, price changes, new handles that look like duplicates.</li>
+    <li><strong>Broken files.</strong> Stray or unclosed quote marks, non UTF-8 text, semicolons instead of commas. You get the line number and the text of the line.</li>
+    <li><strong>Rejected rows.</strong> Missing title, repeated handle, options that are not unique, blank or badly written prices, invalid status, inventory policy, quantity, weight and image addresses.</li>
+  </ul>
+  <p><strong>The fixed file</strong> changes only safe things: commas as separator, UTF-8, correct quoting, empty lines, spaces around handles, “$1,299.00” to 1299.00, yes/no to true/false, “1.2 kg” to 1200 grams. It never invents a price, adds a column or removes a product. Every change is listed.</p>
+  <p class="nota">Rules based on Shopify's help pages <a href="https://help.shopify.com/en/manual/products/import-export/using-csv" target="_blank" rel="noopener">Using CSV files</a>, <a href="https://help.shopify.com/en/manual/products/import-export/import-products" target="_blank" rel="noopener">Importing products</a> and <a href="https://help.shopify.com/en/manual/products/import-export/common-import-issues" target="_blank" rel="noopener">Common import issues</a>, read on 25 December 2026. Shopify can change its rules: verify the current version. Not affiliated with Shopify.</p>
+  <h3>Limits</h3>
+  <ul class="limpia no">
+    <li>It cannot promise that an import will succeed. It does not know your store's locations, markets, metafields, collections or apps.</li>
+    <li>It does not open image addresses to see if they work.</li>
+    <li>It does not check product categories against Shopify's taxonomy.</li>
+    <li>It does not check inventory CSV files (multiple locations), customers or orders.</li>
+    <li>Not tested with stores using translated or customised headers.</li>
+  </ul>
+</section>
+
+<section class="estrecho">
+  <h2>Questions</h2>
+  <details><summary>Why do I get a Shopify CSV import error saying “Illegal quoting on line …”?</summary><p>Usually a quote mark is in the wrong place (such as 12" written in a cell that is not wrapped in quotes), a quote is never closed, or the file is not UTF-8. This page shows the line number and the text. Note that one product description can span several lines of the file.</p></details>
+  <details><summary>What does “Validation failed: price can't be blank” mean?</summary><p>Shopify found a line without a price. Look at the lines flagged under Price and fill them in. The checker never fills a price for you.</p></details>
+  <details><summary>How do I check a Shopify product CSV before importing?</summary><p>Export your products first and keep that file. Load your new CSV here, then the export. Fix the red and orange items, read the deleted and erased lists, and only then import. Shopify says an import cannot be canceled once it starts.</p></details>
+  <details><summary>Is this a full Shopify product CSV validator?</summary><p>No validator outside Shopify is. This one checks the rules listed above. A clean result means none of them failed.</p></details>
+  <details><summary>Does removing a variant row delete the variant?</summary><p>Treat it as yes. A how-to posted by the Shopify_Community account on 9 May 2023 deletes variants that way, with overwrite ticked (<a href="https://community.shopify.com/t/how-to-deleting-product-variants-using-a-csv-file/214856" target="_blank" rel="noopener">source</a>, read 25 December 2026). The main help page does not spell it out, so test on one product first.</p></details>
+  <details><summary>Where does my file go?</summary><p>Nowhere. The page reads it in your browser. You can disconnect from the internet and it still works.</p></details>
+  <p><a data-par>Would you rather have someone turn your supplier spreadsheet into an import file for you?</a></p>
+</section>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var M = window.Motor, srcNew = null, srcCur = null, sup = null, busyNew = false;
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function say(t, bad) { $('status').textContent = t; $('status').className = 'pequeno ' + (bad ? 'mal' : 'tenue'); }
+
+  async function read(file) {
+    if (file.size > 30 * 1024 * 1024) throw new Error('This file is over 30 MB. Split it first.');
+    var buf = await file.arrayBuffer(), u = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)), extra = [];
+    if (file.size > 15 * 1000 * 1000) extra.push({ sev: 'reject', line: 0, col: '', msg: 'The file is over 15 MB, Shopify\'s limit for a product CSV. Split it.', text: '' });
+    if (u[0] === 0xd0 && u[1] === 0xcf) throw new Error('This is an old .xls file. Save it as .xlsx or CSV UTF-8.');
+    if (u[0] === 0x50 && u[1] === 0x4b) {
+      var sheets = (await Tabla.leerArchivo(file)).filter(function (h) { return h.filas.length > 1; });
+      if (!sheets.length) throw new Error('I found no table in that workbook.');
+      var pick = sheets.find(function (h) { return h.filas[0].some(function (c) { return /^(title|url handle|handle)$/i.test(String(c).trim()); }); }) || sheets[0];
+      return { name: file.name, sep: ',', fatal: false, text: '',
+        issues: extra.concat([{ sev: 'info', line: 0, col: '', msg: 'Excel file: only the sheet "' + pick.nombre + '" was read. Download the fixed file to import it as CSV.', text: '' }]),
+        records: pick.filas.map(function (f, i) { return { line: i + 1, cells: f.map(String) }; }) };
+    }
+    var d = M.decode(buf);
+    return { name: file.name, text: d.text, issues: extra.concat(d.issues) };
+  }
+
+  function pasted(t) {
+    var p = M.parseCSV(t);
+    if (p.sep !== '\t') return { name: 'pasted', text: t, pasted: true, issues: [] };
+    return { name: 'pasted', sep: ',', fatal: false, text: t, records: p.records, issues: [{ sev: 'info', line: 0, col: '', msg: 'Pasted from a spreadsheet: quoting and encoding can only be checked on the CSV file itself.', text: '' }] };
+  }
+
+  // ---------------------------------------------------------------- results
+  function list(box, items, max) {
+    var ul = el('ul', 'lista');
+    items.slice(0, max || 100).forEach(function (n) { ul.appendChild(n); });
+    box.appendChild(ul);
+    if (items.length > (max || 100)) box.appendChild(el('p', 'pequeno tenue', 'Showing ' + (max || 100) + ' of ' + items.length + '. The report has all of them.'));
+  }
+  function table(box, title, rows, note) {
+    if (rows.length < 2) return;
+    box.appendChild(el('h3', '', title + ' (' + (rows.length - 1) + ')'));
+    if (note) box.appendChild(el('p', 'pequeno', note));
+    var div = el('div'); box.appendChild(div); Tabla.pintar(div, rows, { max: 100 });
+  }
+  function reportRows(r) {
+    var out = [['Section', 'Line', 'Handle', 'Variant', 'Field', 'Before', 'After', 'Message']], d = r.diff;
+    r.issues.forEach(function (i) { out.push([i.sev, i.line || '', '', '', i.col, '', '', i.msg + (i.text ? ' | ' + i.text : '')]); });
+    if (d) {
+      d.deleted.forEach(function (x) { out.push(['variant at risk', '', x.handle, x.variant, '', x.sku, '', x.why]); });
+      d.reid.forEach(function (x) { out.push(['new variant ID', '', x.handle, x.was, 'Option value', x.was, x.now, '']); });
+      d.erased.forEach(function (x) { out.push(['erased', '', x.handle, x.variant, x.field, x.was, '', '']); });
+      d.prices.forEach(function (x) { out.push(['price', '', x.handle, x.variant, x.field, x.was, x.now, x.pct === null ? '' : x.pct + '%']); });
+      d.changes.forEach(function (x) { out.push(['change', '', x.handle, x.variant, x.field, x.was, x.now, '']); });
+      d.created.forEach(function (x) { out.push(['new product', '', x.handle, '', '', '', x.title, x.n + ' variant(s)']); });
+    }
+    if (r.fixed) r.fixed.log.forEach(function (x) { out.push(['fixed', x.line, '', '', x.col, x.was, x.now, '']); });
+    return out;
+  }
+
+  function show(r) {
+    var out = $('out'); out.textContent = ''; out.hidden = false;
+    var c = { destroy: 0, reject: 0, warn: 0, info: 0 }; r.issues.forEach(function (i) { c[i.sev]++; });
+    var d = r.diff, risk = d ? d.deleted.length : 0;
+    out.appendChild(el('h2', '', c.destroy || risk ? 'Stop: this import can destroy data' : c.reject ? 'Fix these before importing' : c.warn ? 'No blocking errors found. Read the warnings.' : 'No errors found by these checks'));
+    var grid = el('div', 'rejilla');
+    function card(n, label) { var t = el('div', 'tarjeta'); t.appendChild(el('span', 'resultado', String(n))); t.appendChild(el('span', 'pequeno', label)); grid.appendChild(t); }
+    card(c.destroy + c.reject, 'errors');
+    card(c.warn, 'warnings');
+    if (d) { card(risk, 'variants at risk of deletion'); card(d.erased.length, 'values erased'); card(d.prices.length, 'price changes'); card(d.created.length, 'new products'); }
+    else if (r.model) card(r.model.products.length, 'products read');
+    out.appendChild(grid);
+
+    var act = el('div', 'acciones');
+    if (r.fixed) {
+      var b = el('button', 'btn', 'Download fixed CSV (' + r.fixed.log.length + (r.fixed.log.length === 1 ? ' safe change)' : ' safe changes)')); b.type = 'button';
+      b.onclick = function () { Tabla.descargar('shopify-products-fixed.csv', M.toCSV(r.fixed.rows), 'text/csv'); };
+      act.appendChild(b);
+    }
+    var rep = el('button', 'btn btn-secundario', 'Download report'); rep.type = 'button';
+    rep.onclick = function () { Tabla.descargarCSV('import-check-report.csv', reportRows(r)); };
+    act.appendChild(rep); out.appendChild(act);
+    out.appendChild(el('p', 'pequeno', r.fixed ? 'The fixed file only has safe changes. Errors that need your decision are still in it: fix them and check again.' : 'No fixed file: first repair by hand the unclosed quote or the lines with extra cells.'));
+
+    if (r.issues.length) {
+      out.appendChild(el('h3', '', 'Problems'));
+      var names = { destroy: 'Data loss', reject: 'Error', warn: 'Warning', info: 'Note' };
+      list(out, r.issues.map(function (i) {
+        var li = el('li'); li.appendChild(el('span', 'sev ' + i.sev, names[i.sev]));
+        li.appendChild(document.createTextNode((i.line ? 'Line ' + i.line + (i.col ? ', ' + i.col : '') + ': ' : i.col ? i.col + ': ' : '') + i.msg));
+        if (i.text) li.appendChild(el('code', '', i.text));
+        return li;
+      }), 100);
+    }
+    if (d) {
+      out.appendChild(el('h2', '', 'Compared with your current export'));
+      out.appendChild(el('p', '', $('over').checked ? d.matched + (d.matched === 1 ? ' product' : ' products') + ' will be overwritten, ' + d.created.length + ' created, ' + d.untouched + (d.untouched === 1 ? ' product in your store is' : ' products in your store are') + ' not in the file (a CSV import does not delete them).' : d.skipped.length + ' products already exist and will be skipped because overwrite is off; ' + d.created.length + ' will be created.'));
+      table(out, 'Variants at risk of deletion', [['Handle', 'Variant', 'SKU', 'Why']].concat(d.deleted.map(function (x) { return [x.handle, x.variant, x.sku, x.why]; })));
+      table(out, 'Variants that get a new ID', [['Handle', 'Old value', 'New value', 'SKU']].concat(d.reid.map(function (x) { return [x.handle, x.was, x.now, x.sku]; })), 'Apps and integrations linked to the old variant ID can break.');
+      table(out, 'Values that will be erased by blank cells', [['Handle', 'Variant', 'Field', 'Current value']].concat(d.erased.map(function (x) { return [x.handle, x.variant, x.field, x.was.slice(0, 80)]; })));
+      table(out, 'Price changes', [['Handle', 'Variant', 'Field', 'Now', 'After import', 'Change']].concat(d.prices.map(function (x) { return [x.handle, x.variant, x.field, x.was, x.now, x.pct === null ? '' : (x.pct > 0 ? '+' : '') + x.pct + '%' + (Math.abs(x.pct) >= 50 ? ' (check)' : '')]; })));
+      table(out, 'Other changes', [['Handle', 'Variant', 'Field', 'Now', 'After import']].concat(d.changes.map(function (x) { return [x.handle, x.variant, x.field, x.was.slice(0, 80), x.now.slice(0, 80)]; })));
+      table(out, 'New products', [['Handle', 'Title', 'Variants']].concat(d.created.map(function (x) { return [x.handle, x.title, String(x.n)]; })));
+      table(out, 'Images in your export but not in the file', [['Handle', 'Images']].concat(d.images.map(function (x) { return [x.handle, String(x.n)]; })));
+      d.notes.forEach(function (n) { out.appendChild(el('p', 'pequeno tenue', n)); });
+    }
+    if (r.fixed && r.fixed.log.length) {
+      var det = el('details'); det.appendChild(el('summary', '', 'Changes in the fixed file (' + r.fixed.log.length + ')'));
+      var div = el('div'); det.appendChild(div);
+      Tabla.pintar(div, [['Line', 'Column', 'Before', 'After']].concat(r.fixed.log.map(function (x) { return [String(x.line), x.col, x.was, x.now]; })), { max: 100 });
+      out.appendChild(det);
+    }
+  }
+
+  async function run() {
+    try {
+      var src = null, cur = null;
+      if ($('fNew').files[0]) src = await read($('fNew').files[0]);
+      else if ($('paste').value.trim()) src = pasted($('paste').value);
+      else if (srcNew) src = srcNew;
+      if (!src) { say('Choose the file you want to import, or try the example.', true); return; }
+      if ($('fCur').files[0]) cur = await read($('fCur').files[0]); else cur = srcCur;
+      var r = M.analyze(src, cur, $('over').checked);
+      show(r);
+      say('Checked ' + (src.name || 'your file') + (cur ? ' against ' + cur.name : '') + '. Nothing was uploaded.');
+      $('out').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) { say(e.message || 'I could not read that file. Save it as CSV UTF-8 and try again.', true); $('out').hidden = true; }
+  }
+
+  // ---------------------------------------------------------------- example
+  var H = 'URL handle,Title,Vendor,Status,SKU,Option1 name,Option1 value,Price,Product image URL\n';
+  var EX_CUR = H +
+    'basic-tee,Basic Tee,Example Co,active,TEE-S,Size,S,18.00,https://example.com/tee.jpg\n' +
+    'basic-tee,,,,TEE-M,,M,18.00,\n' +
+    'basic-tee,,,,TEE-L,,L,19.00,\n' +
+    'canvas-tote,Canvas Tote,Example Co,active,TOTE-1,Title,Default Title,24.00,https://example.com/tote.jpg\n' +
+    'wall-hook,Wall Hook,Example Co,active,HOOK-1,Title,Default Title,6.50,\n';
+  var EX_NEW = H +
+    'basic-tee,Basic Tee,,active,TEE-S,Size,S,21.00,https://example.com/tee.jpg\n' +
+    'basic-tee,,,,TEE-M,,Medium,21.00,\n' +
+    'tote-canvas,Canvas Tote,Example Co,active,TOTE-1,Title,Default Title,"$24.00",https://example.com/tote.jpg\n' +
+    'wall-hook,Wall Hook 3" brass,Example Co,,HOOK-1,Title,Default Title,,\n';
+  $('demo').onclick = function () {
+    $('fNew').value = ''; $('fCur').value = ''; $('paste').value = '';
+    srcNew = { name: 'example-new.csv', text: EX_NEW, issues: [] }; srcCur = { name: 'example-export.csv', text: EX_CUR, issues: [] };
+    $('over').checked = true; run();
+  };
+  $('go').onclick = run;
+  $('clear').onclick = function () { $('fNew').value = ''; $('fCur').value = ''; $('paste').value = ''; srcNew = srcCur = null; $('out').hidden = true; say('Your files are read by this page and stay on your device.'); };
+  $('fNew').onchange = function () { srcNew = srcCur = null; $('paste').value = ''; };
+  $('paste').oninput = function () { srcNew = srcCur = null; $('fNew').value = ''; };
+
+  // ---------------------------------------------------------------- converter
+  var FIELDS = [['name', 'Product name (required)', ['product name', 'name', 'title', 'product', 'item name', 'description short']],
+    ['o1', 'Option 1 (e.g. size)', ['size', 'option1', 'option 1']], ['o2', 'Option 2 (e.g. colour)', ['color', 'colour', 'option2', 'option 2']], ['o3', 'Option 3', ['material', 'style', 'option3']],
+    ['sku', 'SKU', ['sku', 'item code', 'code', 'part number', 'ref']], ['barcode', 'Barcode', ['barcode', 'ean', 'upc', 'gtin']],
+    ['price', 'Selling price', ['retail price', 'rrp', 'msrp', 'selling price', 'price']], ['compare', 'Compare-at price', ['compare-at', 'compare at', 'list price']],
+    ['cost', 'Cost', ['cost', 'wholesale', 'net price', 'buy price']], ['qty', 'Stock quantity', ['qty', 'quantity', 'stock']], ['grams', 'Weight in grams', ['grams', 'weight (g)', 'weight g']],
+    ['image', 'Image URL', ['image url', 'image', 'photo', 'picture']], ['desc', 'Description', ['long description', 'description']], ['vendor', 'Vendor', ['vendor', 'brand', 'manufacturer']], ['type', 'Product type', ['type', 'category']], ['tags', 'Tags', ['tags']]];
+  function setSupplier(rows) {
+    sup = rows; var head = rows[0], used = {}, box = $('mapa'); box.textContent = '';
+    FIELDS.forEach(function (f) {
+      var w = el('div', 'campo'), l = el('label', '', f[1]), s = el('select'); s.id = l.htmlFor = 'm-' + f[0];
+      var none = el('option', '', '(none)'); none.value = '-1'; s.appendChild(none);
+      head.forEach(function (h, i) { var o = el('option', '', h || 'Column ' + (i + 1)); o.value = String(i); s.appendChild(o); });
+      var low = head.map(Tabla.norm), g = -1;
+      f[2].some(function (n) { g = low.findIndex(function (h, i) { return !used[i] && h === n; }); return g > -1; });
+      if (g < 0) f[2].some(function (n) { g = low.findIndex(function (h, i) { return !used[i] && h.indexOf(n) > -1; }); return g > -1; });
+      if (g > -1) used[g] = 1;
+      s.value = String(g); w.appendChild(l); w.appendChild(s); box.appendChild(w);
+    });
+    $('mapArea').hidden = false;
+  }
+  $('fSup').onchange = async function () {
+    var f = this.files[0]; if (!f) return;
+    try {
+      var s = await read(f), recs = s.records || M.parseCSV(s.text).records;
+      if (recs.length < 2) throw new Error('That file has no data rows.');
+      setSupplier(recs.map(function (r) { return r.cells; }));
+      say(f.name + ': ' + (recs.length - 1) + ' rows read. Check the column choices below.' + (s.issues.some(function (i) { return i.sev === 'reject'; }) ? ' The file has encoding or size problems: check accented letters.' : ''));
+    } catch (e) { say(e.message, true); }
+  };
+  var EX_SUP = [['Product name', 'Size', 'Color', 'Item code', 'Cost', 'Retail price', 'Stock'],
+    ['Linen Apron', 'S', 'Sand', 'AP-S-SA', '9.20', '24.00', '12'], ['Linen Apron', 'L', 'Sand', 'AP-L-SA', '9.80', '26.00', '8'],
+    ['Oak Spoon', '', '', 'SP-01', '2.10', '7.50', '40'], ['Linen Apron', 'S', 'Olive', 'AP-S-OL', '9.20', '24.00', '5']];
+  $('demoSup').onclick = function () { $('fSup').value = ''; setSupplier(EX_SUP); say('Example supplier list loaded. Press "Build the Shopify CSV and check it".'); };
+  $('build').onclick = function () {
+    var map = {}; FIELDS.forEach(function (f) { map[f[0]] = +$('m-' + f[0]).value; });
+    if (map.name < 0) { say('Choose the product name column.', true); $('status').scrollIntoView(); return; }
+    var rows = M.convert(sup, map, { vendor: $('vend').value.trim(), status: $('stat').value });
+    $('fNew').value = ''; $('paste').value = '';
+    srcNew = { name: 'converted supplier list', text: M.toCSV(rows), issues: [] }; srcCur = null;
+    run();
+  };
+
+  // ---------------------------------------------------------------- self-test (values worked out by hand)
+  window.__autoprueba = function () {
+    var fails = [];
+    function t(n, v) { if (!v) fails.push(n); }
+    var a = M.analyze({ text: 'URL handle,Title,Price\nmug,Mug,"$1,299.00"\n', issues: [] });
+    t('variant trap', a.issues.some(function (i) { return i.sev === 'destroy'; }));
+    t('price fix', a.fixed.rows[1][2] === '1299.00');
+    var q = M.analyze({ text: 'Title,URL handle\n12" pipe,pipe\n', issues: [] });
+    t('quote line', q.issues.some(function (i) { return i.line === 2 && /Illegal quoting/.test(i.msg) && i.text === '12" pipe,pipe'; }));
+    var head = 'URL handle,Title,Option1 name,Option1 value,Price\n';
+    var c = M.analyze({ text: head + 's,Shirt,Size,S,12\ns,,,M,10\n', issues: [] }, { text: head + 's,Shirt,Size,S,10\ns,,,M,10\ns,,,L,10\n' }, true);
+    t('deleted variant', c.diff.deleted.length === 1 && c.diff.deleted[0].variant === 'L');
+    t('price pct', c.diff.prices.length === 1 && c.diff.prices[0].pct === 20);
+    var v = M.convert([['name', 'size'], ['Basic Tee', 'S'], ['Basic Tee', 'M']], { name: 0, o1: 1 });
+    t('convert', v.length === 3 && v[1][1] === 'basic-tee' && v[2][0] === '' && v[2][1] === 'basic-tee');
+    var d = M.decode(new Uint8Array([84, 105, 116, 108, 101, 10, 67, 97, 102, 233, 10]).buffer);
+    t('encoding line', d.issues.length === 1 && d.issues[0].line === 2);
+    return { ok: !fails.length, detalle: fails.join(', ') || '7 checks passed' };
+  };
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

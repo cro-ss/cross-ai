@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual Style Checker: fix a Word table of contents (.docx)</title>
+<meta name="description" content="Find fake headings, typed numbering and a missing table of contents in your .docx. The file never leaves your computer.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+#drop { border: 2px dashed var(--linea); text-align: center; }
+#drop.encima { border-color: var(--naranja); background: var(--naranja-suave); }
+#drop input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#drop input:focus-visible + label { outline: 3px solid var(--tinta); }
+#drop label.btn { color: #fff; margin: 0; }
+.hero { padding-bottom: 8px; }
+#herramienta { padding-top: 16px; }
+.hallazgo { margin-bottom: 16px; }
+.hallazgo h4 { margin: 0 0 6px; font-size: 1.05rem; }
+.pasos-titulo { font-weight: 650; margin-bottom: 4px; }
+.casos { list-style: none; padding: 0; margin: 0; }
+.casos li { border-top: 1px solid var(--linea); padding: 9px 0; overflow-wrap: anywhere; }
+.mas { padding: 7px 16px; font-size: .9rem; }
+.grupo { margin: 28px 0 12px; }
+#outline { list-style: none; padding: 0; }
+[hidden] { display: none !important; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/word-style-checker/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Manual Style Checker: fix a Word table of contents (.docx)">
+<meta property="og:description" content="Find fake headings, typed numbering and a missing table of contents in your .docx. The file never leaves your computer.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/word-style-checker/">
+</head>
+<body>
+<main>
+<section class="hero estrecho">
+  <span class="etiqueta">For company manuals and employee handbooks</span>
+  <h1>Why won't your manual's table of contents work?</h1>
+  <p class="bajada">Find fake headings, typed numbering and a missing table of contents in your .docx. The file never leaves your computer.</p>
+</section>
+
+<section id="herramienta" class="estrecho">
+  <div class="tarjeta" id="drop">
+    <p><strong>Drop your .docx here</strong></p>
+    <div class="acciones" style="justify-content:center;margin-top:0">
+      <span><input type="file" id="file" accept=".docx"><label for="file" class="btn">Choose a .docx</label></span>
+      <button type="button" class="btn btn-secundario" id="sample">Try a sample manual</button>
+    </div>
+    <p class="pequeno tenue" style="margin:14px 0 0">Read in your browser. No upload, no account.</p>
+  </div>
+  <p id="status" class="tenue pequeno" role="status" aria-live="polite" style="margin-top:12px"></p>
+
+  <div id="report" hidden>
+    <h2 id="summary"></h2>
+    <p id="facts" class="pequeno tenue"></p>
+    <div class="rejilla" id="counts" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"></div>
+    <p id="notes" class="nota" style="margin-top:16px" hidden></p>
+    <div id="downloads">
+      <div class="acciones">
+        <button type="button" class="btn" id="dl-html">Download task list (checkboxes)</button>
+        <button type="button" class="btn btn-secundario" id="dl-csv">Download CSV for Excel</button>
+      </div>
+      <p class="pequeno tenue" style="margin-top:12px">Paragraph numbers count every paragraph, including blank lines. To find one in Word, copy a few words and press Ctrl+F.</p>
+    </div>
+    <div id="findings"></div>
+    <details><summary>The headings Word sees right now</summary>
+      <p class="pequeno">Only these can appear in an automatic table of contents or the Navigation pane.</p>
+      <ul id="outline" class="pequeno"></ul>
+    </details>
+    <p style="margin-top:18px"><a data-par href="#">Would you rather not fix it yourself? Have your handbook rebuilt in Word</a></p>
+  </div>
+  <p class="pequeno" style="margin-top:14px"><a href="sample-manual-with-problems.docx" download data-cta="muestra">Download the sample manual (fictitious, broken on purpose)</a> to see the problems in Word.</p>
+</section>
+
+<section class="estrecho">
+  <h2>What it checks</h2>
+  <div class="tabla-scroll"><table>
+    <tr><th>Priority</th><th>Rules</th></tr>
+    <tr><td>1. Table of contents</td><td>No automatic contents; contents typed by hand; titles made bold or large instead of using Heading styles; headings missing from the saved contents list; old entries with no heading; levels the list does not show; body text or blank lines in a heading style; skipped levels.</td></tr>
+    <tr><td>2. Numbering</td><td>Heading numbers, list numbers and bullets typed by hand; typed numbers out of order; "see section 4.2" and table captions typed as text.</td></tr>
+    <tr><td>3. Layout</td><td>Repeated Enter; blank lines as spacing; sentences cut by Enter; Shift+Enter line breaks; spaces or tabs used to align; mixed fonts and sizes; tables without a repeating header row.</td></tr>
+  </table></div>
+  <p class="pequeno tenue">There are no margin, page-size or university formatting rules. A company manual does not have to follow them.</p>
+
+  <h2>How it decides</h2>
+  <ul>
+    <li>A <strong>heading</strong> is a paragraph with a Heading style or an outline level.</li>
+    <li>A <strong>likely hand-made heading</strong> is a line of up to 90 characters and 12 words, with no closing punctuation, that is almost all bold or at least 2 pt larger than the main text.</li>
+    <li>The <strong>main font and size</strong> are the ones most of your ordinary text uses. A paragraph is "different" when more than 15% of it uses another font or size.</li>
+    <li>The <strong>contents checks</strong> compare your headings with the entries saved inside the file, as Word last updated them.</li>
+  </ul>
+
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>It does not change your file. You fix it in Word.</li>
+    <li>It does not check headers, footers, footnotes, text boxes, pictures, spelling or content.</li>
+    <li>These are rules of thumb: a bold line can be flagged when it is not a title, and unusual layouts can be missed. Judge each item.</li>
+    <li>It reads .docx only, not .doc, PDF or password-protected files.</li>
+    <li>Word steps use ribbon names of current Word for Windows; some versions label tabs a little differently. Not tested on phones with real devices, or with files made in Google Docs or LibreOffice.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <details><summary>Why is my Word table of contents not working?</summary><p>Most often the titles only look like headings. Word builds the contents from heading styles, so a bold 14 pt line is left out. Apply Heading 1, 2 or 3, then update the whole contents list.</p></details>
+  <details><summary>Why is the table of contents not updating?</summary><p>Right-click it, choose Update Field, then "Update entire table". "Update page numbers only" ignores new or renamed titles. A list typed by hand cannot update at all. See Microsoft Support: <a href="https://support.microsoft.com/en-us/word/update-a-table-of-contents">Update a table of contents</a> (searched 25 December 2026).</p></details>
+  <details><summary>How do I fix Word heading styles and numbering?</summary><p>Give every title a heading style first. Then delete the typed numbers and attach one multilevel list to the heading styles (Home &gt; Multilevel List). Numbers then follow the sections when you move them.</p></details>
+  <details><summary>Can I use this as a Word document format checker?</summary><p>It checks document structure and consistency. It does not check page format rules such as margins or citation style.</p></details>
+  <details><summary>Where can I start from a clean employee handbook Word template?</summary><p>Any template works if its titles use heading styles and its numbering is attached to them. Test a template by opening it here before you move your text into it.</p></details>
+  <details><summary>Is my handbook uploaded?</summary><p>No. The page reads the file with JavaScript on your computer. It works with the internet turned off once loaded.</p></details>
+</section>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="ejemplo.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

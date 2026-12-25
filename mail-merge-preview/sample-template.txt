@@ -1,0 +1,9 @@
+Subject: Trip payment for {{Student Name}}
+Dear <<Guardian Name>>,
+
+{{Student Name}} of class {{Class}} is signed up for the trip to the {{Trip Locaton}}.
+
+Please pay {{Amount Due}} by {{Due Date}}.
+
+Thank you,
+The school office

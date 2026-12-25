@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay App Math Checker: catch errors before you bill</title>
+<meta name="description" content="Paste your schedule of values and see which lines break the math: overbilling, retainage, totals and carryover.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 30px 0 8px; } .hero h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+#tool section, .paso { padding: 0; }
+.paso { margin-bottom: 18px; }
+.mapa { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-top: 10px; }
+.mapa label { font-size: .8rem; } .mapa select { padding: 6px 8px; font-size: .9rem; }
+.cifras { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 14px 0; }
+.cifras div { background: var(--papel); border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; }
+.cifras b { display: block; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.msgs { list-style: none; padding: 0; margin: 0 0 14px; }
+.msgs li { background: var(--papel); border: 1px solid var(--linea); border-left: 5px solid var(--rojo); border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; }
+.msgs li.aviso-l { border-left-color: #d99a00; }
+tr.fila-mal td { background: #fbe4e2; } tr.fila-avi td { background: #fdf3d6; }
+.co { display: grid; gap: 8px; grid-template-columns: 1fr 1fr 1fr auto; margin-bottom: 8px; }
+.co .btn { padding: 8px 14px; }
+@media (max-width: 500px) { .co { grid-template-columns: 1fr 1fr; } }
+@media print { .paso, .hero, .info, [data-venta], .acciones { display: none !important; } }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/pay-application-checker/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Pay App Math Checker: catch errors before you bill">
+<meta property="og:description" content="Paste your schedule of values and see which lines break the math: overbilling, retainage, totals and carryover.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/pay-application-checker/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Pay application math checker for subcontractors</h1>
+  <p class="bajada">Paste your whole schedule of values. See which lines break the math before the general contractor does.</p>
+  <p class="pequeno tenue">Free. No sign-up. Your numbers stay on your device.</p>
+  <div class="acciones" style="margin:0 0 12px"><button type="button" class="btn" id="example">Load a full example with errors</button></div>
+</header>
+
+<main class="contenedor" id="tool">
+  <div class="tarjeta paso">
+    <h2>1. This month's schedule of values</h2>
+    <p class="pequeno tenue">Copy it from your spreadsheet with the header row. Needed: scheduled value, plus previous and/or this period. Also read: item, description, stored materials, total to date, %, balance, retainage, retainage rate.</p>
+    <div id="cur"></div>
+    <details id="mapCurBox"><summary>How your columns were read (change if wrong)</summary><div class="mapa" id="mapCur"></div></details>
+  </div>
+
+  <div class="tarjeta paso">
+    <h2>2. Retainage and contract figures</h2>
+    <div class="fila">
+      <div class="campo"><label for="rw">Retainage on work %</label><input id="rw" inputmode="decimal" value="10"></div>
+      <div class="campo"><label for="rs">Retainage on stored %</label><input id="rs" inputmode="decimal" placeholder="same as work"></div>
+      <div class="campo"><label for="tol">Rounding tolerance $</label><input id="tol" inputmode="decimal" value="0.01"></div>
+    </div>
+    <p class="pequeno tenue">A rate column in your table overrides these, line by line.</p>
+    <div class="fila">
+      <div class="campo"><label for="orig">Original contract sum</label><input id="orig" inputmode="decimal" placeholder="optional"></div>
+      <div class="campo"><label for="prevpay">Less previous payments on your form</label><input id="prevpay" inputmode="decimal" placeholder="optional"></div>
+      <div class="campo"><label for="due">Current payment due on your form</label><input id="due" inputmode="decimal" placeholder="optional"></div>
+    </div>
+    <h3>Change orders</h3>
+    <div id="cos"></div>
+    <button type="button" class="btn btn-secundario" id="addco">Add change order</button>
+    <p class="pequeno tenue">Only approved change orders add to the contract sum. Use a minus sign for a deduction.</p>
+  </div>
+
+  <div class="tarjeta paso">
+    <h2>3. Last month's application (optional)</h2>
+    <p class="pequeno tenue">Paste it to check that "previous" this month matches what you billed last month, line by line.</p>
+    <div id="prv"></div>
+    <details id="mapPrvBox"><summary>How last month's columns were read</summary><div class="mapa" id="mapPrv"></div></details>
+    <div class="campo" style="margin-top:12px"><label for="roll">Last month's stored materials, in this month's "Previous" column</label>
+      <select id="roll">
+        <option value="no">Not included (they stay in Stored, or move to This period when installed)</option>
+        <option value="yes">Included (my form rolls them into Previous)</option>
+      </select></div>
+  </div>
+
+  <div class="acciones no-imprimir">
+    <button type="button" class="btn btn-secundario" id="backup">Save backup</button>
+    <label class="btn btn-secundario" style="margin:0">Restore backup<input type="file" id="restore" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    <button type="button" class="btn btn-secundario" id="clear">Clear all</button>
+  </div>
+
+  <div id="out" aria-live="polite" style="padding-top:22px"></div>
+</main>
+
+<section class="info estrecho">
+  <h2>How it is calculated</h2>
+  <div class="tabla-scroll"><table>
+    <tr><th>Check</th><th>Rule</th></tr>
+    <tr><td>Total to date</td><td>previous + this period + stored materials</td></tr>
+    <tr><td>Percent</td><td>total to date ÷ scheduled value, compared at the number of decimals you show</td></tr>
+    <tr><td>Overbilling</td><td>total to date cannot exceed the scheduled value of the line</td></tr>
+    <tr><td>Balance to finish</td><td>scheduled value − total to date</td></tr>
+    <tr><td>Retainage</td><td>(previous + this period) × work rate + stored × stored rate, rounded to cents on each line</td></tr>
+    <tr><td>Totals and subtotals</td><td>each column of your total row must equal the sum of the lines above it</td></tr>
+    <tr><td>Contract sum</td><td>original contract + approved change orders = sum of scheduled values</td></tr>
+    <tr><td>Carryover</td><td>previous = last month's previous + last month's this period (plus stored, if your form rolls it in)</td></tr>
+    <tr><td>Current payment due</td><td>total completed and stored − total retainage − previous payments</td></tr>
+  </table></div>
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>It checks arithmetic and consistency. It does not judge whether your percent complete is true.</li>
+    <li>It does not know your contract. Retainage rate, caps, reductions at a milestone, lien waivers and due dates come from your contract and your state law. Verify the current rules that apply to your job.</li>
+    <li>Retainage is computed at the rate shown now on all work to date. If earlier work is held at a different rate, split it into its own line or give that line a blended rate.</li>
+    <li>It does not fill in any publisher's official form.</li>
+  </ul>
+  <h2>Questions</h2>
+  <details><summary>How do I include retainage in a payment application?</summary><p>Multiply completed work by the retainage rate and stored materials by their rate, line by line. Add them up. Subtract that total from completed and stored to date, then subtract what you were already paid. Example: $10,000 of work and $2,000 stored at 10% holds $1,200. With $4,500 previously paid, the current payment due is $6,300.</p></details>
+  <details><summary>Is this a retainage calculator too?</summary><p>Yes. Paste just the item, scheduled value, previous, this period and stored columns. The tool shows the retainage for every line and in total. There is no single standard rate: use the one in your contract.</p></details>
+  <details><summary>What are common payment application mistakes?</summary><p>A "previous" figure that does not match last month. A line billed above its scheduled value. A total row that was typed instead of summed. Retainage left at an old rate. A change order added to the lines but not to the contract sum.</p></details>
+  <details><summary>Does it work with my schedule of values template in Excel?</summary><p>Copy the cells with their headers and paste, or open the .xlsx or .csv file. Column names can differ: pick the right one under "How your columns were read". Header rows split over two lines may need to be joined into one.</p></details>
+  <details><summary>What should a contractor progress billing template have?</summary><p>A schedule of values with scheduled value, previous, this period, stored, total, percent, balance and retainage per line; a change order log; and a summary that ends in the current payment due.</p></details>
+  <p data-par-wrap><a data-par>Rather have someone set it up and check it for you? See the done-for-you pay application service.</a></p>
+</section>
+
+
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var N = Tabla.numero, $ = function (id) { return document.getElementById(id); };
+var FIELDS = [
+  ['item', 'Item no.'], ['desc', 'Description'], ['sched', 'Scheduled value'], ['prev', 'Previous'], ['now', 'This period'],
+  ['stored', 'Stored materials'], ['total', 'Total to date'], ['pct', 'Percent'], ['bal', 'Balance to finish'],
+  ['ret', 'Retainage amount'], ['rate', 'Retainage rate (work)'], ['srate', 'Retainage rate (stored)']
+];
+// Order matters: the most specific patterns claim their column first.
+var PATTERNS = [
+  ['total', /^(?!.*(%|percent|pct|retain|retention|\bret\b|balance)).*(total.*(complet|stored|date|billed)|complet.*(stored|to date)|^total$)/],
+  ['srate', /stored.*(ret\w*)\.? *(%|rate)|(ret\w*)\.? *(%|rate).*stored/],
+  ['rate', /(retainage|retention|ret\.?) *(%|rate|pct)|% *(retainage|retention)/],
+  ['ret', /retainage|retention|^ret\.?$/],
+  ['pct', /%|percent|pct/],
+  ['bal', /balance|remaining/],
+  ['prev', /previous|prior|last (app|period|month)/],
+  ['now', /this (period|app|month|billing|draw)|current|work this/],
+  ['stored', /stored|material.*presently/],
+  ['sched', /scheduled|contract (value|amount|sum)|sched|^value$|line value|budget|^amount$/],
+  ['desc', /desc|scope|work item|cost code name|^work$/],
+  ['item', /^item|^line|^no\.?$|^#|^number|cost code/]
+];
+var MONEY = ['sched', 'prev', 'now', 'stored', 'total', 'bal', 'ret'];
+
+function autoMap(head) {
+  var h = head.map(function (c) { return Tabla.norm(c); }), used = {}, map = {};
+  PATTERNS.forEach(function (p) {
+    for (var i = 0; i < h.length; i++) if (!used[i] && p[1].test(h[i])) { map[p[0]] = i; used[i] = 1; break; }
+  });
+  return map;
+}
+function findHeader(rows) {
+  var best = 0, score = -1;
+  for (var i = 0; i < Math.min(rows.length, 12); i++) {
+    var m = autoMap(rows[i]), s = Object.keys(m).length + (m.sched != null ? 3 : 0);
+    if (rows[i].some(function (c) { return c !== '' && !isNaN(N(c)); })) s -= 4;
+    if (s > score) { score = s; best = i; }
+  }
+  return best;
+}
+function cents(n) { return Tabla.redondear(n, 2); }
+function fmt(n) { return (Math.abs(n) < 0.005 ? 0 : n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function money(v) { // blank and accounting dashes mean zero
+  if (typeof v === 'number') return v;
+  var s = String(v == null ? '' : v).trim();
+  if (s === '' || /^\(?\s*\$?\s*[-–—]+\s*\)?$/.test(s)) return 0;
+  return N(s.replace(/[–—−]/g, '-'));
+}
+var TOTAL_ROW = /^(grand |contract |column |page |project |job )?(sub-?)?totals?\b( (original |base )?contract( sum| amount| value)?| project| job)?\s*:?\s*(\(.*\)|to date|this page)?$/i;
+
+// rows (with header) + column map -> lines and total rows
+function parse(rows, map) {
+  var out = { lines: [], totals: [], bad: [], notes: [] };
+  var pctCol = map.pct, rateCols = [map.rate, map.srate];
+  function fractional(col) { // 0.1 means 10% only when no cell has a % sign and none is above 2
+    if (col == null) return false;
+    var max = 0, sign = false;
+    rows.slice(1).forEach(function (r) { var v = r[col]; if (String(v).indexOf('%') > -1) sign = true; var n = Math.abs(N(v)); if (n > max) max = n; });
+    return !sign && max > 0 && max <= 2;
+  }
+  var pf = fractional(pctCol), rf = rateCols.map(fractional);
+  if (pf) out.notes.push('Percent column read as fractions (0.5 = 50%).');
+  rows.slice(1).forEach(function (r, i) {
+    var L = { n: i + 2, item: map.item != null ? String(r[map.item]).trim() : '', desc: map.desc != null ? String(r[map.desc]).trim() : '', has: {} };
+    var label = L.desc || L.item, isTotal = TOTAL_ROW.test(L.desc) || TOTAL_ROW.test(L.item) || (map.desc == null && map.item == null && TOTAL_ROW.test(String(r[0]).trim()));
+    var any = false, bad = [];
+    MONEY.forEach(function (k) {
+      if (map[k] == null) { L[k] = 0; return; }
+      var raw = r[map[k]], v = money(raw);
+      if (String(raw).trim() !== '') { any = true; L.has[k] = true; }
+      if (isNaN(v)) { bad.push({ k: k, raw: raw }); v = 0; delete L.has[k]; }
+      else if (typeof raw === 'string' && /^\s*\$?\s*\d{1,3}\.\d{3}\s*$/.test(raw)) out.notes.push('Row ' + (i + 2) + ': "' + raw + '" was read as ' + v + '. Use a comma for thousands.');
+      L[k] = v;
+    });
+    if (!any) return; // section heading or empty row
+    L.label = label || 'row ' + L.n;
+    if (bad.length) out.bad.push({ line: L, cells: bad });
+    if (pctCol != null && String(r[pctCol]).trim() !== '') {
+      var p = N(r[pctCol]);
+      if (!isNaN(p)) {
+        var s = String(r[pctCol]).replace(/[^\d.]/g, ''), d = s.indexOf('.') > -1 ? s.length - s.indexOf('.') - 1 : 0;
+        if (pf) { p *= 100; d = Math.max(0, d - 2); }
+        L.pct = p; L.pdec = Math.min(d, 6);
+      }
+    }
+    [['rate', 0], ['srate', 1]].forEach(function (x) {
+      if (map[x[0]] == null || String(r[map[x[0]]]).trim() === '') return;
+      var q = N(r[map[x[0]]]); if (!isNaN(q)) L[x[0]] = rf[x[1]] ? q * 100 : q;
+    });
+    if (isTotal) { L.sub = /sub/i.test(label); L.at = out.lines.length; out.totals.push(L); } else out.lines.push(L);
+  });
+  return out;
+}
+
+function retOf(L, o) {
+  var rw = L.rate != null ? L.rate : o.rw, rs = L.srate != null ? L.srate : (o.rs != null ? o.rs : (L.rate != null ? L.rate : o.rw));
+  return cents((L.prev + L.now) * rw / 100 + L.stored * rs / 100);
+}
+function key(L) { return L.item ? '#' + Tabla.norm(L.item) : Tabla.norm(L.desc); }
+
+/* The engine. cur/prv = {rows, map}; o = {rw, rs, tol, orig, prevpay, due, cos:[{name,amt,status}], roll} */
+function check(cur, prv, o) {
+  var A = parse(cur.rows, cur.map), msgs = [], tol = o.tol + 1e-6;
+  var has = function (k) { return cur.map[k] != null; };
+  function add(level, code, line, text) { msgs.push({ level: level, code: code, line: line, text: text }); }
+  function off(a, b) { return Math.abs(a - b) > tol; }
+  function who(L) { return (L.item ? 'Line ' + L.item : 'Row ' + L.n) + (L.desc ? ' (' + L.desc + ')' : ''); }
+  function cmp(L, code, name, shown, exp, why) {
+    if (off(shown, exp)) add('error', code, L, who(L) + ': ' + name + ' should be ' + fmt(exp) + (why ? ' (' + why + ')' : '') + '; your table says ' + fmt(shown) + ', off by ' + fmt(shown - exp) + '.');
+  }
+  A.bad.forEach(function (b) { b.cells.forEach(function (c) { add('error', 'unreadable', b.line, who(b.line) + ': could not read "' + c.raw + '" as a number; it was counted as 0.'); }); });
+
+  var seen = {};
+  A.lines.forEach(function (L) {
+    L.calcTotal = cents(L.prev + L.now + L.stored);
+    // If the table has no previous/this period columns there is nothing to add up.
+    if (!has('prev') && !has('now') && has('total')) L.calcTotal = L.total;
+    L.calcRet = retOf(L, o);
+    L.calcBal = cents(L.sched - L.calcTotal);
+    var k = key(L);
+    if (/\btotals?\b/i.test(L.desc + ' ' + L.item)) add('warn', 'maybetotal', L, who(L) + ': the label says "total" but the row was counted as a billing line. If it is a total row, label it just "Total" or "Subtotal", or your sums are doubled.');
+    if (k && seen[k]) add('warn', 'duplicate', L, who(L) + ': this item number or description appears twice.');
+    seen[k] = 1;
+    if (has('total')) cmp(L, 'total', 'total to date', L.total, L.calcTotal, 'previous + this period + stored');
+    var over = L.sched >= 0 ? L.calcTotal - L.sched : L.sched - L.calcTotal;
+    if (over > tol) add('error', 'over', L, who(L) + ': overbilled by ' + fmt(over) + '. Billed to date ' + fmt(L.calcTotal) + ' on a scheduled value of ' + fmt(L.sched) + '.');
+    if (L.pct != null) {
+      if (L.sched) {
+        var ep = L.calcTotal / L.sched * 100;
+        if (Math.abs(ep - L.pct) > 0.5 * Math.pow(10, -L.pdec) + 1e-6) add('error', 'pct', L, who(L) + ': percent should be ' + ep.toFixed(1) + '%; your table says ' + Tabla.redondear(L.pct, 4) + '%.');
+      }
+    }
+    if (has('bal') && L.has.bal) cmp(L, 'bal', 'balance to finish', L.bal, L.calcBal, 'scheduled − total to date');
+    if (has('ret')) cmp(L, 'ret', 'retainage', L.ret, L.calcRet, 'at your rates');
+    if (L.now < -tol || L.stored < -tol) add('warn', 'negative', L, who(L) + ': negative amount in this period or stored. Confirm it is a credit you intend to show.');
+    if (!L.sched && L.calcTotal) add('error', 'nosched', L, who(L) + ': billed with no scheduled value.');
+  });
+
+  function sum(list, f) { return cents(list.reduce(function (s, L) { return s + (L[f] || 0); }, 0)); }
+  var NAMES = { sched: 'scheduled value', prev: 'previous', now: 'this period', stored: 'stored materials', total: 'total to date', bal: 'balance to finish', ret: 'retainage' };
+  var lastSub = 0;
+  A.totals.forEach(function (T) {
+    var block = A.lines.slice(T.sub ? lastSub : 0, T.at);
+    if (T.sub) lastSub = T.at;
+    MONEY.forEach(function (f) {
+      if (!has(f) || !T.has[f]) return;
+      var s = sum(block, f);
+      if (off(T[f], s)) add('error', 'column', T, (T.sub ? 'Subtotal' : 'Total') + ' row ' + T.n + ': ' + NAMES[f] + ' column shows ' + fmt(T[f]) + ' but the lines above add to ' + fmt(s) + ', off by ' + fmt(T[f] - s) + '.');
+    });
+    if (T.pct != null) {
+      var sc = sum(block, 'sched'), tp = sc ? sum(block, 'calcTotal') / sc * 100 : 0;
+      if (Math.abs(tp - T.pct) > 0.5 * Math.pow(10, -T.pdec) + 1e-6) add('error', 'pct', T, 'Total row ' + T.n + ': percent should be ' + tp.toFixed(1) + '%; your table says ' + Tabla.redondear(T.pct, 4) + '%.');
+    }
+  });
+  if (!A.totals.length) add('warn', 'nototal', null, 'No total row found, so column totals were not checked. Paste it too, labelled "Total".');
+  if (!A.lines.length) add('error', 'empty', null, 'No lines with amounts were found. Check the header row and the column choices.');
+
+  var tot = { sched: sum(A.lines, 'sched'), done: sum(A.lines, 'calcTotal'), ret: sum(A.lines, 'calcRet'), prevwork: sum(A.lines, 'prev') };
+  tot.earned = cents(tot.done - tot.ret);
+
+  // Contract sum and change orders
+  var approved = 0, pending = [];
+  o.cos.forEach(function (c) { if (c.amt == null) return; if (c.status === 'approved') approved += c.amt; else pending.push(c); });
+  tot.co = cents(approved);
+  if (o.orig != null) {
+    tot.contract = cents(o.orig + approved);
+    if (off(tot.sched, tot.contract)) {
+      var d = tot.sched - tot.contract, hint = '';
+      pending.forEach(function (c) { if (!off(d, c.amt)) hint = ' The difference equals ' + (c.name || 'a change order') + ', which is not marked approved.'; });
+      add('error', 'contract', null, 'Scheduled values add to ' + fmt(tot.sched) + ' but original contract ' + fmt(o.orig) + ' + approved change orders ' + fmt(approved) + ' = ' + fmt(tot.contract) + ', off by ' + fmt(d) + '.' + hint);
+    }
+  } else if (o.cos.length) add('warn', 'noorig', null, 'Enter the original contract sum to check that change orders tie to your schedule of values.');
+
+  // Carryover against last month
+  var prevCertCalc = null;
+  if (prv) {
+    var B = parse(prv.rows, prv.map), byKey = {}, used = {};
+    if (prv.map.sched == null || (prv.map.prev == null && prv.map.now == null)) add('error', 'prvmap', null, "Last month's table: choose its scheduled value and previous / this period columns.");
+    else {
+      B.bad.forEach(function (b) { b.cells.forEach(function (c) { add('error', 'unreadable', null, 'Last month, row ' + b.line.n + ': could not read "' + c.raw + '" as a number.'); }); });
+      B.lines.forEach(function (L) { byKey[key(L)] = L; });
+      A.lines.forEach(function (L) {
+        var P = byKey[key(L)];
+        if (!P) {
+          if (off(L.prev, 0)) add('error', 'carry', L, who(L) + ': previous shows ' + fmt(L.prev) + ' but this line was not in last month\'s application.');
+          else add('warn', 'newline', L, who(L) + ': new line compared with last month. Confirm it comes from an approved change order.');
+          return;
+        }
+        used[key(L)] = 1;
+        var work = cents(P.prev + P.now), exp = o.roll ? cents(work + P.stored) : work;
+        if (has('prev') && off(L.prev, exp)) {
+          var alt = o.roll ? work : cents(work + P.stored), tip = P.stored && !off(L.prev, alt) ? ' It matches the other stored materials setting: check which layout your form uses.' : '';
+          add('error', 'carry', L, who(L) + ': previous should be ' + fmt(exp) + " (last month's " + (o.roll ? 'work plus stored' : 'previous + this period') + '); this month shows ' + fmt(L.prev) + ', off by ' + fmt(L.prev - exp) + '.' + tip);
+        }
+        var before = cents(P.prev + P.now + P.stored);
+        if (L.calcTotal < before - tol) add('warn', 'decrease', L, who(L) + ': total to date went down from ' + fmt(before) + ' to ' + fmt(L.calcTotal) + ' since last month.');
+        if (off(L.sched, P.sched)) add('warn', 'schedchg', L, who(L) + ': scheduled value changed from ' + fmt(P.sched) + ' to ' + fmt(L.sched) + '. Tie it to an approved change order.');
+      });
+      B.lines.forEach(function (P) {
+        if (!used[key(P)] && (P.prev || P.now || P.stored)) add('error', 'missing', null, who(P) + " was billed last month but is missing from this month's table.");
+      });
+      prevCertCalc = cents(B.lines.reduce(function (s, P) { return s + cents(P.prev + P.now + P.stored) - (prv.map.ret != null ? P.ret : retOf(P, o)); }, 0));
+    }
+  }
+  var prevpay = o.prevpay;
+  if (prevpay != null && prevCertCalc != null && off(prevpay, prevCertCalc)) add('warn', 'prevcert', null, "Previous payments shows " + fmt(prevpay) + " but last month's table gives " + fmt(prevCertCalc) + ' earned less retainage. A short certification or a retainage release can explain it; check your records.');
+  var source = 'entered';
+  if (prevpay == null) {
+    if (prevCertCalc != null) { prevpay = prevCertCalc; source = 'computed from last month'; }
+    else if (!tot.prevwork) { prevpay = 0; source = 'no previous work'; }
+    else { source = 'missing'; add('warn', 'noprevpay', null, 'You have previous work but "Less previous payments" is blank, so current payment due was not computed.'); }
+  }
+  tot.prevpay = prevpay; tot.prevSource = source;
+  tot.due = prevpay == null ? null : cents(tot.earned - prevpay);
+  if (o.due != null && tot.due != null && off(o.due, tot.due)) add('error', 'due', null, 'Current payment due should be ' + fmt(tot.due) + ' (' + fmt(tot.done) + ' completed and stored − ' + fmt(tot.ret) + ' retainage − ' + fmt(prevpay) + ' previous payments); your form says ' + fmt(o.due) + ', off by ' + fmt(o.due - tot.due) + '.' + (msgs.some(function (x) { return x.code === 'carry'; }) ? ' This still uses the "previous" figures you pasted: fix the carryover lines first.' : ''));
+  return { lines: A.lines, msgs: msgs, tot: tot, notes: A.notes };
+}
+
+// ---------------------------------------------------------------- screen
+var state = { cur: null, prv: null, mapCur: null, mapPrv: null, cos: [] };
+var IDS = ['rw', 'rs', 'tol', 'orig', 'prevpay', 'due', 'roll'], KEY = 'payapp-checker-v1';
+var last = null;
+
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function save() {
+  var s = { cur: state.cur, prv: state.prv, mapCur: state.mapCur, mapPrv: state.mapPrv, cos: state.cos, f: {} };
+  IDS.forEach(function (i) { s.f[i] = $(i).value; });
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* storage blocked */ }
+  return s;
+}
+function table(which, rows) {
+  var h = findHeader(rows), t = rows.slice(h);
+  return { rows: t, map: autoMap(t[0]) };
+}
+function mapUI(which) {
+  var data = state[which], box = $(which === 'cur' ? 'mapCur' : 'mapPrv'), mk = which === 'cur' ? 'mapCur' : 'mapPrv';
+  box.textContent = '';
+  if (!data) return;
+  FIELDS.forEach(function (f) {
+    var d = el('div'), id = mk + '-' + f[0], l = el('label', '', f[1]), s = el('select');
+    l.htmlFor = id; s.id = id;
+    var none = el('option', '', '(not in table)'); none.value = ''; s.appendChild(none);
+    data.rows[0].forEach(function (h, i) { var o = el('option', '', String(h).replace(/\s+/g, ' ') || 'Column ' + (i + 1)); o.value = i; s.appendChild(o); });
+    s.value = state[mk][f[0]] != null ? state[mk][f[0]] : '';
+    s.addEventListener('change', function () { if (s.value === '') delete state[mk][f[0]]; else state[mk][f[0]] = +s.value; run(); });
+    d.appendChild(l); d.appendChild(s); box.appendChild(d);
+  });
+}
+function coUI() {
+  var box = $('cos'); box.textContent = '';
+  state.cos.forEach(function (c, i) {
+    var row = el('div', 'co'), n = el('input'), a = el('input'), s = el('select'), x = el('button', 'btn btn-secundario', 'Remove');
+    n.value = c.name; n.placeholder = 'CO number'; n.setAttribute('aria-label', 'Change order number');
+    a.value = c.amt; a.placeholder = 'Amount'; a.inputMode = 'decimal'; a.setAttribute('aria-label', 'Change order amount');
+    [['approved', 'Approved'], ['pending', 'Pending'], ['rejected', 'Rejected']].forEach(function (p) { var o = el('option', '', p[1]); o.value = p[0]; s.appendChild(o); });
+    s.value = c.status; s.setAttribute('aria-label', 'Change order status'); x.type = 'button';
+    n.addEventListener('input', function () { c.name = n.value; run(); });
+    a.addEventListener('input', function () { c.amt = a.value; run(); });
+    s.addEventListener('change', function () { c.status = s.value; run(); });
+    x.addEventListener('click', function () { state.cos.splice(i, 1); coUI(); run(); });
+    [n, a, s, x].forEach(function (z) { row.appendChild(z); }); box.appendChild(row);
+  });
+}
+function opt(id, problems, label) {
+  var v = $(id).value.trim();
+  if (v === '') return null;
+  var n = N(v); if (isNaN(n)) { problems.push(label + ': "' + v + '" is not a number, so it was ignored.'); return null; }
+  return n;
+}
+function options(problems) {
+  var rw = opt('rw', problems, 'Retainage on work'), tol = opt('tol', problems, 'Tolerance');
+  return {
+    rw: rw == null ? 0 : rw, rs: opt('rs', problems, 'Retainage on stored'), tol: tol == null ? 0.01 : Math.abs(tol),
+    orig: opt('orig', problems, 'Original contract sum'), prevpay: opt('prevpay', problems, 'Previous payments'), due: opt('due', problems, 'Current payment due'),
+    roll: $('roll').value === 'yes',
+    cos: state.cos.filter(function (c) { return String(c.amt).trim() !== ''; }).map(function (c) {
+      var n = N(c.amt); if (isNaN(n)) problems.push('Change order amount "' + c.amt + '" is not a number.');
+      return { name: c.name, amt: isNaN(n) ? null : n, status: c.status };
+    })
+  };
+}
+function run() {
+  save();
+  var out = $('out'); out.textContent = ''; last = null;
+  if (!state.cur) return;
+  var m = state.mapCur;
+  if (m.sched == null || (m.prev == null && m.now == null && m.total == null)) {
+    out.appendChild(el('p', 'nota', 'I could not find the scheduled value and the work columns. Open "How your columns were read" and choose them.'));
+    $('mapCurBox').open = true; return;
+  }
+  var problems = [], o = options(problems);
+  var R = check({ rows: state.cur.rows, map: m }, state.prv ? { rows: state.prv.rows, map: state.mapPrv } : null, o);
+  problems.forEach(function (p) { R.msgs.unshift({ level: 'error', code: 'input', text: p }); });
+  if ($('rw').value.trim() === '' && m.rate == null) R.msgs.unshift({ level: 'warn', code: 'norate', text: 'Retainage on work is blank, so 0% was used.' });
+  last = R;
+  var errs = R.msgs.filter(function (x) { return x.level === 'error'; }), warns = R.msgs.filter(function (x) { return x.level === 'warn'; });
+  var h = el('h2', errs.length ? 'mal' : 'ok', errs.length ? errs.length + (errs.length > 1 ? ' errors' : ' error') + ' to fix before you send it' : 'No math errors found in what you pasted');
+  h.id = 'verdict'; out.appendChild(h);
+  out.appendChild(el('p', 'tenue pequeno', R.lines.length + (R.lines.length === 1 ? ' line' : ' lines') + ' checked · ' + warns.length + (warns.length === 1 ? ' warning.' : ' warnings.')));
+  var cf = el('div', 'cifras'), t = R.tot;
+  [['Sum of scheduled values', t.sched], ['Completed and stored', t.done], ['Total retainage', t.ret], ['Earned less retainage', t.earned],
+   ['Less previous payments (' + t.prevSource + ')', t.prevpay], ['Current payment due', t.due], ['Balance to finish incl. retainage', cents(t.sched - t.earned)]].forEach(function (x) {
+    var d = el('div'); d.appendChild(el('span', 'pequeno tenue', x[0])); d.appendChild(el('b', '', x[1] == null ? 'n/a' : fmt(x[1]))); cf.appendChild(d);
+  });
+  out.appendChild(cf);
+  var ul = el('ul', 'msgs');
+  errs.concat(warns).forEach(function (x) { ul.appendChild(el('li', x.level === 'warn' ? 'aviso-l' : '', (x.level === 'warn' ? 'Check: ' : '') + x.text)); });
+  out.appendChild(ul);
+  R.notes.forEach(function (n) { out.appendChild(el('p', 'pequeno tenue', n)); });
+  var bar = el('div', 'acciones no-imprimir'), b1 = el('button', 'btn btn-secundario', 'Download report (.xlsx)'), b2 = el('button', 'btn btn-secundario', 'Print report');
+  b1.type = b2.type = 'button'; b1.id = 'dl';
+  b1.addEventListener('click', function () { Tabla.descargarXLSX('pay-app-check.xlsx', report(R)); });
+  b2.addEventListener('click', function () { window.print(); });
+  bar.appendChild(b1); bar.appendChild(b2); out.appendChild(bar);
+  var rows = [['Item', 'Description', 'Scheduled', 'Total to date', '%', 'Balance', 'Retainage', 'Status']], cls = [''];
+  R.lines.forEach(function (L) {
+    var mine = R.msgs.filter(function (x) { return x.line === L; }), bad = mine.some(function (x) { return x.level === 'error'; });
+    rows.push([L.item, L.desc, fmt(L.sched), fmt(L.calcTotal), L.sched ? (L.calcTotal / L.sched * 100).toFixed(1) + '%' : '', fmt(L.calcBal), fmt(L.calcRet), bad ? 'Fix' : mine.length ? 'Check' : 'OK']);
+    cls.push(bad ? 'fila-mal' : mine.length ? 'fila-avi' : '');
+  });
+  out.appendChild(el('h3', '', 'Corrected figures, line by line'));
+  var wrap = el('div', 'tabla-scroll'), tb = el('table');
+  rows.forEach(function (r, i) {
+    var tr = el('tr', cls[i]);
+    r.forEach(function (c, k) { tr.appendChild(el(i ? 'td' : 'th', k > 1 && k < 7 ? 'num' : '', c)); });
+    tb.appendChild(tr);
+  });
+  wrap.appendChild(tb); out.appendChild(wrap);
+}
+function report(R) {
+  var found = [['Severity', 'Finding']].concat(R.msgs.map(function (m) { return [m.level === 'error' ? 'Error' : 'Check', m.text]; }));
+  var lines = [['Item', 'Description', 'Scheduled', 'Previous', 'This period', 'Stored', 'Total to date (corrected)', 'Balance', 'Retainage (at your rates)']].concat(R.lines.map(function (L) {
+    return [L.item, L.desc, L.sched, L.prev, L.now, L.stored, L.calcTotal, L.calcBal, L.calcRet];
+  }));
+  return [{ nombre: 'Findings', filas: found, anchos: [10, 110] }, { nombre: 'Corrected lines', filas: lines }];
+}
+
+var inCur = Tabla.entrada($('cur'), { boton: 'Check my numbers', alCargar: function (rows) { var t = table('cur', rows); state.cur = t; state.mapCur = t.map; t.map = Object.assign({}, t.map); mapUI('cur'); run(); $('out').scrollIntoView({ behavior: 'smooth' }); } });
+var inPrv = Tabla.entrada($('prv'), { boton: 'Compare with last month', alCargar: function (rows) { var t = table('prv', rows); state.prv = t; state.mapPrv = Object.assign({}, t.map); mapUI('prv'); run(); if (!state.cur) inPrv.decir("Loaded. Now add this month's table in step 1."); } });
+
+IDS.forEach(function (i) { $(i).addEventListener(i === 'roll' ? 'change' : 'input', run); });
+$('addco').addEventListener('click', function () { state.cos.push({ name: 'CO-' + (state.cos.length + 1), amt: '', status: 'approved' }); coUI(); run(); });
+
+var HEAD = ['Item', 'Description of work', 'Scheduled value', 'Previous', 'This period', 'Materials stored', 'Total completed and stored', '%', 'Balance to finish', 'Retainage'];
+var EX = {
+  cur: [HEAD,
+    ['1', 'Mobilization', '5,000.00', '5,000.00', '0', '0', '5,000.00', '100.0%', '0.00', '500.00'],
+    ['2', 'Underground conduit', '18,000.00', '9,000.00', '4,500.00', '0', '13,500.00', '75.0%', '4,500.00', '1,350.00'],
+    ['3', 'Panels and switchgear', '32,000.00', '8,000.00', '6,000.00', '9,000.00', '23,000.00', '71.9%', '9,000.00', '2,300.00'],
+    ['4', 'Branch wiring', '24,000.00', '6,000.00', '7,200.00', '0', '13,200.00', '55.0%', '10,800.00', '1,320.00'],
+    ['5', 'Lighting fixtures', '14,500.00', '7,250.00', '8,000.00', '0', '15,250.00', '105.2%', '-750.00', '1,525.00'],
+    ['6', 'Fire alarm', '9,800.00', '2,000.00', '1,500.00', '1,200.00', '4,500.00', '45.9%', '5,300.00', '450.00'],
+    ['CO-1', 'Added receptacles', '3,500.00', '0', '1,750.00', '0', '1,750.00', '50.0%', '1,750.00', '157.50'],
+    ['', 'Total', '106,800.00', '37,250.00', '28,950.00', '10,200.00', '76,200.00', '', '30,600.00', '7,620.00']],
+  prv: [['Item', 'Description of work', 'Scheduled value', 'Previous', 'This period', 'Materials stored'],
+    ['1', 'Mobilization', '5,000.00', '2,500.00', '2,500.00', '0'],
+    ['2', 'Underground conduit', '18,000.00', '4,000.00', '5,000.00', '0'],
+    ['3', 'Panels and switchgear', '32,000.00', '4,000.00', '4,000.00', '6,000.00'],
+    ['4', 'Branch wiring', '24,000.00', '2,400.00', '3,000.00', '0'],
+    ['5', 'Lighting fixtures', '14,500.00', '3,000.00', '4,250.00', '0'],
+    ['6', 'Fire alarm', '9,800.00', '0', '2,000.00', '0']],
+  f: { rw: '10', rs: '', tol: '0.01', orig: '103,300.00', prevpay: '38,385.00', due: '30,212.50', roll: 'no' },
+  cos: [{ name: 'CO-1', amt: '3,500.00', status: 'approved' }, { name: 'CO-2', amt: '2,200.00', status: 'pending' }]
+};
+function tsv(r) { return r.map(function (x) { return x.join('\t'); }).join('\n'); }
+function load(s) {
+  Object.keys(s.f || {}).forEach(function (k) { if (IDS.indexOf(k) > -1) $(k).value = s.f[k]; });
+  state.cos = (s.cos || []).map(function (c) { return { name: String(c.name || ''), amt: String(c.amt == null ? '' : c.amt), status: c.status || 'approved' }; });
+  ['cur', 'prv'].forEach(function (w) {
+    var mk = w === 'cur' ? 'mapCur' : 'mapPrv';
+    state[w] = s[w] && s[w].rows ? s[w] : null;
+    state[mk] = state[w] ? (s[mk] || autoMap(state[w].rows[0])) : null;
+    (w === 'cur' ? inCur : inPrv).area.value = state[w] ? tsv(state[w].rows) : '';
+    mapUI(w);
+  });
+  coUI(); run();
+}
+$('example').addEventListener('click', function () {
+  load({ f: EX.f, cos: EX.cos, cur: { rows: EX.cur }, prv: { rows: EX.prv } });
+  $('out').scrollIntoView({ behavior: 'smooth' });
+});
+$('backup').addEventListener('click', function () { Tabla.descargar('pay-app-backup.json', JSON.stringify(save()), 'application/json'); });
+$('restore').addEventListener('change', function () {
+  var f = $('restore').files[0]; if (!f) return;
+  f.text().then(function (t) { load(JSON.parse(t)); }).catch(function () { $('out').textContent = 'That file is not a backup from this tool.'; });
+  $('restore').value = '';
+});
+$('clear').addEventListener('click', function () {
+  if (!window.confirm('Clear all tables and figures from this page?')) return;
+  load({ f: { rw: '10', rs: '', tol: '0.01', orig: '', prevpay: '', due: '', roll: 'no' }, cos: [] });
+  try { localStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+});
+try { var saved = JSON.parse(localStorage.getItem(KEY)); if (saved) load(saved); } catch (e) { /* nothing saved */ }
+
+window.__autoprueba = function () {
+  function tb(r) { return { rows: r, map: autoMap(r[0]) }; }
+  var o = { rw: 10, rs: null, tol: 0.01, orig: 103300, prevpay: 38385, due: 30212.5, roll: false, cos: [{ name: 'CO-1', amt: 3500, status: 'approved' }, { name: 'CO-2', amt: 2200, status: 'pending' }] };
+  var R = check(tb(EX.cur), tb(EX.prv), o), codes = R.msgs.filter(function (m) { return m.level === 'error'; }).map(function (m) { return m.code; }).sort().join(',');
+  // By hand: line 4 carryover, line 5 overbilled, line 6 total/percent/balance/retainage, CO-1 retainage, total row retainage, payment due.
+  var c1 = R.tot.sched === 106800 && R.tot.done === 76400 && R.tot.ret === 7640 && R.tot.earned === 68760 && R.tot.due === 30375;
+  var c2 = codes === 'bal,carry,column,due,over,pct,ret,ret,total';
+  // Clean case: 10,000 of work and 2,000 stored at 10% and 5%, 4,500 paid: retainage 1,100, due 6,400.
+  var S = check(tb([['Item', 'Scheduled value', 'Previous', 'This period', 'Stored'], ['1', '20000', '5000', '5000', '2000'], ['Total', '20000', '5000', '5000', '2000']]), null,
+    { rw: 10, rs: 5, tol: 0.01, orig: 20000, prevpay: 4500, due: 6400, roll: false, cos: [] });
+  var c3 = S.tot.ret === 1100 && S.tot.due === 6400 && S.msgs.length === 0;
+  // Accounting dashes, parentheses and percent fractions.
+  var P = parse([['Scheduled value', 'Previous', 'This period', '%'], ['$1,000.00', '$ -', '(100.00)', -0.1]], { sched: 0, prev: 1, now: 2, pct: 3 });
+  var c4 = P.lines[0].prev === 0 && P.lines[0].now === -100 && P.lines[0].pct === -10;
+  // Headers that only look like a total column, and a total row with a longer label.
+  var H = check(tb([['Item', 'Description', 'Contract Amount', 'Previous', 'Current', '% Complete to Date', 'Total Retainage to Date'], ['1', 'Demo', '1000', '200', '300', '50%', '50'], ['', 'Project Total', '1000', '200', '300', '50%', '50']]), null,
+    { rw: 10, rs: null, tol: 0.01, orig: null, prevpay: null, due: null, roll: false, cos: [] });
+  var c5 = H.tot.sched === 1000 && H.tot.ret === 50 && !H.msgs.some(function (m) { return m.level === 'error'; });
+  return { ok: c1 && c2 && c3 && c4 && c5, detalle: [c1, c2, c3, c4, c5].join(' ') + ' | ' + codes + ' | ' + JSON.stringify(R.tot) };
+};
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Emails to Excel: paste, mark once, download</title>
+<meta name="description" content="Paste order emails, mark each field once, get an Excel file with non-matching emails flagged. Nothing is uploaded.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 30px 0 4px; } h1 { font-size: clamp(1.7rem, 4.5vw, 2.6rem); }
+  section.paso { padding: 14px 0; }
+  .mono { font-family: var(--mono); font-size: .82rem; }
+  #viewer { white-space: pre; overflow: auto; }
+  .campos { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+  .campos .btn { padding: 8px 14px; font-size: .9rem; }
+  .chip { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+  .opt { display: inline; font-weight: 400; margin: 0; }
+  .enlace { background: none; border: 0; padding: 0; font: inherit; color: var(--naranja-osc); text-decoration: underline; cursor: pointer; text-align: left; }
+  #list { max-height: 170px; overflow: auto; } #problems li { margin-bottom: 8px; }
+  #table td, #table th { white-space: nowrap; }
+  input[type=file] { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/order-emails-to-excel/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Order Emails to Excel: paste, mark once, download">
+<meta property="og:description" content="Paste order emails, mark each field once, get an Excel file with non-matching emails flagged. Nothing is uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/order-emails-to-excel/">
+</head>
+<body>
+<header class="estrecho hero">
+  <h1>Order emails to Excel: paste, mark once, download</h1>
+  <p class="bajada">For shops and booking businesses whose order emails always look the same. No account, no inbox access. Your emails are read in this browser and never uploaded.</p>
+  <div class="acciones"><button type="button" class="btn" id="example">Try it with 6 sample orders</button></div>
+</header>
+
+<main class="estrecho">
+<section class="paso" id="paso1">
+  <h2>1. Add your emails</h2>
+  <div class="tarjeta" id="drop">
+    <div class="campo">
+      <label for="paste">Paste one or many order emails</label>
+      <textarea id="paste" rows="6" class="mono" placeholder="Paste here..."></textarea>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="mode">Split the batch by</label>
+        <select id="mode">
+          <option value="auto">Detect automatically</option>
+          <option value="from">Each "From:" header</option>
+          <option value="subject">Each "Subject:" header</option>
+          <option value="line">Divider lines (----- or =====)</option>
+          <option value="custom">A line that starts with...</option>
+          <option value="none">Do not split (one email)</option>
+        </select></div>
+      <div class="campo" id="customrow" hidden><label for="custom">Each email starts with</label><input id="custom" placeholder="You have a new order"></div>
+    </div>
+    <button type="button" class="btn" id="split">Find emails</button>
+    <div class="campo" style="margin:16px 0 0"><label for="files">Or open .eml files (several at once), .mbox or .txt</label>
+      <input type="file" id="files" multiple accept=".eml,.mbox,.txt,message/rfc822,text/plain"></div>
+    <p id="found" class="pequeno tenue" role="status">Nothing loaded yet.</p>
+    <div id="listbox" hidden><ul id="list" class="pequeno"></ul></div>
+  </div>
+</section>
+
+<section class="paso" id="paso2">
+  <h2>2. Mark each field once</h2>
+  <div class="tarjeta">
+    <div class="acciones" style="margin:0 0 8px;align-items:center">
+      <button type="button" class="btn btn-secundario" id="prev" aria-label="Previous email">&larr;</button>
+      <button type="button" class="btn btn-secundario" id="next" aria-label="Next email">&rarr;</button>
+      <span id="pos" class="pequeno tenue">No email loaded</span>
+    </div>
+    <label for="viewer">Highlight a value, then tap its field</label>
+    <textarea id="viewer" rows="12" class="mono" readonly wrap="off"></textarea>
+    <p id="picked" class="pequeno tenue" role="status">Highlight a value in the email above, then tap the field it belongs to.</p>
+    <p class="pequeno" style="margin:0"><strong>Once per order</strong></p>
+    <div class="campos">
+      <button type="button" class="btn btn-secundario" data-field="Order #" data-type="text" data-scope="order">Order #</button>
+      <button type="button" class="btn btn-secundario" data-field="Order date" data-type="date" data-scope="order">Order date</button>
+      <button type="button" class="btn btn-secundario" data-field="Customer" data-type="text" data-scope="order">Customer</button>
+      <button type="button" class="btn btn-secundario" data-field="Order total" data-type="number" data-scope="order">Order total</button>
+    </div>
+    <p class="pequeno" style="margin:0"><strong>Line items</strong> (mark them on one item; every other item follows)</p>
+    <div class="campos">
+      <button type="button" class="btn btn-secundario" data-field="Product" data-type="text" data-scope="item">Product</button>
+      <button type="button" class="btn btn-secundario" data-field="Quantity" data-type="number" data-scope="item">Quantity</button>
+      <button type="button" class="btn btn-secundario" data-field="Item price" data-type="number" data-scope="item">Item price</button>
+    </div>
+    <details>
+      <summary>Add your own field (booking date, SKU, guests...)</summary>
+      <div class="fila" style="margin-top:12px">
+        <div class="campo"><label for="cname">Column name</label><input id="cname"></div>
+        <div class="campo"><label for="ctype">Type</label><select id="ctype"><option value="text">Text</option><option value="number">Number</option><option value="date">Date</option></select></div>
+        <div class="campo"><label for="cscope">Appears</label><select id="cscope"><option value="order">Once per order</option><option value="item">On every line item</option></select></div>
+      </div>
+      <button type="button" class="btn btn-secundario" id="addcustom">Mark highlighted value</button>
+    </details>
+    <h3 style="margin-top:18px">Your template</h3>
+    <div id="fields"></div>
+    <div id="itembounds" class="fila" hidden style="margin-top:12px">
+      <div class="campo"><label for="start">Items begin after the line starting with</label><input id="start"></div>
+      <div class="campo"><label for="stop">Items end at the line starting with</label><input id="stop"></div>
+    </div>
+    <div class="fila" style="margin-top:12px">
+      <div class="campo"><label for="decimal">Decimal mark</label><select id="decimal"><option value=".">Point: 1,234.50</option><option value=",">Comma: 1.234,50</option></select></div>
+      <div class="campo"><label for="dateorder">Numeric dates like 03/04/2026</label><select id="dateorder"><option value="mdy">Month/day (March 4)</option><option value="dmy">Day/month (3 April)</option></select></div>
+    </div>
+    <div class="acciones" style="margin-top:4px">
+      <button type="button" class="btn btn-secundario" id="savetpl">Save template file</button>
+      <button type="button" class="btn btn-secundario" id="cleartpl">Clear template</button>
+    </div>
+    <div class="campo" style="margin:14px 0 0"><label for="loadtpl">Load a template file</label><input type="file" id="loadtpl" accept=".json,application/json"></div>
+    <p id="tplmsg" class="pequeno tenue" role="status">The template is also remembered in this browser. Your emails are not stored.</p>
+  </div>
+</section>
+
+<section class="paso" id="paso3">
+  <h2>3. Check and download</h2>
+  <p id="noresults" class="tenue">Rows appear here once you have emails and at least one marked field.</p>
+  <div id="results" class="tarjeta" hidden>
+    <p><strong id="summary" role="status"></strong></p>
+    <div id="badbox" class="nota" hidden style="margin-bottom:14px"><strong>Emails that do not match</strong><ul id="problems"></ul></div>
+    <div id="table"></div>
+    <p class="pequeno" style="margin-top:12px">
+      <label class="opt"><input type="checkbox" id="repeat"> Repeat order totals on every line (off, so a column sum does not count them twice)</label><br>
+      <label class="opt"><input type="checkbox" id="skip"> Leave flagged emails out of the Orders sheet</label>
+    </p>
+    <div class="acciones">
+      <button type="button" class="btn" id="xlsx">Download Excel (.xlsx)</button>
+      <button type="button" class="btn btn-secundario" id="csv">Download CSV</button>
+    </div>
+    <p class="pequeno tenue">Dates are written as YYYY-MM-DD text. Emails with no readable field at all are listed in the "Needs check" sheet only.</p>
+  </div>
+  <p class="pequeno" style="margin-top:14px">Practice files with fictional orders: <a data-cta="muestra" href="sample-order-emails.txt" download>sample emails (.txt)</a>.</p>
+</section>
+
+<section>
+  <h2>How to convert email to Excel with this page</h2>
+  <ol>
+    <li>Copy the text of your order emails and paste it, or open the .eml files. In Gmail on a computer, open a message, choose More, then <em>Download message</em> (<a href="https://support.google.com/mail/answer/9261412?hl=en" target="_blank" rel="noopener">Gmail Help</a>, checked 2026-12-25).</li>
+    <li>On one email, highlight the order number and tap <em>Order #</em>. Do the same for the other fields.</li>
+    <li>Look at the list of emails that do not match, then download the file.</li>
+  </ol>
+  <h3>The rules it follows</h3>
+  <ul>
+    <li><strong>Once-per-order field:</strong> the words just before your highlight become its label. If there are none, it uses the word right after, or the line above.</li>
+    <li><strong>Line items:</strong> the text around the marked values becomes a pattern. Every line that fits it becomes one row. One item can use several lines, such as a product line and a "Qty:" line.</li>
+    <li><strong>Flagged:</strong> a missing field, a value that is not a valid number or date, an unread line inside the items block, a missing end line, a repeated order number, or two different order numbers in one email.</li>
+    <li>Extra spaces, capital letters and the digits inside labels are ignored.</li>
+  </ul>
+  <h3>Limits</h3>
+  <ul class="limpia no">
+    <li>It does not understand emails whose wording changes from one to the next. One template fits one layout.</li>
+    <li>A value placed on the same line after text that changes, such as a guest count after a name, may be flagged as not found. Put such a value on its own line if you can.</li>
+    <li>It does not read PDF attachments, images or Outlook .msg files.</li>
+    <li>Copying from different mail apps can produce different line breaks. Mark fields on the same kind of input you will use later.</li>
+    <li>Line items placed side by side in unusual HTML layouts may not split correctly. Check the row count.</li>
+    <li>Tested in Microsoft Edge on Windows. Not tested on iPhone, Android or Mac browsers.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Questions</h2>
+  <details><summary>Can I extract data from emails to Excel without connecting my inbox?</summary><p>Yes. That is what this page does: you paste or open the emails yourself. It has no sign-in and sends nothing.</p></details>
+  <details><summary>Can it automatically extract data from emails to Excel?</summary><p>Not this page. It works on the batch you give it. Running by itself on new mail needs something that is allowed to read your mailbox.</p></details>
+  <details><summary>How do I turn an order confirmation email into a spreadsheet row?</summary><p>Paste it, highlight each value once, and download. Save the template file and reuse it for the next batch.</p></details>
+  <details><summary>Can I export emails to Google Sheets?</summary><p>Download the .xlsx or .csv and import it from the File menu in Google Sheets. The import was not tested by us.</p></details>
+  <details><summary>Where does my data go?</summary><p>The emails stay in this page's memory until you close it. Only the template (field names, labels and options) is kept in your browser. A label can include words from your sample email, so look at the template file before you share it.</p></details>
+  <p style="margin-top:18px"><a data-par>Rather have someone set it up and test it on your own order emails?</a></p>
+</section>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="ejemplo.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

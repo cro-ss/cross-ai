@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTM a KML: área, perímetro y cuadro de linderos</title>
+<meta name="description" content="Pegue vértices UTM y obtenga dibujo, área, perímetro, rumbos y distancias, con descarga en KML, GeoJSON y Excel.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 26px 0 8px; } .hero h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+  #herramienta { padding-top: 12px; }
+  textarea { font-family: var(--mono); font-size: .88rem; white-space: pre; overflow: auto; }
+  .alerta { background: #f9e0de; color: #7d1a14; }
+  .nota { margin: 0 0 12px; overflow-wrap: anywhere; }
+  svg { width: 100%; height: auto; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); }
+  #cuadro td { white-space: nowrap; }
+  .btn input[type=file], label.btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  label.btn { margin: 0; font-size: 1rem; }
+  [hidden] { display: none !important; }
+  .firma { display: none; }
+  @media print {
+    .hero, #entrada, #errores, .explica, [data-venta], .acciones, [data-par] { display: none !important; }
+    .tarjeta { border: 1px solid #ccc; padding: 8px; } .resultado { font-size: 1.2rem; }
+    svg { max-height: 85mm; } table { font-size: 8.5pt; } th, td { padding: 3px 4px; }
+    .firma { display: block; margin-top: 22mm; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/utm-a-kml/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="UTM a KML: área, perímetro y cuadro de linderos">
+<meta property="og:description" content="Pegue vértices UTM y obtenga dibujo, área, perímetro, rumbos y distancias, con descarga en KML, GeoJSON y Excel.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/utm-a-kml/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>UTM a KML con área, perímetro y cuadro de linderos</h1>
+  <p class="bajada">Pegue sus vértices. Vea el predio, los rumbos y las distancias, y descargue KML, GeoJSON o Excel. Sus datos no salen de este equipo.</p>
+</header>
+<main>
+<section id="herramienta" class="contenedor">
+  <div id="entrada" class="tarjeta">
+    <div class="campo">
+      <label for="texto">Vértices en orden de recorrido (uno por línea; puede pegar desde Excel)</label>
+      <textarea id="texto" rows="8" spellcheck="false" placeholder="P1  721000.00  9680000.00&#10;P2  721062.40  9680011.20&#10;P3  721071.80  9679958.60"></textarea>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="tipo">Tipo de coordenadas</label><select id="tipo"><option value="utm">UTM (metros)</option><option value="geo">Latitud y longitud</option></select></div>
+      <div class="campo"><label for="zona">Zona UTM</label><select id="zona"></select></div>
+      <div class="campo"><label for="hemi">Hemisferio</label><select id="hemi"><option value="S">Sur</option><option value="N">Norte</option></select></div>
+      <div class="campo"><label for="datum">Datum de sus datos</label><select id="datum"></select></div>
+    </div>
+    <div class="fila" id="propio" hidden>
+      <div class="campo"><label for="dx">dX a WGS84 (m)</label><input id="dx" inputmode="decimal" value="0"></div>
+      <div class="campo"><label for="dy">dY (m)</label><input id="dy" inputmode="decimal" value="0"></div>
+      <div class="campo"><label for="dz">dZ (m)</label><input id="dz" inputmode="decimal" value="0"></div>
+    </div>
+    <details>
+      <summary>Más opciones: nombre, decimales, orden y altura</summary>
+      <div class="fila" style="margin-top:12px">
+        <div class="campo"><label for="nombre">Nombre del predio</label><input id="nombre" value="Predio"></div>
+        <div class="campo"><label for="dec">Separador decimal</label><select id="dec"><option value="auto">Automático</option><option value="punto">Punto (723456.78)</option><option value="coma">Coma (723456,78)</option></select></div>
+        <div class="campo"><label for="orden">Orden de columnas UTM</label><select id="orden"><option value="auto">Automático</option><option value="en">Este, Norte</option><option value="ne">Norte, Este</option></select></div>
+        <div class="campo"><label for="altura">Altura media (m s. n. m., opcional)</label><input id="altura" inputmode="decimal" placeholder="2500"></div>
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn btn-secundario" id="b-respaldo">Guardar respaldo</button>
+        <label class="btn btn-secundario">Restaurar respaldo<input type="file" id="restaurar" accept=".json"></label>
+      </div>
+    </details>
+    <div class="acciones">
+      <button type="button" class="btn" id="b-calcular">Calcular</button>
+      <button type="button" class="btn btn-secundario" id="b-ejemplo">Probar con un ejemplo</button>
+      <label class="btn btn-secundario">Abrir Excel o CSV<input type="file" id="archivo" accept=".xlsx,.csv,.tsv,.txt"></label>
+      <button type="button" class="btn btn-secundario" id="b-limpiar">Limpiar</button>
+    </div>
+  </div>
+  <div id="errores" role="alert" style="margin-top:14px"></div>
+
+  <div id="salida" hidden style="margin-top:18px">
+    <p id="cab" class="pequeno tenue"></p>
+    <div id="avisos" aria-live="polite"></div>
+    <div id="resumen" class="rejilla"></div>
+    <div class="acciones" style="margin-bottom:18px">
+      <button type="button" class="btn" id="b-kml">Descargar KML</button>
+      <button type="button" class="btn btn-secundario" id="b-xlsx">Excel</button>
+      <button type="button" class="btn btn-secundario" id="b-geojson">GeoJSON</button>
+      <button type="button" class="btn btn-secundario" id="b-print">Imprimir o PDF</button>
+      <button type="button" class="btn btn-secundario" id="b-invertir">Invertir el orden</button>
+    </div>
+    <svg id="dibujo" viewBox="0 0 640 440" role="img" aria-label="Dibujo del polígono"></svg>
+    <h2 style="margin-top:22px">Cuadro de linderos</h2>
+    <div class="tabla-scroll">
+      <table>
+        <thead><tr><th>Vértice</th><th>Lado</th><th>Rumbo</th><th class="num">Distancia (m)</th><th>Ángulo interior</th><th class="num">Este (m)</th><th class="num">Norte (m)</th></tr></thead>
+        <tbody id="cuadro"></tbody>
+      </table>
+    </div>
+    <p class="pequeno tenue">Rumbos y distancias de cuadrícula UTM. <span id="geo"></span></p>
+    <p id="nota-datum" class="nota pequeno"></p>
+    <div class="firma"><p>______________________________<br>Responsable técnico</p></div>
+  </div>
+  <p style="margin-top:22px"><a data-par>¿Solo tiene un plano escaneado o en PDF, sin coordenadas? Vea el servicio para convertirlo en capas KML (página en inglés).</a></p>
+</section>
+
+<section class="estrecho explica">
+  <h2>Cómo convertir UTM a KML (coordenadas UTM a Google Earth)</h2>
+  <ol>
+    <li>Pegue los vértices: punto, Este y Norte. También sirve sin nombre de punto, en orden Norte, Este o con coma decimal.</li>
+    <li>Elija zona, hemisferio y datum. Son los tres datos que más errores causan.</li>
+    <li>Pulse «Descargar KML» y abra el archivo con Google Earth.</li>
+  </ol>
+  <p>Para convertir un Excel a KML con coordenadas UTM, use «Abrir Excel o CSV» con columnas llamadas Punto, Este y Norte. Se lee la primera hoja con datos.</p>
+
+  <h2>Cómo se calcula</h2>
+  <ul>
+    <li><strong>UTM y geográficas:</strong> Mercator transversa con series de Krüger (factor 0,9996; falso Este 500 000 m; falso Norte 10 000 000 m en el sur).</li>
+    <li><strong>Área de cuadrícula:</strong> fórmula de Gauss, A = |Σ (E<sub>i</sub>·N<sub>i+1</sub> − E<sub>i+1</sub>·N<sub>i</sub>)| / 2. Es la que suele pedirse en un cuadro de coordenadas.</li>
+    <li><strong>Área elipsoidal:</strong> el mismo polígono, medido sobre el elipsoide del datum con una proyección que conserva áreas. Se diferencia de la anterior por el factor de escala UTM.</li>
+    <li><strong>Área a la altura indicada:</strong> elipsoidal × (1 + h/6 371 000)². Es una aproximación y supone que la altura que escribe equivale a la altura sobre el elipsoide.</li>
+    <li><strong>Distancia:</strong> √(ΔE² + ΔN²). El perímetro geodésico usa la fórmula de Vincenty.</li>
+    <li><strong>Rumbo:</strong> ángulo desde el Norte o el Sur de cuadrícula hacia el Este o el Oeste (W). No es rumbo magnético ni geográfico.</li>
+  </ul>
+
+  <h2>PSAD56 y WGS84</h2>
+  <p>El mismo Este y Norte en PSAD56 y en WGS84 señala sitios separados varios cientos de metros. Pregunte por el datum antes de dibujar. Los parámetros usados vienen del registro EPSG (consultado el 25-12-2026):</p>
+  <ul class="pequeno">
+    <li>Ecuador, 7 parámetros, fuente IGM Ecuador: <a href="https://epsg.io/3971" target="_blank" rel="noopener">EPSG:3971</a>, equivalente a WGS84 según <a href="https://epsg.io/3990" target="_blank" rel="noopener">EPSG:3990</a> (5 m).</li>
+    <li>Ecuador, 3 parámetros: <a href="https://epsg.io/1206" target="_blank" rel="noopener">EPSG:1206</a> (7 m). Perú: <a href="https://epsg.io/1208" target="_blank" rel="noopener">EPSG:1208</a> (16 m). Venezuela: <a href="https://epsg.io/1209" target="_blank" rel="noopener">EPSG:1209</a> (23 m).</li>
+  </ul>
+  <p class="nota">Verifique la norma vigente: cada catastro o registro fija su datum y su formato. La conversión de datum no sustituye un enlace a la red geodésica.</p>
+
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No es un levantamiento ni certifica linderos o superficie.</li>
+    <li>No maneja polígonos con huecos ni las zonas polares. Un predio entre dos zonas UTM debe ir en una sola.</li>
+    <li>El dibujo no tiene mapa de fondo: revise la ubicación abriendo el KML.</li>
+    <li>El KML se genera según el formato estándar; no lo probamos en todos los programas ni la página en todos los teléfonos.</li>
+  </ul>
+
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Cómo calcular el área con coordenadas UTM?</summary><p>Recorra los vértices en orden, aplique la fórmula de Gauss y divida para 10 000 si quiere hectáreas. Aquí basta con pegarlos.</p></details>
+  <details><summary>¿Por qué el área no coincide con la de Google Earth?</summary><p>Google Earth mide sobre su propio modelo y usted quizá midió en la cuadrícula UTM. Compare con el área elipsoidal y revise el datum.</p></details>
+  <details><summary>¿Puedo obtener un cuadro de coordenadas, rumbos y distancias?</summary><p>Sí. Aparece al calcular, se imprime y se descarga en Excel.</p></details>
+  <details><summary>Mi predio aparece en otro país o en el mar</summary><p>Revise, en este orden: zona, hemisferio, orden Este/Norte y datum.</p></details>
+  <details><summary>¿Se guardan mis datos?</summary><p>Solo en este navegador, para que no pierda el trabajo. Nada se envía a un servidor. «Limpiar» los borra del cuadro de texto.</p></details>
+</section>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

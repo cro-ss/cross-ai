@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuzzy Duplicate Finder for Name Lists, in your browser</title>
+<meta name="description" content="Group near-identical names in your browser, review each group, and download a clean list with a merge log.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 8px}.hero h1{font-size:clamp(1.7rem,4vw,2.4rem)}.hero p.bajada{margin-bottom:0}
+#tool{padding-top:16px}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:0 0 8px}
+.check input{margin-top:5px}
+.grupo{margin-bottom:16px;padding:18px}
+.grupo.approved{border-color:var(--verde)}.grupo.rejected{opacity:.6}
+.grupo h3{margin:0 0 10px}
+.grupo table input{margin:0}
+.grupo .acciones{margin-top:12px}
+.grupo .btn,.barra-res .btn{padding:9px 16px;font-size:.92rem}
+.pill{font-size:.75rem;font-weight:650;border-radius:999px;padding:2px 9px;background:var(--naranja-suave);color:var(--naranja-osc);margin-left:6px;vertical-align:middle}
+.approved .pill{background:#e3f1e8;color:var(--verde)}
+.barra-res{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+td.nombre{min-width:150px;overflow-wrap:anywhere}
+@media(max-width:600px){
+.grupo table,.grupo tbody{display:block}
+.grupo tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--linea)}
+.grupo tr:first-child{display:none}
+.grupo td{display:block;border:0;padding:0;text-align:left}
+.grupo td[data-l]::before{content:attr(data-l) " ";color:var(--gris);font-size:.82rem}
+.grupo td.nombre{flex:1 1 100%;order:-1;font-weight:650}
+}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/fuzzy-duplicate-finder/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Fuzzy Duplicate Finder for Name Lists, in your browser">
+<meta property="og:description" content="Group near-identical names in your browser, review each group, and download a clean list with a merge log.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/fuzzy-duplicate-finder/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Fuzzy duplicate finder for name lists</h1>
+  <p class="bajada">Paste customers, vendors or products. Near-identical names are grouped, you approve each group, and you download a clean list with a merge log. Your list is never uploaded.</p>
+</header>
+
+<section id="tool" class="contenedor">
+  <div class="tarjeta">
+    <div id="entrada"></div>
+    <div class="fila" style="margin-top:8px">
+      <div class="campo"><label for="modo">What did you paste?</label>
+        <select id="modo"><option value="auto">Detect automatically</option><option value="list">One name per line</option><option value="table">A table with columns</option></select></div>
+      <div class="campo"><label for="cab">First row is a header?</label>
+        <select id="cab"><option value="auto">Detect automatically</option><option value="yes">Yes</option><option value="no">No, it is data</option></select></div>
+      <div class="campo" id="campoCol" hidden><label for="col">Column to compare</label><select id="col"></select></div>
+    </div>
+    <details>
+      <summary>Matching settings</summary>
+      <div class="campo" style="margin-top:12px"><label for="umbral">Minimum similarity: <span id="umbralVal">85</span>%</label>
+        <input type="range" id="umbral" min="70" max="98" value="85">
+        <span class="pequeno tenue">Lower finds more typos and more false alarms. You still approve every group.</span></div>
+      <label class="check"><input type="checkbox" id="oSuf" checked> Ignore legal suffixes at the end (Ltd, Inc, LLC, GmbH, S.A. …) and a leading "The"</label>
+      <label class="check"><input type="checkbox" id="oAbb" checked> Expand common abbreviations (Intl, Mfg, Svcs, Bros, Rd …) and match shortened words</label>
+      <label class="check"><input type="checkbox" id="oOrd" checked> Ignore word order ("Smith John" = "John Smith")</label>
+      <label class="check"><input type="checkbox" id="oNum" checked> Numbers must match ("Store 12" is not "Store 13", "Phase II" is not "Phase III")</label>
+      <div class="campo"><label for="custom">Your own abbreviations, one per line (short = long)</label>
+        <textarea id="custom" rows="3" placeholder="hosp = hospital&#10;sch = school"></textarea></div>
+    </details>
+    <p id="aviso" class="pequeno tenue" role="status"></p>
+  </div>
+
+  <div id="resultados" hidden style="margin-top:24px">
+    <h2>Review the groups</h2>
+    <p id="resumen" class="resultado"></p>
+    <p class="pequeno tenue">Nothing is merged until you approve its group. Untick a name to leave it out, edit the final name, or mark the group as not duplicates.</p>
+    <div class="fila">
+      <div class="campo"><label for="salida">In the clean list</label>
+        <select id="salida"><option value="remove">Keep one row per approved group</option><option value="rename">Keep every row, replace the name</option></select></div>
+      <div class="campo"><label for="filtro">Show</label>
+        <select id="filtro"><option value="all">All groups</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Not duplicates</option></select></div>
+      <div class="campo"><label for="orden">Order</label>
+        <select id="orden"><option value="file">As in the file</option><option value="doubt">Least certain first</option></select></div>
+    </div>
+    <div class="barra-res">
+      <button type="button" class="btn btn-secundario" id="apr100">Approve all 100% groups</button>
+      <button type="button" class="btn btn-secundario" id="aprTodo">Approve all pending</button>
+    </div>
+    <div id="grupos"></div>
+    <div class="barra-res" id="pager"></div>
+    <div class="tarjeta">
+      <h3>Download</h3>
+      <p id="estadoDesc" class="pequeno"></p>
+      <div class="barra-res">
+        <button type="button" class="btn" id="dXlsx">Clean list + log (.xlsx)</button>
+        <button type="button" class="btn btn-secundario" id="dCsv">Clean list (.csv)</button>
+        <button type="button" class="btn btn-secundario" id="dLog">Merge log (.csv)</button>
+        <button type="button" class="btn btn-secundario" id="dEq">Equivalence table (.csv)</button>
+      </div>
+      <p class="pequeno tenue">Your work is not saved in the browser. Download before closing the tab. The equivalence table (old spelling → final name) is your record for next time.</p>
+    </div>
+  </div>
+</section>
+
+<section class="contenedor">
+  <h2>How names are matched</h2>
+  <div class="tabla-scroll"><table>
+    <tr><th>Rule</th><th>Example</th><th>Score shown</th></tr>
+    <tr><td>Capitals, accents, punctuation, extra spaces</td><td>Café del Sol, S.A. = CAFE DEL SOL SA</td><td class="num">100%</td></tr>
+    <tr><td>Legal suffix or leading "The" ignored</td><td>Acme Ltd = The Acme</td><td class="num">100%</td></tr>
+    <tr><td>Known abbreviations</td><td>Sunrise Mfg = Sunrise Manufacturing</td><td class="num">100%</td></tr>
+    <tr><td>Same letters, different spacing</td><td>Green Field = Greenfield</td><td class="num">97%</td></tr>
+    <tr><td>Same words, different order</td><td>Smith John = John Smith</td><td class="num">96%</td></tr>
+    <tr><td>Shortened words</td><td>North Manuf = North Manufacturing</td><td class="num">88%</td></tr>
+    <tr><td>Typos: missing, extra, wrong or swapped letters</td><td>Jonson Supplies = Johnson Supplies</td><td class="num">94%</td></tr>
+  </table></div>
+  <p>The typo score is <code>1 − changes ÷ length of the longer name</code>, after cleaning. One wrong letter in 16 characters gives 94%. Each name is compared with one reference name per group, so A never pulls in C just because both look like B.</p>
+  <h3>What it will not do</h3>
+  <ul class="limpia no">
+    <li>It does not know that "IBM" and "International Business Machines" are the same. Initials, nicknames, translations and rebrands are not detected.</li>
+    <li>It can group two different entities with similar names (Maria Lopez and Mario Lopez). That is why nothing merges without your approval.</li>
+    <li>It compares one column. It does not check addresses, emails or tax numbers for you.</li>
+    <li>Suffix and abbreviation lists are mostly English and Spanish business forms. Add your own in the settings.</li>
+    <li>Very short names with a typo (under about 7 characters) usually fall below 85%.</li>
+  </ul>
+  <p><a data-par href="#">Would you rather have someone else clean the list and show you every proposed merge? See the list cleaning service.</a></p>
+</section>
+
+<section class="estrecho">
+  <h2>Questions</h2>
+  <details><summary>Is this a fuzzy duplicate finder that works online without uploading?</summary><p>Yes. The page does the matching inside your browser and has no server. You can save the page and use it with the internet off.</p></details>
+  <details><summary>How do I find similar names in Excel?</summary><p>Copy the column (or the whole table) in Excel and paste it above. You can also open the .xlsx or .csv file. "Remove Duplicates" in Excel only matches values that are the same, so spelling variants survive it.</p></details>
+  <details><summary>Can Excel fuzzy match names by itself?</summary><p>Power Query has fuzzy merge and fuzzy grouping, with an adjustable similarity threshold. See <a href="https://learn.microsoft.com/en-us/power-query/fuzzy-matching" rel="noopener" target="_blank">Microsoft's description</a> (checked 25 December 2026; check what your Excel version includes). This page is for reviewing group by group and keeping a log.</p></details>
+  <details><summary>Can I remove near duplicate lines from a plain list?</summary><p>Yes. Paste one item per line. Approve the groups and download the list with one line per group.</p></details>
+  <details><summary>Can I dedupe a list online for free?</summary><p>Yes, this tool is free: no sign-up and no row limit set by us. Speed depends on your device. On the Windows computer used to build it, a synthetic list of 5,000 names took a few seconds and 20,000 took about a minute. Larger lists are not tested.</p></details>
+  <details><summary>What happens to the other columns?</summary><p>They stay with their row. If you keep one row per group, you choose which row stays, and the removed rows are saved in their own sheet of the .xlsx download. Values are not combined between rows.</p></details>
+</section>
+
+
+
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+/*ENGINE-START*/
+function makeEngine() {
+  'use strict';
+  var SUFFIX = {};
+  ('ltd limited inc incorporated llc llp lp plc corp corporation co company gmbh ag sa sas srl sl bv nv oy ab pty pvt kg spa sarl cia ltda eirl sac').split(' ').forEach(function (w) { SUFFIX[w] = 1; });
+  var ABBR = {
+    intl: 'international', mfg: 'manufacturing', svc: 'service', svcs: 'services', bros: 'brothers', assoc: 'associates', assn: 'association',
+    ctr: 'center', centre: 'center', dept: 'department', univ: 'university', mgmt: 'management', dist: 'distribution', grp: 'group',
+    hldgs: 'holdings', natl: 'national', engr: 'engineering', eng: 'engineering', ind: 'industries', rd: 'road', ave: 'avenue', blvd: 'boulevard'
+  };
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  // Lower case, no accents, no punctuation. "S.A." and "S. A." both become "sa".
+  function base(s) {
+    var t = String(s == null ? '' : s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/æ/g, 'ae').replace(/œ/g, 'oe')
+      .replace(/&/g, ' and ').replace(/['’`´.]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    var out = [], run = '';
+    t.split(' ').forEach(function (w) {
+      if (/^\p{L}$/u.test(w)) { run += w; return; }
+      if (run) { out.push(run); run = ''; }
+      if (w) out.push(w);
+    });
+    if (run) out.push(run);
+    return out.join(' ');
+  }
+
+  // o: {suffix, abbr, custom:{short:'long'}}
+  function prep(raw, o) {
+    var b = base(raw), words = b ? b.split(' ') : [], usedAbbr = false, usedSuffix = '';
+    if (o.abbr) {
+      var out = [];
+      words.forEach(function (w) {
+        var r = o.custom && has(o.custom, w) ? o.custom[w] : has(ABBR, w) ? ABBR[w] : w;
+        if (r !== w) usedAbbr = true;
+        out = out.concat(r.split(' '));
+      });
+      words = out;
+    }
+    if (o.suffix) {
+      var cut = [];
+      while (words.length > 1 && has(SUFFIX, words[words.length - 1])) {
+        cut.unshift(words.pop());
+        if (words.length > 1 && words[words.length - 1] === 'and') words.pop();
+      }
+      if (words.length > 1 && words[0] === 'the') { words.shift(); cut.unshift('the'); }
+      usedSuffix = cut.join(' ');
+    }
+    var key = words.join(' ') || String(raw == null ? '' : raw).trim().toLowerCase();
+    var w2 = key.split(' ');
+    return {
+      raw: String(raw == null ? '' : raw), base: b, key: key, words: w2, sorted: w2.slice().sort().join(' '), compact: w2.join(''),
+      digits: (key.match(/\d+/g) || []).concat(w2.filter(function (w) { return /^(ii|iii|iv|vi|vii|viii|ix|xi|xii)$/.test(w); })).join('|'), singles: w2.filter(function (w) { return w.length === 1; }).sort().join(''),
+      abbr: usedAbbr, suffix: usedSuffix
+    };
+  }
+
+  // Edit distance where swapping two neighbouring letters counts as one change.
+  // With "max", gives up (returns max + 1) as soon as the distance is certain to be larger.
+  var rows = [[], [], []];
+  function distance(a, b, max) {
+    var s = 0, n = a.length, m = b.length;
+    while (s < n && s < m && a.charCodeAt(s) === b.charCodeAt(s)) s++;
+    while (n > s && m > s && a.charCodeAt(n - 1) === b.charCodeAt(m - 1)) { n--; m--; }
+    n -= s; m -= s;
+    var limit = max === undefined ? Math.max(n, m) : max, over = limit + 1, i, j;
+    if (Math.abs(n - m) > limit) return over;
+    if (!n || !m) return n || m;
+    var prev2 = rows[0], prev = rows[1], cur = rows[2], spare;
+    for (j = 0; j <= m; j++) prev[j] = j <= limit ? j : over;
+    for (i = 1; i <= n; i++) {
+      // Only the cells near the diagonal can stay within the limit.
+      var from = Math.max(1, i - limit), to = Math.min(m, i + limit), low = over;
+      cur[from - 1] = from === 1 && i <= limit ? i : over;
+      if (to < m) cur[to + 1] = over;
+      for (j = from; j <= to; j++) {
+        var x = a.charCodeAt(s + i - 1), y = b.charCodeAt(s + j - 1);
+        var v = prev[j - 1] + (x === y ? 0 : 1);
+        if (prev[j] + 1 < v) v = prev[j] + 1;
+        if (cur[j - 1] + 1 < v) v = cur[j - 1] + 1;
+        if (i > 1 && j > 1 && x === b.charCodeAt(s + j - 2) && y === a.charCodeAt(s + i - 2) && prev2[j - 2] + 1 < v) v = prev2[j - 2] + 1;
+        cur[j] = v > over ? over : v;
+        if (v < low) low = v;
+      }
+      if (low > limit) return over;
+      if (to < m && to + 2 <= m) cur[to + 2] = over;
+      spare = prev2; prev2 = prev; prev = cur; cur = spare;
+    }
+    return prev[m] > limit ? over : prev[m];
+  }
+  // "min" is the lowest ratio of interest; anything below it may be reported as lower still.
+  function ratio(a, b, min) {
+    var len = Math.max(a.length, b.length);
+    if (!len) return 1;
+    return 1 - distance(a, b, min === undefined ? undefined : Math.floor((1 - min) * len) + 1) / len;
+  }
+  function shortened(a, b) {
+    if (a.words.length !== b.words.length || a.words.length < 2) return false;
+    var cut = 0;
+    for (var i = 0; i < a.words.length; i++) {
+      var x = a.words[i], y = b.words[i];
+      if (x === y) continue;
+      var s = x.length < y.length ? x : y, l = s === x ? y : x;
+      if (s.length < 3 || /\d/.test(s) || l.indexOf(s) !== 0 || l.length - s.length < 2) return false;
+      cut++;
+    }
+    return cut > 0;
+  }
+
+  // Returns {score 0-100, reason} when the two names should be grouped, or null.
+  function compare(a, b, o) {
+    var t = o.threshold, numbersOk = !o.numbers || a.digits === b.digits;
+    if (a.raw === b.raw) return { score: 100, reason: 'Exact duplicate' };
+    if (a.key === b.key) {
+      var why = [];
+      if (a.base !== b.base) {
+        if (a.suffix !== b.suffix) why.push('legal suffix or "The" ignored');
+        if (a.abbr || b.abbr) why.push('abbreviation expanded');
+      }
+      return { score: 100, reason: why.length ? 'Same name: ' + why.join(', ') : 'Same except capitals, accents, punctuation or spaces' };
+    }
+    if (!numbersOk) return null;
+    if (a.compact === b.compact && t <= 97) return { score: 97, reason: 'Same letters, different spacing' };
+    if (o.order && a.sorted === b.sorted && t <= 96) return { score: 96, reason: 'Same words, different order' };
+    if (a.singles !== b.singles) return null;
+    var best = null, len = Math.max(a.key.length, b.key.length);
+    if (Math.abs(a.key.length - b.key.length) <= (1 - t / 100) * len + 1e-9) {
+      var min = (t - 1) / 100, r = ratio(a.key, b.key, min), viaOrder = false;
+      if (o.order && (a.sorted !== a.key || b.sorted !== b.key)) {
+        var r2 = ratio(a.sorted, b.sorted, min);
+        if (r2 > r) { r = r2; viaOrder = true; }
+      }
+      var sc = Math.min(99, Math.round(r * 100));
+      if (sc >= t) {
+        var d = Math.round((1 - r) * len);
+        best = { score: sc, reason: d + (d === 1 ? ' letter differs' : ' letters differ') + (viaOrder ? ' (after reordering words)' : '') };
+      }
+    }
+    if (o.abbr && t <= 88 && (!best || best.score < 88) && shortened(a, b)) best = { score: 88, reason: 'Shortened words' };
+    return best;
+  }
+
+  function grams(s) {
+    var p = ' ' + s + ' ', out = {}, i;
+    for (i = 0; i + 3 <= p.length; i++) out[p.substr(i, 3)] = 1;
+    return Object.keys(out);
+  }
+  function stem(p) { return p.words.map(function (w) { return w.slice(0, 3); }).join(' '); }
+
+  // An index of reference names, so a new name is only compared with plausible ones.
+  function makeIndex(o) {
+    var items = [], tri = new Map(), compact = new Map(), sorted = new Map(), stems = new Map(), exact = new Map();
+    function push(map, k, v) { var l = map.get(k); if (l) l.push(v); else map.set(k, [v]); }
+    return {
+      add: function (p, data) {
+        var id = items.push({ p: p, data: data }) - 1;
+        if (!exact.has(p.key)) exact.set(p.key, id);
+        push(compact, p.compact, id); push(sorted, p.sorted, id); push(stems, stem(p), id);
+        grams(p.key).forEach(function (g) { push(tri, g, id); });
+        if (p.sorted !== p.key) grams(p.sorted).forEach(function (g) { push(tri, '~' + g, id); });
+      },
+      best: function (p) {
+        var found = exact.get(p.key);
+        if (found !== undefined) return { data: items[found].data, match: compare(p, items[found].p, o) };
+        var cand = new Set(), t = o.threshold / 100;
+        (compact.get(p.compact) || []).forEach(function (i) { cand.add(i); });
+        (sorted.get(p.sorted) || []).forEach(function (i) { cand.add(i); });
+        (stems.get(stem(p)) || []).forEach(function (i) { cand.add(i); });
+        // Shared three-letter pieces; each change can break at most four of them, so a real match
+        // must share several of the rarest pieces. Only those lists are read, which keeps it fast.
+        var changes = Math.floor((1 - t) * p.key.length / t + 1e-9);
+        [['', p.key], ['~', p.sorted]].forEach(function (v) {
+          if (v[0] && (!o.order || p.sorted === p.key)) return;
+          var n = new Map(), lists = grams(v[1]).map(function (g) { return tri.get(v[0] + g) || []; });
+          var need = Math.max(1, lists.length - 4 * changes), extra = Math.min(2, need - 1);
+          lists.sort(function (a, b) { return a.length - b.length; }).slice(0, lists.length - need + 1 + extra)
+            .forEach(function (l) { l.forEach(function (i) { n.set(i, (n.get(i) || 0) + 1); }); });
+          var c0 = extra + 1;
+          n.forEach(function (c, i) { if (c >= c0 && Math.abs(items[i].p.key.length - p.key.length) <= (1 - t) * Math.max(items[i].p.key.length, p.key.length) + 1e-9) cand.add(i); });
+        });
+        var best = null;
+        cand.forEach(function (i) {
+          var m = compare(p, items[i].p, o);
+          if (m && (!best || m.score > best.match.score)) best = { data: items[i].data, match: m };
+        });
+        return best;
+      }
+    };
+  }
+
+  // Groups a list of names. Every member is compared with the group's reference name, never chained member to member.
+  function cluster(names, o, progress) {
+    var nodes = new Map();
+    names.forEach(function (raw, i) {
+      if (!String(raw == null ? '' : raw).trim()) return;
+      var p = prep(raw, o), n = nodes.get(p.key);
+      if (!n) nodes.set(p.key, n = { p: p, rows: [], spell: new Map(), first: i });
+      n.rows.push({ i: i, p: p });
+      var s = n.spell.get(p.raw);
+      if (s) s.count++; else n.spell.set(p.raw, { p: p, count: 1, first: i });
+    });
+    var list = Array.from(nodes.values());
+    list.forEach(function (n) {
+      n.ref = Array.from(n.spell.values()).sort(function (a, b) { return b.count - a.count || b.p.raw.length - a.p.raw.length || a.first - b.first; })[0].p;
+    });
+    list.sort(function (a, b) { return b.rows.length - a.rows.length || b.ref.raw.length - a.ref.raw.length || a.first - b.first; });
+    var index = makeIndex(o), groups = [];
+    list.forEach(function (n, k) {
+      var hit = index.best(n.ref), g;
+      if (hit && hit.match) g = hit.data;
+      else { g = { ref: n.ref, rows: [], named: false }; groups.push(g); index.add(n.ref, g); }
+      n.rows.forEach(function (r) {
+        var m = r.p.raw === g.ref.raw ? { score: 100, reason: g.named ? 'Exact duplicate' : 'Reference name' } : compare(r.p, g.ref, o);
+        if (r.p.raw === g.ref.raw) g.named = true;
+        if (!m) m = { score: hit.match.score, reason: hit.match.reason };
+        g.rows.push({ i: r.i, score: m.score, reason: m.reason });
+      });
+      if (progress && k % 500 === 0) progress(k / list.length);
+    });
+    return groups.filter(function (g) { return g.rows.length > 1; }).map(function (g) {
+      g.rows.sort(function (a, b) { return a.i - b.i; });
+      return { ref: g.ref.raw, rows: g.rows };
+    }).sort(function (a, b) { return a.rows[0].i - b.rows[0].i; });
+  }
+
+  // Similarity of two names as a percentage, for the merge log.
+  function similarity(x, y, o) {
+    var a = prep(x, o), b = prep(y, o);
+    if (a.key === b.key) return 100;
+    if (a.compact === b.compact) return 97;
+    var r = ratio(a.key, b.key);
+    if (o.order) r = Math.max(r, a.sorted === b.sorted ? 0.96 : ratio(a.sorted, b.sorted));
+    if (o.abbr && r < 0.88 && shortened(a, b)) r = 0.88;
+    return Math.max(0, Math.min(99, Math.round(r * 100)));
+  }
+
+  return { base: base, prep: prep, distance: distance, compare: compare, makeIndex: makeIndex, cluster: cluster, similarity: similarity };
+}
+/*ENGINE-END*/
+var E = makeEngine();
+var $ = function (id) { return document.getElementById(id); };
+var PER = 15;
+var S = { raw: null, origin: '', header: [], data: [], hasHeader: true, col: 0, groups: [], page: 0, run: 0, opts: null, worker: null };
+
+var EXAMPLE = [
+  'Company\tCity\tContact email',
+  'Northwind Traders Ltd\tLeeds\taccounts@example.com', 'Blue Harbor Logistics, Inc.\tBoston\tops@example.com', 'Café del Sol S.A.\tMadrid\thola@example.com',
+  'northwind traders\tLeeds\t', 'Sunrise Mfg Co.\tAustin\tsales@example.com', 'Green Field Farms\tDublin\tinfo@example.com', 'Orchard Paper Company\tYork\torders@example.com',
+  'Blue Harbour Logistics\tBoston\tbilling@example.com', 'Store 12 Supplies\tPorto\t', 'Maria Lopez Consulting\tValencia\tmaria@example.com', 'Cafe del Sol SA\tMadrid\t',
+  'Sunrise Manufacturing\tAustin\t', 'Nrothwind Traders\tLeeds\t', 'Greenfield Farms LLC\tDublin\t', 'Store 13 Supplies\tPorto\t', 'Mario Lopez Consulting\tSeville\tmario@example.com',
+  'Logistics Blue Harbor\tBoston\t', 'Orchrad Paper\tYork\t', 'Delta Print Works\tPorto\tprint@example.com'
+].join('\n');
+
+var entrada = Tabla.entrada($('entrada'), {
+  ejemplo: EXAMPLE, boton: 'Find duplicates', alto: 6, etiqueta: 'Paste names or a table (from Excel or Sheets), or open a file',
+  pista: 'Acme Ltd\nACME, Inc.\nAcme\nGlobex Corporation',
+  alCargar: function (filas, origen) { S.raw = filas; S.origin = origen; load(true); }
+});
+
+var HEADWORDS = /^(name|names|full name|company|company name|vendor|vendor name|supplier|supplier name|customer|customer name|client|client name|product|product name|item|title|account|organization|nombre|empresa|proveedor|cliente|producto|razon social)$/;
+
+// A list like "Acme, Inc." must not be split at the comma.
+function looksLikeList(text) {
+  if (text.indexOf('\t') > -1) return false;
+  var lines = text.split(/\r?\n/).filter(function (l) { return l.trim(); });
+  return [',', ';', '|'].every(function (sep) {
+    var counts = lines.map(function (l) { return l.replace(/"[^"]*"/g, '').split(sep).length - 1; });
+    if (!counts[0]) return true;
+    var same = counts.filter(function (c) { return c === counts[0]; }).length;
+    var suffixAfter = lines.filter(function (l) { return /[,;|]\s*(inc|ltd|llc|llp|co|corp|s\.?a\.?|gmbh|plc)\.?\s*$/i.test(l); }).length;
+    return same < lines.length * 0.9 || suffixAfter > lines.length / 2;
+  });
+}
+
+function load(fresh) {
+  if (!S.raw) return;
+  var rows = S.raw, fromText = S.origin === 'texto' || S.origin === 'ejemplo';
+  if (fromText) {
+    var text = entrada.area.value, mode = $('modo').value;
+    var list = mode === 'list' || (mode === 'auto' && looksLikeList(text));
+    rows = list ? Tabla.leerTexto(text, '\u0001') : Tabla.leerTexto(text);
+  }
+  if (!rows.length) return;
+  var width = rows[0].length, head = $('cab').value;
+  S.hasHeader = head === 'yes' || (head === 'auto' && (width > 1 || HEADWORDS.test(Tabla.norm(rows[0][0]))));
+  S.header = S.hasHeader ? rows[0].map(function (h, i) { return String(h || 'Column ' + (i + 1)); }) : rows[0].map(function (_, i) { return width > 1 ? 'Column ' + (i + 1) : 'Name'; });
+  S.data = S.hasHeader ? rows.slice(1) : rows;
+  var sel = $('col');
+  if (fresh || S.col >= width) {
+    var guess = Tabla.columna(S.header, ['company', 'vendor', 'supplier', 'customer', 'client', 'name', 'product', 'item', 'empresa', 'nombre', 'proveedor', 'cliente']);
+    S.col = guess < 0 ? 0 : guess;
+  }
+  sel.textContent = '';
+  S.header.forEach(function (h, i) { var o = document.createElement('option'); o.value = i; o.textContent = h; sel.appendChild(o); });
+  sel.value = S.col; $('campoCol').hidden = width < 2;
+  entrada.decir(S.data.length + ' rows · ' + width + (width === 1 ? ' column' : ' columns') + (S.hasHeader ? ' · first row read as header' : ' · no header row') + '. Your data stays on this device.');
+  find();
+}
+
+function options() {
+  var custom = {};
+  $('custom').value.split('\n').forEach(function (l) {
+    var p = l.split('=');
+    if (p.length === 2 && E.base(p[0]) && E.base(p[1])) custom[E.base(p[0])] = E.base(p[1]);
+  });
+  return { threshold: +$('umbral').value, suffix: $('oSuf').checked, abbr: $('oAbb').checked, order: $('oOrd').checked, numbers: $('oNum').checked, custom: custom };
+}
+
+function find() {
+  if (!S.data.length) return;
+  var names = S.data.map(function (r) { return String(r[S.col] == null ? '' : r[S.col]); });
+  var o = options(), run = ++S.run, t0 = Date.now();
+  S.opts = o; S.groups = [];
+  if (S.worker) { S.worker.terminate(); S.worker = null; }
+  $('resultados').hidden = true;
+  $('aviso').textContent = 'Comparing ' + names.length + ' names…';
+  function done(groups) {
+    if (run !== S.run) return;
+    S.groups = groups.map(function (g, n) {
+      var rows = g.rows.map(function (r) { return { i: r.i, score: r.score, reason: r.reason, in: true }; });
+      var keep = rows.filter(function (r) { return names[r.i] === g.ref; })[0] || rows[0];
+      return { n: n + 1, final: g.ref, keep: keep.i, status: 'pending', rows: rows };
+    });
+    S.page = 0;
+    $('aviso').textContent = 'Done in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s.';
+    $('resultados').hidden = false;
+    draw();
+  }
+  function here() { setTimeout(function () { done(E.cluster(names, o)); }, 30); }
+  try {
+    var src = makeEngine.toString() + '\nvar E=makeEngine();onmessage=function(e){postMessage({g:E.cluster(e.data.names,e.data.o,function(p){postMessage({p:p})})})};';
+    var url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    var w = S.worker = new Worker(url);
+    w.onmessage = function (e) {
+      if (e.data.g) { w.terminate(); URL.revokeObjectURL(url); done(e.data.g); }
+      else if (run === S.run) $('aviso').textContent = 'Comparing ' + names.length + ' names… ' + Math.round(e.data.p * 100) + '%';
+    };
+    w.onerror = function (ev) { ev.preventDefault(); w.terminate(); here(); };
+    w.postMessage({ names: names, o: o });
+  } catch (err) { here(); }
+}
+
+function decided() { return S.groups.some(function (g) { return g.status !== 'pending'; }); }
+function included(g) { return g.rows.filter(function (r) { return r.in; }); }
+function minScore(g) { return Math.min.apply(null, g.rows.map(function (r) { return r.score; })); }
+
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function card(g) {
+  var box = el('div', 'tarjeta grupo ' + g.status);
+  var h = el('h3', '', 'Group ' + g.n + ' · ' + g.rows.length + ' rows');
+  h.appendChild(el('span', 'pill', g.status === 'approved' ? 'Approved' : g.status === 'rejected' ? 'Not duplicates' : 'Pending · lowest match ' + minScore(g) + '%'));
+  box.appendChild(h);
+  var removing = $('salida').value === 'remove';
+  var wrap = el('div', 'tabla-scroll'), t = el('table'), tr = el('tr');
+  ['Merge'].concat(removing ? ['Keep'] : [], ['Row', S.header[S.col], 'Match', 'Why']).concat(S.header.length > 1 ? ['Other columns'] : []).forEach(function (x) { tr.appendChild(el('th', '', x)); });
+  t.appendChild(tr);
+  var shown = g.showAll ? g.rows : g.rows.slice(0, 40);
+  shown.forEach(function (r) {
+    var row = el('tr'), name = String(S.data[r.i][S.col]), num = r.i + (S.hasHeader ? 2 : 1);
+    function cell(node, cls) { var td = el('td', cls); if (typeof node === 'object') td.appendChild(node); else td.textContent = node; row.appendChild(td); }
+    var chk = el('input'); chk.type = 'checkbox'; chk.checked = r.in; chk.setAttribute('aria-label', 'Include ' + name + ', row ' + num);
+    chk.addEventListener('change', function () {
+      r.in = chk.checked;
+      if (!r.in && g.keep === r.i && included(g).length) g.keep = included(g)[0].i;
+      if (included(g).length < 2 && g.status === 'approved') g.status = 'pending';
+      replace();
+    });
+    cell(chk); row.lastChild.dataset.l = 'Merge';
+    if (removing) {
+      var rad = el('input'); rad.type = 'radio'; rad.name = 'keep' + g.n; rad.checked = g.keep === r.i; rad.disabled = !r.in; rad.setAttribute('aria-label', 'Keep row ' + num);
+      rad.addEventListener('change', function () { g.keep = r.i; });
+      cell(rad); row.lastChild.dataset.l = 'Keep';
+    }
+    cell(String(num), 'num'); row.lastChild.dataset.l = 'Row'; cell(name, 'nombre'); cell(r.score + '%', 'num'); row.lastChild.dataset.l = 'Match'; cell(r.reason);
+    if (S.header.length > 1) cell(S.data[r.i].filter(function (v, c) { return c !== S.col && v !== ''; }).join(' · '), 'tenue pequeno');
+    t.appendChild(row);
+  });
+  wrap.appendChild(t); box.appendChild(wrap);
+  if (shown.length < g.rows.length) {
+    var more = el('button', 'btn btn-secundario', 'Show the other ' + (g.rows.length - shown.length) + ' rows'); more.type = 'button';
+    more.addEventListener('click', function () { g.showAll = true; replace(); });
+    box.appendChild(more);
+  }
+  var f = el('div', 'campo'), lab = el('label', '', 'Final name'), inp = el('input');
+  inp.id = lab.htmlFor = 'final' + g.n; inp.value = g.final; inp.style.marginTop = '0';
+  inp.addEventListener('input', function () { g.final = inp.value; });
+  f.style.marginTop = '12px'; f.appendChild(lab); f.appendChild(inp); box.appendChild(f);
+  var acts = el('div', 'acciones');
+  function btn(text, cls, fn, off) { var b = el('button', 'btn ' + cls, text); b.type = 'button'; b.disabled = !!off; b.addEventListener('click', fn); acts.appendChild(b); }
+  if (g.status === 'pending') {
+    var n = included(g).length;
+    btn(n < 2 ? 'Tick at least 2 to merge' : 'Approve merge of ' + n, '', function () { g.status = 'approved'; replace(); }, n < 2);
+    btn('Not duplicates', 'btn-secundario', function () { g.status = 'rejected'; replace(); });
+  } else btn('Undo', 'btn-secundario', function () { g.status = 'pending'; replace(); });
+  box.appendChild(acts);
+  function replace() { var fresh = card(g); box.replaceWith(fresh); counts(); }
+  return box;
+}
+
+function visible() {
+  var f = $('filtro').value;
+  var list = S.groups.filter(function (g) { return f === 'all' || g.status === f; });
+  if ($('orden').value === 'doubt') list.sort(function (a, b) { return minScore(a) - minScore(b) || a.n - b.n; });
+  return list;
+}
+
+function draw() {
+  var list = visible(), pages = Math.max(1, Math.ceil(list.length / PER));
+  S.page = Math.min(S.page, pages - 1);
+  var box = $('grupos'); box.textContent = '';
+  list.slice(S.page * PER, (S.page + 1) * PER).forEach(function (g) { box.appendChild(card(g)); });
+  if (!list.length) box.appendChild(el('p', 'nota', S.groups.length ? 'No groups with this filter.' : 'No near-duplicates found at this similarity. Lower the minimum in "Matching settings" to look further.'));
+  var pg = $('pager'); pg.textContent = '';
+  if (pages > 1) {
+    [['Previous', -1], ['Next', 1]].forEach(function (x) {
+      var b = el('button', 'btn btn-secundario', x[0]); b.type = 'button'; b.disabled = S.page + x[1] < 0 || S.page + x[1] >= pages;
+      b.addEventListener('click', function () { S.page += x[1]; draw(); $('grupos').scrollIntoView(); });
+      pg.appendChild(b);
+    });
+    pg.appendChild(el('span', 'pequeno tenue', 'Page ' + (S.page + 1) + ' of ' + pages));
+  }
+  counts();
+}
+
+function counts() {
+  var ok = S.groups.filter(function (g) { return g.status === 'approved'; }), pend = S.groups.filter(function (g) { return g.status === 'pending'; }).length;
+  var extra = ok.reduce(function (s, g) { return s + included(g).length - 1; }, 0);
+  $('resumen').textContent = S.groups.length + (S.groups.length === 1 ? ' group' : ' groups') + ' in ' + S.data.length + ' rows';
+  $('estadoDesc').textContent = ok.length + ' approved, ' + pend + ' pending. ' + ($('salida').value === 'remove'
+    ? extra + ' rows will be removed; the clean list will have ' + (S.data.length - extra) + ' rows.'
+    : 'All ' + S.data.length + ' rows stay; names in approved groups are replaced.') + ' Pending groups are left as they are.';
+}
+
+// Pure function: what goes into each download.
+function buildExports(header, data, col, hasHeader, groups, mode, o) {
+  var drop = {}, rename = {}, log = [['Group', 'Original row', 'Original name', 'Final name', 'Similarity %', 'Why grouped', 'Action']], eq = [['Variant', 'Final name']], seen = {};
+  function pair(v, f) { if (!Object.prototype.hasOwnProperty.call(seen, v)) { seen[v] = 1; eq.push([v, f]); } }
+  groups.forEach(function (g) {
+    if (g.status !== 'approved') return;
+    var rows = g.rows.filter(function (r) { return r.in; });
+    if (rows.length < 2) return;
+    var keep = rows.some(function (r) { return r.i === g.keep; }) ? g.keep : rows[0].i;
+    var final = String(g.final).trim() || String(data[keep][col]);
+    rows.forEach(function (r) {
+      var name = String(data[r.i][col]), action;
+      if (mode === 'remove' && r.i !== keep) { drop[r.i] = 1; action = 'row removed'; }
+      else { rename[r.i] = final; action = name === final ? 'kept' : 'renamed'; }
+      log.push([g.n, r.i + (hasHeader ? 2 : 1), name, final, E.similarity(name, final, o), r.reason, action]);
+      pair(name, final);
+    });
+    pair(final, final);
+  });
+  var clean = [header], removed = [['Original row'].concat(header)];
+  data.forEach(function (row, i) {
+    if (drop[i]) { removed.push([i + (hasHeader ? 2 : 1)].concat(row)); return; }
+    var copy = row.slice();
+    if (Object.prototype.hasOwnProperty.call(rename, i)) copy[col] = rename[i];
+    clean.push(copy);
+  });
+  return { clean: clean, log: log, equivalence: eq, removed: removed };
+}
+function exportsNow() { return buildExports(S.header, S.data, S.col, S.hasHeader, S.groups, $('salida').value, S.opts); }
+function cleanOut(x) { return S.hasHeader ? x.clean : x.clean.slice(1); }
+
+$('dXlsx').addEventListener('click', function () {
+  var x = exportsNow(), sheets = [{ nombre: 'Clean list', filas: cleanOut(x), encabezado: S.hasHeader }, { nombre: 'Merge log', filas: x.log }, { nombre: 'Equivalence table', filas: x.equivalence }];
+  if (x.removed.length > 1) sheets.push({ nombre: 'Removed rows', filas: x.removed });
+  Tabla.descargarXLSX('clean-list.xlsx', sheets);
+});
+$('dCsv').addEventListener('click', function () { Tabla.descargarCSV('clean-list.csv', cleanOut(exportsNow())); });
+$('dLog').addEventListener('click', function () { Tabla.descargarCSV('merge-log.csv', exportsNow().log); });
+$('dEq').addEventListener('click', function () { Tabla.descargarCSV('equivalence-table.csv', exportsNow().equivalence); });
+
+$('apr100').addEventListener('click', function () { S.groups.forEach(function (g) { if (g.status === 'pending' && included(g).length > 1 && minScore(g) === 100) g.status = 'approved'; }); draw(); });
+$('aprTodo').addEventListener('click', function () {
+  var n = S.groups.filter(function (g) { return g.status === 'pending'; }).length;
+  if (n && !window.confirm('Approve ' + n + ' pending groups without reviewing them one by one?')) return;
+  S.groups.forEach(function (g) { if (g.status === 'pending' && included(g).length > 1) g.status = 'approved'; }); draw();
+});
+['filtro', 'orden'].forEach(function (id) { $(id).addEventListener('change', function () { S.page = 0; draw(); }); });
+$('salida').addEventListener('change', draw);
+
+// Changing a setting recomputes the groups; ask first if there is review work to lose.
+var last = {};
+['umbral', 'oSuf', 'oAbb', 'oOrd', 'oNum', 'custom', 'col', 'modo', 'cab'].forEach(function (id) {
+  var c = $(id), box = c.type === 'checkbox';
+  last[id] = box ? c.checked : c.value;
+  c.addEventListener('change', function () {
+    if (decided() && !window.confirm('This recomputes the groups and clears your approvals. Continue?')) {
+      if (box) c.checked = last[id]; else c.value = last[id];
+      $('umbralVal').textContent = $('umbral').value;
+      return;
+    }
+    last[id] = box ? c.checked : c.value;
+    if (id === 'col') { S.col = +c.value; find(); } else if (id === 'modo' || id === 'cab') load(true); else find();
+  });
+});
+$('umbral').addEventListener('input', function () { $('umbralVal').textContent = this.value; });
+window.addEventListener('beforeunload', function (e) { if (decided()) { e.preventDefault(); e.returnValue = ''; } });
+
+window.__autoprueba = function () {
+  var o = { threshold: 85, suffix: true, abbr: true, order: true, numbers: true, custom: {} }, bad = [];
+  function eq(label, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(label + ': got ' + JSON.stringify(a) + ' want ' + JSON.stringify(b)); }
+  eq('suffix and The', [E.prep('The Acme Corp.', o).key, E.prep('ACME, Inc.', o).key], ['acme', 'acme']);
+  eq('accents and S.A.', E.prep('Café del Sol, S. A.', o).key, 'cafe del sol');
+  eq('swap counts once', E.distance('abcd', 'abdc'), 1);
+  eq('1 change in 16', E.similarity('Jonson Supplies', 'Johnson Supplies', o), 94);
+  eq('numbers differ', E.cluster(['Store 12 Supplies', 'Store 13 Supplies'], o).length, 0);
+  eq('roman numerals differ', E.cluster(['Phase II Builders', 'Phase III Builders'], o).length, 0);
+  eq('single letters differ', E.cluster(['Warehouse North A', 'Warehouse North B'], o).length, 0);
+  eq('no chaining', E.cluster(['abcdefghij', 'abcdefghij', 'abcdefghiX', 'abcdefghYX'], o)[0].rows.length, 3);
+  var names = ['Northwind Traders Ltd', 'Acme', 'northwind traders', 'Nrothwind Traders', 'Zed'];
+  var g = E.cluster(names, o);
+  eq('one group of three', [g.length, g[0] && g[0].rows.length, g[0] && g[0].ref], [1, 3, 'Northwind Traders Ltd']);
+  if (g.length) {
+    var data = names.map(function (n) { return [n]; });
+    var gr = [{ n: 1, final: 'Northwind Traders Ltd', keep: 0, status: 'approved', rows: g[0].rows.map(function (r) { return { i: r.i, reason: r.reason, in: true }; }) }];
+    var x = buildExports(['Name'], data, 0, true, gr, 'remove', o);
+    eq('clean rows', x.clean.length, 4); eq('removed rows', x.removed.length, 3); eq('log rows', x.log.length, 4);
+    eq('rename keeps all', buildExports(['Name'], data, 0, true, gr, 'rename', o).clean.length, 6);
+    gr[0].status = 'pending';
+    eq('pending is untouched', buildExports(['Name'], data, 0, true, gr, 'remove', o).clean.length, 6);
+  }
+  eq('comma list stays whole', looksLikeList('Acme, Inc.\nBeta\nGamma, LLC'), true);
+  eq('csv stays a table', looksLikeList('name,city\nA,B\nC,D'), false);
+  return { ok: !bad.length, detalle: bad.length ? bad.join(' | ') : '16 checks passed' };
+};
+})();
+</script>
+</body>
+</html>

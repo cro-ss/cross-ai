@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rental Booking Calendar: stop double bookings, track deposits</title>
+<meta name="description" content="Check availability by date, catch double bookings and track deposits. No account; data stays on your device.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:30px 0 6px}.hero h1{font-size:clamp(1.6rem,4vw,2.3rem)}.hero p.bajada{font-size:1.05rem;margin-bottom:0}
+section{padding:22px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.tabs button{font:inherit;font-weight:650;border:1.5px solid var(--linea);background:transparent;border-radius:999px;padding:7px 15px;cursor:pointer;color:var(--tinta)}
+.tabs button[aria-selected="true"]{background:var(--naranja);border-color:var(--naranja);color:#fff}
+.mini{font:inherit;font-size:.86rem;font-weight:600;border:1.5px solid var(--linea);background:var(--papel);border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--tinta)}
+.mini:hover{border-color:var(--gris)}
+.botones{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.reserva{border:1px solid var(--linea);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--papel);overflow-wrap:anywhere}
+.reserva.choque{border-color:var(--rojo);border-width:2px}
+.pill{display:inline-block;font-size:.76rem;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--naranja-suave);color:var(--naranja-osc);margin-right:4px}
+.pill.r{background:#fbe3e1;color:var(--rojo)}.pill.v{background:#e3f1e8;color:var(--verde)}
+.linea{display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linea)}
+.linea input{padding:7px 9px}
+.linea.sin small{color:var(--rojo);font-weight:600}
+.grilla td,.grilla th{text-align:center;padding:5px 4px;font-size:.82rem;min-width:34px;text-transform:none;letter-spacing:0}
+.grilla td:first-child,.grilla th:first-child{text-align:left;min-width:110px;position:sticky;left:0;background:var(--papel)}
+.grilla td.cero{background:#fbe3e1;color:var(--rojo);font-weight:700}.grilla td.parte{background:var(--naranja-suave)}
+#printArea{display:none}
+@media print{body.imprimiendo>*:not(#printArea){display:none!important}body.imprimiendo #printArea{display:block}#printArea{font-size:11.5pt}#printArea pre{background:none;white-space:pre-wrap;font-family:var(--fuente);padding:0}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/rental-booking-calendar/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Rental Booking Calendar: stop double bookings, track deposits">
+<meta property="og:description" content="Check availability by date, catch double bookings and track deposits. No account; data stays on your device.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/rental-booking-calendar/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Rental booking calendar and deposit tracker</h1>
+  <p class="bajada">For small tool and party rental businesses. Check availability by date, catch double bookings and track deposits. No account; data stays on your device.</p>
+</header>
+
+<main class="contenedor" id="app">
+  <noscript><p class="nota">This tool needs JavaScript.</p></noscript>
+  <p class="nota" id="sinGuardar" hidden>This browser is not letting the page save data. Anything you enter will be lost when you close it. Try another browser or leave private mode.</p>
+  <p class="nota" id="vacio" hidden><strong>New here?</strong> <button class="mini" id="btnEjemplo" type="button">Try it with example data</button> or <button class="mini" id="btnPrimero" type="button">add your first item</button>.</p>
+  <p class="nota" id="esEjemplo" hidden>You are looking at made-up example data. <button class="mini" id="btnBorrarEjemplo" type="button">Clear it and start with mine</button></p>
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" data-tab="hoy">Today</button>
+    <button type="button" role="tab" data-tab="nueva">Check &amp; book</button>
+    <button type="button" role="tab" data-tab="lista">Bookings</button>
+    <button type="button" role="tab" data-tab="cal">Calendar</button>
+    <button type="button" role="tab" data-tab="items">Items</button>
+    <button type="button" role="tab" data-tab="ajustes">Settings &amp; backup</button>
+  </div>
+  <p id="aviso" class="nota" role="status" aria-live="polite" hidden></p>
+
+  <div data-panel="hoy" class="tarjeta"><h2>Today</h2><div id="hoy"></div></div>
+
+  <div data-panel="nueva" class="tarjeta">
+    <h2 id="tituloForm">Check availability and book</h2>
+    <form id="fReserva" novalidate>
+      <div class="fila">
+        <div class="campo"><label for="rOut">Goes out</label><input type="date" id="rOut"></div>
+        <div class="campo"><label for="rBack">Comes back</label><input type="date" id="rBack"></div>
+      </div>
+      <p class="pequeno tenue" id="margenTxt"></p>
+      <div id="lineas"></div>
+      <div class="fila" style="margin-top:14px">
+        <div class="campo"><label for="rCli">Customer name</label><input id="rCli" autocomplete="off"></div>
+        <div class="campo"><label for="rTel">Contact (optional)</label><input id="rTel" autocomplete="off"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><label for="rFee">Rental fee (total)</label><input type="number" min="0" step="0.01" id="rFee"></div>
+        <div class="campo"><label for="rDep">Deposit to ask</label><input type="number" min="0" step="0.01" id="rDep"></div>
+        <div class="campo"><label for="rRec">Deposit received now</label><input type="number" min="0" step="0.01" id="rRec"></div>
+      </div>
+      <p class="pequeno tenue">Fee and deposit are filled in from your item list (daily rate × units × days, both end days counted). Change them to what you really charge.</p>
+      <div class="campo"><label for="rNota">Notes (address, delivery time, condition)</label><input id="rNota" autocomplete="off"></div>
+      <div id="choqueForm" class="nota" role="alert" hidden></div>
+      <div class="acciones"><button class="btn" type="submit" id="btnGuardar">Save booking</button><button class="btn btn-secundario" type="button" id="btnLimpiar">Clear form</button></div>
+    </form>
+  </div>
+
+  <div data-panel="lista" class="tarjeta">
+    <h2>Bookings</h2>
+    <div class="fila">
+      <div class="campo"><label for="filtro">Show</label><select id="filtro">
+        <option value="activas">Active (reserved or out)</option><option value="deposito">Deposit still held</option>
+        <option value="choque">Double bookings</option><option value="todas">All</option></select></div>
+      <div class="campo"><label for="buscar">Search customer or item</label><input id="buscar" autocomplete="off"></div>
+    </div>
+    <div id="lista"></div>
+  </div>
+
+  <div data-panel="cal" class="tarjeta">
+    <h2>14-day calendar: units free</h2>
+    <div class="fila"><div class="campo"><label for="calDesde">Starting</label><input type="date" id="calDesde"></div></div>
+    <div class="tabla-scroll"><table class="grilla" id="grilla"></table></div>
+    <p class="pequeno tenue">Each number is how many units are free that day, after bookings and your delivery and cleaning days. Red means none left or overbooked.</p>
+  </div>
+
+  <div data-panel="items" class="tarjeta">
+    <h2>Items</h2>
+    <form id="fItem" novalidate>
+      <div class="fila">
+        <div class="campo"><label for="iNom">Item name</label><input id="iNom" placeholder="Folding chair" autocomplete="off"></div>
+        <div class="campo"><label for="iQty">How many you own</label><input type="number" min="1" step="1" id="iQty" value="1"></div>
+        <div class="campo"><label for="iRate">Daily rate per unit</label><input type="number" min="0" step="0.01" id="iRate"></div>
+        <div class="campo"><label for="iDep">Deposit per unit</label><input type="number" min="0" step="0.01" id="iDep"></div>
+      </div>
+      <div class="acciones"><button class="btn" type="submit" id="btnItem">Add item</button><button class="btn btn-secundario" type="button" id="btnItemCancel" hidden>Cancel edit</button></div>
+    </form>
+    <div class="tabla-scroll" style="margin-top:18px"><table id="tItems"></table></div>
+  </div>
+
+  <div data-panel="ajustes" class="tarjeta">
+    <h2>Settings</h2>
+    <div class="fila">
+      <div class="campo"><label for="sAntes">Days blocked before (prep, delivery)</label><input type="number" min="0" max="30" step="1" id="sAntes"></div>
+      <div class="campo"><label for="sDespues">Days blocked after (pickup, cleaning)</label><input type="number" min="0" max="30" step="1" id="sDespues"></div>
+      <div class="campo"><label for="sMon">Currency symbol</label><input id="sMon" maxlength="4"></div>
+    </div>
+    <div class="campo"><label for="sNeg">Business name (printed on slips and receipts)</label><input id="sNeg" autocomplete="off"></div>
+    <div class="campo"><label for="sTerm">Terms printed on the rental slip</label><textarea id="sTerm" rows="6"></textarea>
+      <p class="pequeno tenue">Sample wording only, not legal advice. Rules about deposits and rental contracts differ by place: verify the rules in force where you operate.</p></div>
+    <button class="btn" type="button" id="btnAjustes">Save settings</button>
+    <h3 style="margin-top:28px">Backup</h3>
+    <p class="pequeno">Your data lives only in this browser. Clearing browsing data erases it. Download a backup every week; restore it here or on another device.</p>
+    <div class="botones">
+      <button class="mini" type="button" id="btnBackup">Download backup file</button>
+      <button class="mini" type="button" id="btnCSV">Download bookings (CSV)</button>
+      <button class="mini" type="button" id="btnTodo">Erase everything</button>
+    </div>
+    <div class="campo" style="margin-top:14px"><label for="fRestaurar">Restore a backup file (replaces what is here)</label><input type="file" id="fRestaurar" accept=".json,application/json"></div>
+  </div>
+</main>
+
+<section class="estrecho">
+  <h2>How it works it out</h2>
+  <ul class="limpia">
+    <li>A booking blocks its items from the day it goes out minus your "before" days, to the day it comes back plus your "after" days. Both end days count.</li>
+    <li>Free units for your dates = units you own minus the busiest single day of overlapping bookings. Two bookings that never share a day are not added together.</li>
+    <li>Your new booking gets the same before and after days, so there is room to clean one rental and prepare the next. With 1 day before and 1 after, the same unit needs 2 free days between two rentals; set only one of them if a single day is enough.</li>
+    <li>Marked "picked up" and past its return date? It keeps blocking up to today. Marked "returned"? It frees up from the return date plus your "after" days.</li>
+    <li>Cancelled bookings block nothing. A deposit on them stays listed until you settle it.</li>
+    <li>Deposit kept = received minus returned. Held: not settled. Returned: all given back. Partial: some kept. Forfeited: nothing given back (lost or broken item).</li>
+    <li>If you ask for more units than are free, you get a warning. You can still save, and the booking stays marked in red.</li>
+  </ul>
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>No online booking page for your customers, and no payments.</li>
+    <li>No automatic sync between phones or computers. Move data with the backup file.</li>
+    <li>Whole days only. No hourly slots. A unit coming back on Saturday counts as busy that Saturday.</li>
+    <li>No reminders by email or text.</li>
+    <li>The rental slip and deposit receipt are simple records, not legal or tax documents.</li>
+  </ul>
+</section>
+
+<section class="estrecho">
+  <h2>Questions</h2>
+  <details><summary>How do I prevent double bookings in a rental business?</summary><p>Record every booking in one place before you say yes, give each item a quantity, and check the dates against what is already out. Include the days you need to deliver, collect and clean. This page does that check as you type the dates.</p></details>
+  <details><summary>Can I use it as a party rental booking tracker with many identical items?</summary><p>Yes. Add "Folding chair" once with 40 units. If 30 are booked on a date, you see 10 free.</p></details>
+  <details><summary>How does the rental deposit tracker work?</summary><p>Enter what you received. When the items come back, enter how much you give back. If you keep any, write the reason. You can print a receipt either way.</p></details>
+  <details><summary>I searched for an equipment rental spreadsheet template. Can I get my data into a spreadsheet?</summary><p>Yes. "Download bookings (CSV)" under Settings and backup gives one row per booked item, ready to open in a spreadsheet.</p></details>
+  <details><summary>Is this a free Excel template for rental business inventory?</summary><p>This page is a free browser tool, not an Excel file. You do not install anything or create an account.</p></details>
+  <details><summary>Where is my customer data?</summary><p>In this browser's local storage, on your device. The page does not send it anywhere. Anyone who can open this browser can see it.</p></details>
+  <p style="margin-top:22px"><a data-par href="#">Prefer it set up for your own inventory in Google Sheets? See the custom setup service.</a></p>
+</section>
+
+
+
+<div id="printArea"></div>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var KEY = 'rentalDesk089.v1';
+var TERMS = '1. The customer checks the items at pickup or delivery and reports any damage right away.\n2. Items come back on the agreed date, complete and clean. Late returns may be charged.\n3. The deposit is returned after the items are checked. The cost of damage, loss or cleaning may be taken from it, with the reason written down.\n4. The customer is responsible for the items while they have them.';
+
+/* ---------- pure logic ---------- */
+function dayN(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : NaN; }
+function dayS(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
+function money2(n) { return Math.round((+n || 0) * 100) / 100; }
+function blockedWindow(b, set, today) {
+  if (b.status === 'cancelled') return null;
+  var from = dayN(b.out) - set.before, last = dayN(b.back);
+  if (b.status === 'returned' && b.returnedOn) last = dayN(b.returnedOn);
+  else if (b.status === 'out' && today > last) last = today;
+  if (last < dayN(b.out)) return null;
+  return [from, last + set.after];
+}
+function busyOn(bookings, set, today, itemId, day, skipId) {
+  return bookings.reduce(function (sum, b) {
+    if (b.id === skipId) return sum;
+    var w = blockedWindow(b, set, today);
+    if (!w || day < w[0] || day > w[1]) return sum;
+    return sum + b.lines.reduce(function (s, l) { return s + (l.item === itemId ? l.qty : 0); }, 0);
+  }, 0);
+}
+function freeUnits(item, bookings, set, today, out, back, skipId) {
+  var peak = 0;
+  for (var d = out - set.before; d <= back + set.after; d++) peak = Math.max(peak, busyOn(bookings, set, today, item.id, d, skipId));
+  return item.qty - peak;
+}
+function depositState(b) {
+  var rec = money2(b.received);
+  if (!rec) return { code: money2(b.asked) ? 'due' : 'none', held: 0, kept: 0 };
+  if (b.returned == null) return { code: 'held', held: rec, kept: 0 };
+  var back = money2(b.returned), kept = money2(rec - back);
+  return { code: kept <= 0 ? 'returned' : back <= 0 ? 'forfeited' : 'partial', held: 0, kept: Math.max(0, kept) };
+}
+function splitFee(fee, weights) {
+  var total = weights.reduce(function (a, b) { return a + b; }, 0), used = 0;
+  var parts = weights.map(function (w) { var p = money2(total ? fee * w / total : fee / weights.length); used += p; return p; });
+  if (parts.length) parts[0] = money2(parts[0] + fee - used);
+  return parts;
+}
+
+window.__autoprueba = function () {
+  var set = { before: 0, after: 0 }, chair = { id: 'c', qty: 40 }, t = dayN('2027-03-01');
+  function bk(id, out, back, q, st) { return { id: id, out: out, back: back, status: st || 'reserved', lines: [{ item: 'c', qty: q }] }; }
+  function free(list, a, b, s) { return freeUnits(chair, list, s || set, t, dayN(a), dayN(b)); }
+  var A = bk('a', '2027-03-10', '2027-03-12', 30), B = bk('b', '2027-03-14', '2027-03-15', 25);
+  var casos = [
+    [free([A], '2027-03-12', '2027-03-13'), 10],
+    [free([A], '2027-03-13', '2027-03-14'), 40],
+    [free([A], '2027-03-13', '2027-03-14', { before: 0, after: 1 }), 10],
+    [free([A], '2027-03-13', '2027-03-13', { before: 1, after: 0 }), 10],
+    [free([A, B], '2027-03-10', '2027-03-15'), 10],
+    [free([bk('o', '2027-02-25', '2027-02-27', 5, 'out')], '2027-03-01', '2027-03-01'), 35],
+    [free([bk('x', '2027-03-10', '2027-03-12', 30, 'cancelled')], '2027-03-10', '2027-03-10'), 40],
+    [depositState({ received: 100, returned: null }).code, 'held'],
+    [depositState({ received: 100, returned: 60 }).kept, 40],
+    [depositState({ received: 100, returned: 60 }).code, 'partial'],
+    [depositState({ received: 100, returned: 0 }).code, 'forfeited'],
+    [depositState({ received: 100, returned: 100 }).code, 'returned'],
+    [splitFee(100, [1, 1, 1]).join(' '), '33.34 33.33 33.33']
+  ];
+  var bad = casos.map(function (c, i) { return c[0] === c[1] ? null : 'case ' + (i + 1) + ': got ' + c[0] + ', expected ' + c[1]; }).filter(Boolean);
+  return { ok: !bad.length, detalle: bad.join('; ') || casos.length + ' cases pass' };
+};
+
+/* ---------- state ---------- */
+function $(id) { return document.getElementById(id); }
+function empty() { return { items: [], bookings: [], seq: 1, example: false, set: { before: 0, after: 0, money: '$', business: '', terms: TERMS } }; }
+function clean(d) {
+  var base = empty();
+  if (!d || !Array.isArray(d.items) || !Array.isArray(d.bookings)) return null;
+  function num(v) { return Math.max(0, +v || 0); }
+  base.items = d.items.filter(function (i) { return i && i.id && i.name; }).map(function (i) { return { id: String(i.id), name: String(i.name), qty: Math.floor(num(i.qty)), rate: num(i.rate), deposit: num(i.deposit) }; });
+  base.bookings = d.bookings.filter(function (b) { return b && b.id && !isNaN(dayN(b.out)) && !isNaN(dayN(b.back)) && Array.isArray(b.lines); }).map(function (b) {
+    return { id: String(b.id), ref: +b.ref || 0, customer: String(b.customer || ''), contact: String(b.contact || ''), out: b.out, back: b.back,
+      lines: b.lines.map(function (l) { return { item: String(l.item), qty: Math.floor(num(l.qty)) }; }),
+      fee: num(b.fee), asked: num(b.asked), received: num(b.received), returned: b.returned == null ? null : num(b.returned),
+      reason: String(b.reason || ''), settledOn: String(b.settledOn || ''), note: String(b.note || ''),
+      status: ['reserved', 'out', 'returned', 'cancelled'].indexOf(b.status) > -1 ? b.status : 'reserved', returnedOn: isNaN(dayN(b.returnedOn)) ? '' : b.returnedOn };
+  });
+  var s = d.set || {};
+  base.set = { before: Math.min(30, Math.floor(num(s.before))), after: Math.min(30, Math.floor(num(s.after))), money: String(s.money == null ? '$' : s.money).slice(0, 4), business: String(s.business || ''), terms: String(s.terms == null ? TERMS : s.terms) };
+  base.seq = Math.max(+d.seq || 1, base.bookings.reduce(function (m, b) { return Math.max(m, b.ref + 1); }, 1));
+  base.example = !!d.example;
+  return base;
+}
+var canSave = true, data = empty(), editBooking = null, editItem = null, feeTouched = false, depTouched = false, openDeposit = null;
+try { localStorage.setItem(KEY + '.t', '1'); localStorage.removeItem(KEY + '.t'); var raw = localStorage.getItem(KEY); if (raw) data = clean(JSON.parse(raw)) || empty(); } catch (e) { canSave = false; }
+function save() { if (!canSave) return; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { canSave = false; $('sinGuardar').hidden = false; } }
+function today() { var d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; }
+function itemById(id) { return data.items.filter(function (i) { return i.id === id; })[0]; }
+function bookingById(id) { return data.bookings.filter(function (b) { return b.id === id; })[0]; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function fmt(n) { return data.set.money + money2(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function nice(s) { return isNaN(dayN(s)) ? '' : new Date(dayN(s) * 864e5).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
+function el(tag, attrs) {
+  var e = document.createElement(tag), i, c;
+  Object.keys(attrs || {}).forEach(function (k) { if (k === 'onclick') e.addEventListener('click', attrs[k]); else e.setAttribute(k, attrs[k]); });
+  for (i = 2; i < arguments.length; i++) { c = arguments[i]; if (c != null && c !== false) e.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c))); }
+  return e;
+}
+function btn(text, fn) { return el('button', { type: 'button', 'class': 'mini', onclick: fn }, text); }
+function say(t) { $('aviso').textContent = t; $('aviso').hidden = !t; if (t) $('aviso').scrollIntoView({ block: 'nearest' }); }
+function itemsText(b) { return b.lines.map(function (l) { var i = itemById(l.item); return l.qty + ' × ' + (i ? i.name : 'removed item'); }).join(', '); }
+function conflicts(b) {
+  if (b.status !== 'reserved' && b.status !== 'out') return [];
+  return b.lines.map(function (l) {
+    var i = itemById(l.item); if (!i) return null;
+    var free = freeUnits(i, data.bookings, data.set, today(), dayN(b.out), Math.max(dayN(b.back), b.status === 'out' ? today() : 0), b.id);
+    return l.qty > free ? i.name + ': ' + l.qty + ' booked, ' + Math.max(0, free) + ' free' : null;
+  }).filter(Boolean);
+}
+
+/* ---------- tabs ---------- */
+function tab(name) {
+  say('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === name); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-panel]'), function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
+  render();
+}
+
+/* ---------- booking form ---------- */
+function formDates() { var a = dayN($('rOut').value), b = dayN($('rBack').value); return !isNaN(a) && !isNaN(b) && b >= a && b - a <= 366 && a > 0 ? [a, b] : null; }
+function formLines() {
+  return Array.prototype.map.call($('lineas').querySelectorAll('input'), function (i) { return { item: i.getAttribute('data-item'), qty: Math.floor(+i.value || 0) }; }).filter(function (l) { return l.qty > 0; });
+}
+function buildLines(values) {
+  var box = $('lineas'); box.textContent = '';
+  if (!data.items.length) { box.appendChild(el('p', {}, 'You have no items yet. ', btn('Add an item', function () { tab('items'); }))); return; }
+  data.items.forEach(function (i) {
+    var input = el('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', 'data-item': i.id, id: 'q_' + i.id, placeholder: '0' });
+    if (values[i.id]) input.value = values[i.id];
+    input.addEventListener('input', refreshForm);
+    box.appendChild(el('div', { 'class': 'linea' }, el('label', { 'for': 'q_' + i.id, style: 'margin:0' }, i.name, el('br'), el('small', { 'class': 'tenue' })), input));
+  });
+}
+function refreshForm() {
+  var d = formDates(), over = [], fee = 0, dep = 0;
+  Array.prototype.forEach.call($('lineas').querySelectorAll('.linea'), function (row) {
+    var input = row.querySelector('input'), i = itemById(input.getAttribute('data-item')), want = Math.floor(+input.value || 0), txt, bad = false;
+    if (!d) txt = i.qty + ' owned. Pick dates to see what is free.';
+    else {
+      var free = freeUnits(i, data.bookings, data.set, today(), d[0], d[1], editBooking);
+      bad = want > free || free <= 0;
+      txt = Math.max(0, free) + ' of ' + i.qty + ' free';
+      if (want > free) over.push(i.name + ': you ask ' + want + ', only ' + Math.max(0, free) + ' free');
+      if (want > 0) { fee += want * i.rate * (d[1] - d[0] + 1); dep += want * i.deposit; }
+    }
+    row.className = 'linea' + (bad ? ' sin' : '');
+    row.querySelector('small').textContent = txt;
+  });
+  if (d) { if (!feeTouched) $('rFee').value = fee ? money2(fee) : ''; if (!depTouched) $('rDep').value = dep ? money2(dep) : ''; }
+  var box = $('choqueForm');
+  box.hidden = !over.length;
+  box.textContent = over.length ? 'Double booking: ' + over.join('; ') + '.' : '';
+}
+function resetForm() {
+  editBooking = null; feeTouched = depTouched = false;
+  $('fReserva').reset();
+  $('rOut').value = dayS(today()); $('rBack').value = dayS(today() + 1);
+  $('tituloForm').textContent = 'Check availability and book';
+  $('btnGuardar').textContent = 'Save booking';
+  buildLines({}); refreshForm();
+}
+function editOne(b) {
+  resetForm(); editBooking = b.id; feeTouched = depTouched = true;
+  var v = {}; b.lines.forEach(function (l) { v[l.item] = (v[l.item] || 0) + l.qty; });
+  $('rOut').value = b.out; $('rBack').value = b.back; $('rCli').value = b.customer; $('rTel').value = b.contact;
+  $('rFee').value = b.fee || ''; $('rDep').value = b.asked || ''; $('rRec').value = b.received || ''; $('rNota').value = b.note;
+  $('tituloForm').textContent = 'Edit booking #' + b.ref; $('btnGuardar').textContent = 'Save changes';
+  buildLines(v); tab('nueva'); refreshForm(); $('tituloForm').scrollIntoView();
+}
+$('fReserva').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var d = formDates(), lines = formLines(), name = $('rCli').value.trim();
+  if (!d) return say('Check the dates: the return date cannot be before the pickup date, and a booking can last up to a year.');
+  if (!lines.length) return say('Enter a quantity for at least one item.');
+  if (!name) return say('Add the customer name.');
+  if (+$('rFee').value < 0 || +$('rDep').value < 0 || +$('rRec').value < 0) return say('Money amounts cannot be negative.');
+  var old = editBooking && bookingById(editBooking), received = money2($('rRec').value);
+  if (old && old.returned != null && received !== old.received) return say('This deposit is already settled. Undo the settlement before changing the amount received.');
+  var over = lines.filter(function (l) { return l.qty > freeUnits(itemById(l.item), data.bookings, data.set, today(), d[0], d[1], editBooking); });
+  var active = !old || old.status === 'reserved' || old.status === 'out';
+  if (over.length && active && !confirm($('choqueForm').textContent + '\n\nSave it anyway?')) return;
+  var b = old || { id: uid(), ref: data.seq++, status: 'reserved', returnedOn: '', returned: null, reason: '', settledOn: '' };
+  b.customer = name; b.contact = $('rTel').value.trim(); b.out = $('rOut').value; b.back = $('rBack').value; b.lines = lines;
+  b.fee = money2($('rFee').value); b.asked = money2($('rDep').value); b.received = received; b.note = $('rNota').value.trim();
+  if (!old) data.bookings.push(b);
+  save(); resetForm(); $('filtro').value = 'activas'; $('buscar').value = ''; tab('lista');
+  say('Booking #' + b.ref + ' saved.' + (over.length && active ? ' It is marked as a double booking.' : ''));
+});
+
+/* ---------- bookings ---------- */
+function pill(text, cls) { return el('span', { 'class': 'pill' + (cls ? ' ' + cls : '') }, text); }
+var STATUS = { reserved: 'Reserved', out: 'Out', returned: 'Returned', cancelled: 'Cancelled' };
+function depText(b) {
+  var s = depositState(b);
+  if (s.code === 'none') return 'No deposit';
+  if (s.code === 'due') return 'Deposit not received yet (' + fmt(b.asked) + ')';
+  if (s.code === 'held') return 'Deposit held: ' + fmt(s.held) + (b.asked > b.received ? ' of ' + fmt(b.asked) : '');
+  if (s.code === 'returned') return 'Deposit returned: ' + fmt(b.returned);
+  if (s.code === 'partial') return 'Partial: returned ' + fmt(b.returned) + ', kept ' + fmt(s.kept) + ' (' + b.reason + ')';
+  return 'Forfeited: kept ' + fmt(s.kept) + ' (' + b.reason + ')';
+}
+function depositForm(b) {
+  var s = depositState(b), box = el('div', { style: 'margin-top:12px;border-top:1px solid var(--linea);padding-top:10px' });
+  if (s.code === 'none' || s.code === 'due' || s.code === 'held') {
+    var rec = el('input', { type: 'number', min: '0', step: '0.01', id: 'dRec' }); rec.value = b.received || b.asked || '';
+    box.appendChild(el('div', { 'class': 'campo' }, el('label', { 'for': 'dRec' }, 'Amount received'), rec));
+    box.appendChild(btn('Save amount received', function () {
+      if (!(+rec.value >= 0)) return say('Enter a valid amount.');
+      b.received = money2(rec.value); if (b.received > b.asked) b.asked = b.received; save(); render(); say('Deposit saved for #' + b.ref + '.');
+    }));
+  }
+  if (s.code === 'held') {
+    var ret = el('input', { type: 'number', min: '0', step: '0.01', id: 'dRet' }); ret.value = b.received;
+    var why = el('input', { id: 'dWhy', autocomplete: 'off', placeholder: 'Broken leg on one chair' });
+    box.appendChild(el('div', { 'class': 'fila', style: 'margin-top:14px' },
+      el('div', { 'class': 'campo' }, el('label', { 'for': 'dRet' }, 'Settle: amount you give back'), ret),
+      el('div', { 'class': 'campo' }, el('label', { 'for': 'dWhy' }, 'Reason if you keep any'), why)));
+    box.appendChild(btn('Settle deposit', function () {
+      var v = money2(ret.value), w = why.value.trim();
+      if (ret.value === '' || v < 0 || v > b.received) return say('The amount returned must be between 0 and ' + fmt(b.received) + '.');
+      if (v < b.received && !w) return say('Write the reason for keeping ' + fmt(b.received - v) + '.');
+      b.returned = v; b.reason = v < b.received ? w : ''; b.settledOn = dayS(today()); save(); render(); say('Deposit settled for #' + b.ref + '. You can print the receipt.');
+    }));
+  }
+  if (b.returned != null) box.appendChild(btn('Undo settlement', function () { b.returned = null; b.reason = ''; b.settledOn = ''; save(); render(); }));
+  return box;
+}
+function card(b) {
+  var c = conflicts(b), s = depositState(b), t = today();
+  var late = (b.status === 'out' || b.status === 'reserved') && dayN(b.back) < t;
+  var div = el('div', { 'class': 'reserva' + (c.length ? ' choque' : '') },
+    el('div', {}, pill(STATUS[b.status], b.status === 'returned' ? 'v' : ''), late && pill('Past return date', 'r'), c.length ? pill('Double booking', 'r') : null, s.code === 'held' && pill('Deposit held')),
+    el('strong', {}, '#' + b.ref + ' ' + b.customer), b.contact ? ' · ' + b.contact : '',
+    el('div', {}, nice(b.out) + ' → ' + nice(b.back)),
+    el('div', {}, itemsText(b)),
+    el('div', { 'class': 'pequeno tenue' }, 'Fee ' + fmt(b.fee) + ' · ' + depText(b) + (b.returnedOn ? ' · Items back ' + nice(b.returnedOn) : '') + (b.note ? ' · ' + b.note : '')),
+    c.length ? el('div', { 'class': 'pequeno mal' }, c.join('; ')) : null);
+  var row = el('div', { 'class': 'botones' });
+  if (b.status === 'reserved') row.appendChild(btn('Picked up', function () { b.status = 'out'; save(); render(); }));
+  if ((b.status === 'out' || b.status === 'reserved') && dayN(b.out) <= t) row.appendChild(btn('Returned', function () {
+    b.status = 'returned'; b.returnedOn = dayS(t); if (depositState(b).code === 'held') openDeposit = b.id; save(); render();
+  }));
+  if (b.status === 'returned') row.appendChild(btn('Undo return', function () { b.status = 'out'; b.returnedOn = ''; save(); render(); }));
+  row.appendChild(btn('Deposit', function () { openDeposit = openDeposit === b.id ? null : b.id; render(); }));
+  row.appendChild(btn('Print rental slip', function () { printDoc(slip(b)); }));
+  if (b.received) row.appendChild(btn('Print deposit receipt', function () { printDoc(receipt(b)); }));
+  row.appendChild(btn('Edit', function () { editOne(b); }));
+  if (b.status === 'reserved') row.appendChild(btn('Cancel booking', function () { if (confirm('Cancel booking #' + b.ref + '?')) { b.status = 'cancelled'; save(); render(); } }));
+  if (b.status === 'cancelled') row.appendChild(btn('Reinstate', function () { b.status = 'reserved'; save(); render(); }));
+  row.appendChild(btn('Delete', function () {
+    if (confirm('Delete booking #' + b.ref + ' for good?' + (s.code === 'held' ? ' You still hold its deposit.' : ''))) { data.bookings.splice(data.bookings.indexOf(b), 1); save(); resetForm(); render(); }
+  }));
+  div.appendChild(row);
+  if (openDeposit === b.id) div.appendChild(depositForm(b));
+  return div;
+}
+function renderList() {
+  var box = $('lista'), f = $('filtro').value, q = Tabla.norm($('buscar').value); box.textContent = '';
+  var list = data.bookings.filter(function (b) {
+    if (q && Tabla.norm(b.customer + ' ' + itemsText(b)).indexOf(q) < 0) return false;
+    if (b.id === openDeposit) return true;
+    if (f === 'activas') return b.status === 'reserved' || b.status === 'out';
+    if (f === 'deposito') return depositState(b).code === 'held';
+    if (f === 'choque') return conflicts(b).length > 0;
+    return true;
+  }).sort(function (a, b) { return a.out < b.out ? -1 : a.out > b.out ? 1 : a.ref - b.ref; });
+  if (!list.length) box.appendChild(el('p', { 'class': 'tenue' }, 'Nothing to show here.'));
+  list.forEach(function (b) { box.appendChild(card(b)); });
+}
+function renderToday() {
+  var box = $('hoy'), t = today(), ts = dayS(t); box.textContent = '';
+  var live = data.bookings.filter(function (b) { return b.status === 'out' || b.status === 'reserved'; });
+  var held = data.bookings.filter(function (b) { return depositState(b).code === 'held'; });
+  var groups = [
+    ['Coming back today', live.filter(function (b) { return b.back === ts; })],
+    ['Past return date, not marked returned', live.filter(function (b) { return dayN(b.back) < t; })],
+    ['Going out today', live.filter(function (b) { return b.out === ts && b.status === 'reserved'; })],
+    ['Items back or booking cancelled: deposit still to settle', held.filter(function (b) { return b.status === 'returned' || b.status === 'cancelled'; })],
+    ['Double bookings to fix', live.filter(function (b) { return conflicts(b).length; })]
+  ];
+  box.appendChild(el('p', {}, nice(ts) + '. Deposits you are holding: ', el('strong', {}, fmt(held.reduce(function (s, b) { return s + b.received; }, 0))), ' (' + held.length + ').'));
+  groups.forEach(function (g) {
+    box.appendChild(el('h3', {}, g[0] + ' (' + g[1].length + ')'));
+    g[1].forEach(function (b) {
+      box.appendChild(el('div', { 'class': 'reserva' }, el('strong', {}, '#' + b.ref + ' ' + b.customer), b.contact ? ' · ' + b.contact : '', el('div', {}, itemsText(b)),
+        el('div', { 'class': 'botones' }, btn('Open booking', function () { $('filtro').value = 'todas'; $('buscar').value = b.customer; tab('lista'); }))));
+    });
+  });
+}
+function renderCal() {
+  if (!$('calDesde').value) $('calDesde').value = dayS(today());
+  var start = dayN($('calDesde').value), t = $('grilla'); t.textContent = '';
+  if (isNaN(start)) return;
+  var head = el('tr', {}, el('th', {}, 'Item'));
+  for (var k = 0; k < 14; k++) { var d = new Date((start + k) * 864e5); head.appendChild(el('th', {}, (d.getUTCMonth() + 1) + '/' + d.getUTCDate())); }
+  t.appendChild(head);
+  data.items.forEach(function (i) {
+    var row = el('tr', {}, el('td', {}, i.name + ' (' + i.qty + ')'));
+    for (var n = 0; n < 14; n++) { var f = i.qty - busyOn(data.bookings, data.set, today(), i.id, start + n); row.appendChild(el('td', { 'class': f <= 0 ? 'cero' : f < i.qty ? 'parte' : '' }, f)); }
+    t.appendChild(row);
+  });
+}
+
+/* ---------- items ---------- */
+function renderItems() {
+  var t = $('tItems'); t.textContent = '';
+  if (!data.items.length) return;
+  t.appendChild(el('tr', {}, el('th', {}, 'Item'), el('th', { 'class': 'num' }, 'Owned'), el('th', { 'class': 'num' }, 'Day rate'), el('th', { 'class': 'num' }, 'Deposit'), el('th', {}, '')));
+  data.items.forEach(function (i) {
+    t.appendChild(el('tr', {}, el('td', {}, i.name), el('td', { 'class': 'num' }, i.qty), el('td', { 'class': 'num' }, fmt(i.rate)), el('td', { 'class': 'num' }, fmt(i.deposit)),
+      el('td', {}, btn('Edit', function () {
+        editItem = i.id; $('iNom').value = i.name; $('iQty').value = i.qty; $('iRate').value = i.rate; $('iDep').value = i.deposit;
+        $('btnItem').textContent = 'Save item'; $('btnItemCancel').hidden = false; $('iNom').focus();
+      }), ' ', btn('Delete', function () {
+        if (data.bookings.some(function (b) { return b.lines.some(function (l) { return l.item === i.id; }); })) return say('"' + i.name + '" is used in bookings. Delete those bookings first, or set the number owned to 0 to retire it.');
+        if (confirm('Delete "' + i.name + '"?')) { data.items.splice(data.items.indexOf(i), 1); save(); resetItem(); resetForm(); render(); }
+      }))));
+  });
+}
+function resetItem() { editItem = null; $('fItem').reset(); $('btnItem').textContent = 'Add item'; $('btnItemCancel').hidden = true; }
+$('fItem').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var name = $('iNom').value.trim(), qty = +$('iQty').value, rate = +$('iRate').value || 0, dep = +$('iDep').value || 0;
+  if (!name) return say('Give the item a name.');
+  if (!(qty >= (editItem ? 0 : 1)) || qty !== Math.floor(qty)) return say('The number owned must be a whole number, 1 or more.');
+  if (rate < 0 || dep < 0) return say('Money amounts cannot be negative.');
+  if (data.items.some(function (i) { return i.id !== editItem && Tabla.norm(i.name) === Tabla.norm(name); })) return say('You already have an item with that name.');
+  var it = editItem ? itemById(editItem) : { id: uid() };
+  it.name = name; it.qty = qty; it.rate = money2(rate); it.deposit = money2(dep);
+  if (!editItem) data.items.push(it);
+  save(); resetItem(); resetForm(); render(); say('"' + name + '" saved.');
+});
+
+/* ---------- printing ---------- */
+function printTable(rows) { var t = el('table'); rows.forEach(function (r) { t.appendChild(el('tr', {}, el('th', {}, r[0]), el('td', {}, r[1]))); }); return t; }
+function signatures() { return el('p', { style: 'margin-top:48px' }, 'Customer: ______________________', el('br'), el('br'), 'For the business: ______________________'); }
+function head(title, b) { return [el('h2', {}, (data.set.business ? data.set.business + ': ' : '') + title), el('p', {}, 'Booking #' + b.ref + ' · Printed ' + nice(dayS(today())))]; }
+function slip(b) {
+  return head('Rental slip', b).concat([
+    printTable([['Customer', b.customer + (b.contact ? ' (' + b.contact + ')' : '')], ['Items', itemsText(b)], ['Goes out', nice(b.out)], ['Comes back', nice(b.back)], ['Rental fee', fmt(b.fee)], ['Deposit asked', fmt(b.asked)], ['Deposit received', fmt(b.received)], ['Notes', b.note || '-']]),
+    el('h3', {}, 'Terms'), el('pre', {}, data.set.terms), el('p', {}, 'Condition of items at pickup: __________________________________'), signatures()]);
+}
+function receipt(b) {
+  var s = depositState(b), rows = [['Customer', b.customer], ['Items', itemsText(b)], ['Rental dates', nice(b.out) + ' to ' + nice(b.back)], ['Deposit received', fmt(b.received)]];
+  if (b.returned != null) rows.push(['Returned to customer', fmt(b.returned)], ['Kept', fmt(s.kept)], ['Reason', b.reason || '-'], ['Settled on', nice(b.settledOn)]);
+  else rows.push(['Status', 'Held until the items are returned and checked']);
+  return head(b.returned != null ? 'Deposit settlement receipt' : 'Deposit receipt', b).concat([printTable(rows), signatures()]);
+}
+function printDoc(nodes) {
+  var a = $('printArea'); a.textContent = ''; nodes.forEach(function (n) { a.appendChild(n); });
+  document.body.classList.add('imprimiendo'); window.print();
+}
+window.addEventListener('afterprint', function () { document.body.classList.remove('imprimiendo'); });
+
+/* ---------- settings, backup, example ---------- */
+function loadSettings() { var s = data.set; $('sAntes').value = s.before; $('sDespues').value = s.after; $('sMon').value = s.money; $('sNeg').value = s.business; $('sTerm').value = s.terms; }
+$('btnAjustes').addEventListener('click', function () {
+  var a = Math.floor(+$('sAntes').value || 0), b = Math.floor(+$('sDespues').value || 0);
+  if (a < 0 || a > 30 || b < 0 || b > 30) return say('Blocked days must be between 0 and 30.');
+  data.set = { before: a, after: b, money: $('sMon').value.trim(), business: $('sNeg').value.trim(), terms: $('sTerm').value };
+  save(); resetForm(); render(); say('Settings saved.');
+});
+function download(name, text, type) {
+  var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: type })), download: name });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+}
+$('btnBackup').addEventListener('click', function () { download('rental-backup-' + dayS(today()) + '.json', JSON.stringify(data, null, 1), 'application/json'); });
+function csvRows() {
+  var rows = [['Ref', 'Customer', 'Item', 'Qty', 'Goes out', 'Comes back', 'Status', 'Returned on', 'Rental fee', 'Deposit received', 'Deposit returned', 'Reason kept', 'Notes']];
+  data.bookings.slice().sort(function (a, b) { return a.ref - b.ref; }).forEach(function (b) {
+    var fees = splitFee(b.fee, b.lines.map(function (l) { var i = itemById(l.item); return l.qty * (i ? i.rate : 0); }));
+    b.lines.forEach(function (l, n) {
+      var i = itemById(l.item);
+      rows.push([b.ref, b.customer, i ? i.name : 'removed item', l.qty, b.out, b.back, STATUS[b.status], b.returnedOn, fees[n], n ? '' : (b.received || ''), n || b.returned == null ? '' : b.returned, n ? '' : b.reason, n ? '' : b.note]);
+    });
+  });
+  return rows;
+}
+$('btnCSV').addEventListener('click', function () { Tabla.descargarCSV('rental-bookings-' + dayS(today()) + '.csv', csvRows()); });
+$('fRestaurar').addEventListener('change', function () {
+  var file = this.files[0], input = this; if (!file) return;
+  var r = new FileReader();
+  r.onload = function () {
+    var d = null; try { d = clean(JSON.parse(r.result)); } catch (e) { d = null; }
+    input.value = '';
+    if (!d) return say('That is not a backup file from this page. Nothing was changed.');
+    if ((data.items.length || data.bookings.length) && !confirm('Replace what is here with the backup (' + d.items.length + ' items, ' + d.bookings.length + ' bookings)?')) return;
+    data = d; save(); loadSettings(); resetForm(); render(); say('Backup restored: ' + d.items.length + ' items, ' + d.bookings.length + ' bookings.');
+  };
+  r.readAsText(file);
+});
+function wipe() { data = empty(); openDeposit = null; save(); loadSettings(); resetItem(); resetForm(); }
+$('btnTodo').addEventListener('click', function () { if (confirm('Erase all items, bookings and settings on this device? This cannot be undone.')) { wipe(); tab('hoy'); } });
+function example() {
+  var t = today(), d = dayS;
+  data = empty(); data.example = true; data.set.after = 1; data.set.business = 'Example Party Rentals';
+  data.items = [{ id: 'chair', name: 'Folding chair', qty: 40, rate: 1.5, deposit: 2 }, { id: 'table', name: '6 ft table', qty: 8, rate: 8, deposit: 10 },
+    { id: 'tent', name: '10x20 canopy tent', qty: 2, rate: 60, deposit: 100 }, { id: 'washer', name: 'Pressure washer', qty: 1, rate: 35, deposit: 80 }];
+  function bk(ref, name, out, back, lines, fee, dep, status, extra) {
+    var b = { id: 'ex' + ref, ref: ref, customer: name, contact: '', out: d(out), back: d(back), lines: lines.map(function (l) { return { item: l[0], qty: l[1] }; }), fee: fee, asked: dep, received: dep, returned: null, reason: '', settledOn: '', note: '', status: status, returnedOn: '' };
+    Object.keys(extra || {}).forEach(function (k) { b[k] = extra[k]; });
+    return b;
+  }
+  data.bookings = [
+    bk(1, 'Sample: Garden party', t - 1, t, [['chair', 30], ['table', 4]], 154, 100, 'out'),
+    bk(2, 'Sample: School fair', t + 3, t + 4, [['tent', 2], ['chair', 20]], 300, 240, 'reserved'),
+    bk(3, 'Sample: Driveway job', t - 4, t - 3, [['washer', 1]], 70, 80, 'returned', { returnedOn: d(t - 3) }),
+    bk(4, 'Sample: Birthday', t + 3, t + 3, [['tent', 1]], 60, 100, 'reserved', { received: 0 })
+  ];
+  data.seq = 5; save(); loadSettings(); resetForm(); tab('hoy');
+}
+$('btnEjemplo').addEventListener('click', example);
+$('btnPrimero').addEventListener('click', function () { tab('items'); $('iNom').focus(); });
+$('btnBorrarEjemplo').addEventListener('click', function () { if (confirm('Clear the example data, including anything you added to it?')) { wipe(); tab('items'); } });
+
+/* ---------- start ---------- */
+function render() {
+  $('vacio').hidden = !!(data.items.length || data.bookings.length);
+  $('esEjemplo').hidden = !data.example;
+  $('margenTxt').textContent = data.set.before || data.set.after ? 'Also blocking ' + data.set.before + ' day(s) before and ' + data.set.after + ' after each booking.' : 'Need days for delivery or cleaning? Set them under Settings.';
+  renderToday(); renderList(); renderCal(); renderItems();
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
+  b.addEventListener('click', function () { var n = b.getAttribute('data-tab'); if (n === 'nueva') { refreshForm(); } tab(n); });
+});
+['rOut', 'rBack'].forEach(function (id) { $(id).addEventListener('change', function () { if (id === 'rOut' && $('rBack').value < $('rOut').value) $('rBack').value = $('rOut').value; refreshForm(); }); });
+$('rFee').addEventListener('input', function () { feeTouched = true; });
+$('rDep').addEventListener('input', function () { depTouched = true; });
+$('btnLimpiar').addEventListener('click', function () { resetForm(); say(''); });
+$('filtro').addEventListener('change', renderList);
+$('buscar').addEventListener('input', renderList);
+$('calDesde').addEventListener('change', renderCal);
+$('sinGuardar').hidden = canSave;
+loadSettings(); resetForm(); tab('hoy');
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

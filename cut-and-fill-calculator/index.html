@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cut and Fill Calculator by Station + Mass Haul Diagram</title>
+<meta name="description" content="Paste stations with cut and fill areas: average end area volumes, swell and shrink, mass haul diagram, truck loads and Excel.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 10px}.hero h1{font-size:clamp(1.6rem,4.4vw,2.4rem)}
+section{padding:22px 0}
+.kpi{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 18px}
+.kpi div{background:var(--papel);border:1px solid var(--linea);border-radius:var(--radio);padding:12px 14px}
+.kpi span{display:block;font-size:.82rem;color:var(--gris)}.kpi b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+#chart svg{display:block;width:100%;height:auto;background:var(--papel);border:1px solid var(--linea);border-radius:var(--radio)}
+#results td,#results th{white-space:nowrap}
+.errors{border:1.5px solid var(--rojo);border-radius:var(--radio);padding:12px 16px;background:#fff}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/cut-and-fill-calculator/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Cut and Fill Calculator by Station + Mass Haul Diagram">
+<meta property="og:description" content="Paste stations with cut and fill areas: average end area volumes, swell and shrink, mass haul diagram, truck loads and Excel.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/cut-and-fill-calculator/">
+</head>
+<body>
+<header class="hero estrecho">
+  <h1>Cut and fill calculator by stations, with mass haul diagram</h1>
+  <p class="bajada">Paste three columns: station, cut area, fill area. Get volumes, balance points, waste or borrow, truck loads and an Excel file with live formulas. Free, no sign-up, your data stays in your browser.</p>
+</header>
+
+<main class="contenedor">
+<section style="padding-top:4px">
+  <div class="tarjeta">
+    <div class="fila">
+      <div class="campo"><label for="units">Units</label><select id="units"><option value="metric">Metric (m, m², m³)</option><option value="imperial">US / imperial (ft, ft², yd³)</option></select></div>
+      <div class="campo"><label for="swell">Swell, % (bank to loose)</label><input id="swell" inputmode="decimal" value="25"></div>
+      <div class="campo"><label for="shrink">Shrink, % (bank to compacted)</label><input id="shrink" inputmode="decimal" value="10"></div>
+      <div class="campo"><label for="capacity" id="lcap">Truck capacity, m³ loose</label><input id="capacity" inputmode="decimal" value="8"></div>
+      <div class="campo"><label for="decimal">Decimal mark</label><select id="decimal"><option value="auto">Detect</option><option value="point">Point 12.5</option><option value="comma">Comma 12,5</option></select></div>
+    </div>
+    <p class="pequeno tenue">25 % swell, 10 % shrink and the truck size are placeholders, not recommendations. Use the values from your soil study and your fleet.</p>
+    <div id="input"></div>
+  </div>
+</section>
+
+<section id="out" hidden aria-live="polite">
+  <div id="messages"></div>
+  <div id="results">
+    <h2>Results</h2>
+    <div class="kpi" id="kpi"></div>
+    <p id="balance"></p>
+    <h3>Mass haul diagram</h3>
+    <div id="chart"></div>
+    <p class="pequeno tenue">Above zero: surplus cut carried forward. Below zero: fill still owed. Dots are balance points. The shaded stretch is where the final surplus or shortage is assigned.</p>
+    <div class="acciones"><button class="btn" id="xlsx" type="button">Download Excel (live formulas)</button><button class="btn btn-secundario" id="svgdl" type="button">Download chart (SVG)</button></div>
+    <h3>Volumes by interval</h3>
+    <div id="table"></div>
+  </div>
+</section>
+</main>
+
+<div class="estrecho">
+<section>
+  <h2>How it is calculated</h2>
+  <ul>
+    <li><b>Average end area:</b> V = (A1 + A2) / 2 × L. In US units the result is divided by 27 to give cubic yards.</li>
+    <li><b>Shrink:</b> fill is measured compacted, cut is measured in the bank. Bank volume needed = fill / (1 − shrink).</li>
+    <li><b>Mass ordinate:</b> running total of cut − adjusted fill, starting at zero. It is in bank volume.</li>
+    <li><b>Balance points:</b> where the ordinate returns to zero, interpolated in a straight line between stations.</li>
+    <li><b>Waste or borrow:</b> the final ordinate. It is assigned to the first part of the last unbalanced stretch (one convention; your site may call for another).</li>
+    <li><b>Truck loads:</b> bank volume × (1 + swell) / loose truck capacity, rounded up.</li>
+  </ul>
+  <h3>Limits</h3>
+  <ul>
+    <li>Average end area is an approximation. It tends to differ from the prismoidal volume where sections change sharply, such as cut-to-fill transitions. No prismoidal or curve correction is applied.</li>
+    <li>It does not compute cross-section areas: you bring them from your drawings or survey.</li>
+    <li>One shrink and one swell factor for the whole table. Split the job if soils differ.</li>
+    <li>Cut and fill in the same interval are netted (crosswise balance). Unsuitable material and topsoil stripping are not separated.</li>
+    <li>This is a calculation aid. Check the results against your contract's measurement rules.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Questions</h2>
+  <details><summary>How does an average end area calculator work?</summary><p>It averages the areas of two neighbouring cross-sections and multiplies by the distance between them. Do that for every interval and add them up.</p></details>
+  <details><summary>Can I make a mass haul diagram in Excel?</summary><p>Yes. Accumulate cut minus adjusted fill station by station and plot it against distance as a scatter chart with lines. The free download here gives you the ordinate column with its formulas; select distance and ordinate and insert the chart.</p></details>
+  <details><summary>How do I compute cut and fill volume by stations?</summary><p>Write each station once with its cut area and fill area, in increasing order. Stations like 0+020 or 12+50 are accepted, as are plain distances. A blank area counts as zero.</p></details>
+  <details><summary>Is this an earthwork volume spreadsheet?</summary><p>It is a web calculator that exports one. The .xlsx keeps the formulas, so you can change areas, shrink, swell or truck size and it recalculates.</p></details>
+  <details><summary>Why are my bank, loose and compacted volumes different?</summary><p>The same soil takes a different volume in the ground (bank), in the truck (loose) and in the embankment (compacted). Swell and shrink convert between them.</p></details>
+  <p><a data-par href="#">Would you rather send your sections and get a checked earthwork workbook back?</a></p>
+</section>
+
+
+</div>
+
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var rows = null, last = null;
+  var EXAMPLES = {
+    metric: 'Station\tCut area\tFill area\n0+000\t2.4\t0\n0+020\t8.6\t0\n0+040\t12.9\t0\n0+060\t9.1\t0.4\n0+080\t3.2\t2.8\n0+100\t0\t7.5\n0+120\t0\t11.2\n0+140\t0\t8.9\n0+160\t1.1\t3.6\n0+180\t6.7\t0.5\n0+200\t11.4\t0\n0+220\t13.8\t0\n0+240\t10.2\t0\n0+260\t4.5\t1.9\n0+280\t0.6\t6.8\n0+300\t0\t9.4\n0+320\t0\t12.6\n0+340\t0\t13.1\n0+360\t0\t10.4\n0+380\t0.8\t5.2\n0+400\t5.9\t0.9\n0+420\t9.7\t0\n0+440\t8.2\t0.2\n0+460\t4.1\t2.1',
+    imperial: 'Station\tCut area\tFill area\n0+00\t25\t0\n0+50\t92\t0\n1+00\t140\t0\n1+50\t98\t4\n2+00\t34\t30\n2+50\t0\t81\n3+00\t0\t120\n3+50\t0\t96\n4+00\t12\t39\n4+50\t72\t5\n5+00\t123\t0\n5+50\t148\t0\n6+00\t110\t0\n6+50\t48\t20\n7+00\t6\t73\n7+50\t0\t101\n8+00\t0\t135\n8+50\t0\t141\n9+00\t0\t112\n9+50\t9\t56\n10+00\t64\t10\n10+50\t104\t0\n11+00\t88\t2\n11+50\t44\t23'
+  };
+  function fmt(n, d) { return Number(n).toLocaleString('en-US', { maximumFractionDigits: d == null ? 1 : d }); }
+  function setting(id, name, min, max, errors) {
+    var t = $(id).value.trim().replace(',', '.'), n = Number(t);
+    if (t === '' || isNaN(n) || n < min || n > max) errors.push({ row: 0, msg: name + ' must be a number from ' + min + ' to ' + max });
+    return n;
+  }
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+
+  function run() {
+    if (!rows) return;
+    var units = $('units').value, errors = [];
+    var opt = { units: units, decimal: $('decimal').value, swell: setting('swell', 'Swell', 0, 100, errors), shrink: setting('shrink', 'Shrink', -50, 60, errors), capacity: setting('capacity', 'Truck capacity', 0.5, 200, errors) };
+    var p = Earth.parse(rows, opt);
+    errors = errors.concat(p.errors);
+    $('out').hidden = false;
+    var msg = $('messages'); msg.textContent = '';
+    if (errors.length) {
+      var box = el('div', null, 'errors'), ul = el('ul');
+      box.appendChild(el('b', 'Fix these and press "Calculate" again:'));
+      errors.slice(0, 15).forEach(function (e) { ul.appendChild(el('li', (e.row ? 'Row ' + e.row + ': ' : '') + e.msg + '.')); });
+      if (errors.length > 15) ul.appendChild(el('li', 'and ' + (errors.length - 15) + ' more.'));
+      box.appendChild(ul); msg.appendChild(box);
+      $('results').hidden = true; last = null; return;
+    }
+    p.warnings.slice(0, 5).forEach(function (w) { msg.appendChild(el('p', w, 'nota')); });
+    $('results').hidden = false;
+    var r = Earth.compute(p.data, opt);
+    last = { r: r, p: p, opt: opt };
+    var v = units === 'imperial' ? 'yd³' : 'm³', u = units === 'imperial' ? 'ft' : 'm';
+    var k = $('kpi'); k.textContent = '';
+    [['Cut (bank)', fmt(r.totals.cut) + ' ' + v], ['Fill (compacted)', fmt(r.totals.fill) + ' ' + v], ['Fill in bank volume', fmt(r.totals.adj) + ' ' + v],
+     [r.borrow ? 'Borrow needed (bank)' : 'Waste, surplus (bank)', fmt(r.borrow || r.waste) + ' ' + v],
+     [r.borrow ? 'Borrow truck loads' : 'Waste truck loads', fmt(r.borrow ? r.loads.borrow : r.loads.waste, 0)],
+     ['Hauled along the line (bank)', fmt(r.moved) + ' ' + v], ['Loads along the line', fmt(r.loads.haul, 0)],
+     ['Crosswise, same interval', fmt(r.totals.cross) + ' ' + v]].forEach(function (x) {
+      var d = el('div'); d.appendChild(el('span', x[0])); d.appendChild(el('b', x[1])); k.appendChild(d);
+    });
+    var lab = function (x) { return Earth.label(x, p.stationK); };
+    var t = 'Balance points: ' + (r.balance.length ? r.balance.map(lab).join(', ') : 'none after the start') + '.';
+    if (r.zone) t += ' ' + (r.waste ? 'Surplus to waste' : 'Shortage to borrow') + ': ' + fmt(r.waste || r.borrow) + ' ' + v + ', assigned to stations ' + lab(r.zone.from) + ' to ' + lab(r.zone.to) + '.';
+    else t += ' Cut and fill balance exactly at the end.';
+    $('balance').textContent = t;
+    draw();
+    var head = ['Station', 'Cut area ' + u + '²', 'Fill area ' + u + '²', 'Length ' + u, 'Cut ' + v, 'Fill ' + v, 'Fill adj. ' + v, 'Net ' + v, 'Mass ordinate ' + v];
+    var tab = [head].concat(r.rows.map(function (q) {
+      return [q.label.indexOf('+') > -1 ? q.label : lab(q.x), q.cutA, q.fillA].concat([q.len, q.cut, q.fill, q.adj, q.net, q.m].map(function (n) { return Tabla.redondear(n, 1); }));
+    }));
+    Tabla.pintar($('table'), tab, { max: 500 });
+  }
+
+  function draw() {
+    if (!last) return;
+    var r = last.r, k = last.p.stationK, box = $('chart');
+    var W = Math.max(300, box.clientWidth || 700), H = W < 500 ? 260 : 340, L = 58, R = 12, T = 18, B = 34;
+    var xs = r.rows.map(function (q) { return q.x; }), ys = r.rows.map(function (q) { return q.m; });
+    var x0 = xs[0], x1 = xs[xs.length - 1] || x0 + 1, lo = Math.min(0, Math.min.apply(null, ys)), hi = Math.max(0, Math.max.apply(null, ys));
+    if (hi === lo) hi = lo + 1;
+    var pad = (hi - lo) * 0.12; hi += pad; lo -= pad;
+    var X = function (x) { return L + (x - x0) / (x1 - x0 || 1) * (W - L - R); }, Y = function (y) { return T + (hi - y) / (hi - lo) * (H - T - B); };
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" font-family="sans-serif" font-size="11" role="img" aria-label="Mass haul diagram">';
+    if (r.zone) s += '<rect x="' + X(r.zone.from) + '" y="' + T + '" width="' + Math.max(2, X(r.zone.to) - X(r.zone.from)) + '" height="' + (H - T - B) + '" fill="#d9642a" opacity="0.13"/>' +
+      '<text x="' + Math.min(W - R - 90, X(r.zone.from) + 3) + '" y="' + (T + 11) + '" fill="#b44f1e">' + (r.waste ? 'waste' : 'borrow') + ' ' + fmt(r.waste || r.borrow, 0) + '</text>';
+    var step = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4))); [2, 2.5, 2].forEach(function (f) { if ((hi - lo) / step > 6) step *= f; });
+    for (var j0 = Math.ceil(lo / step), g = j0 * step; g <= hi; g = ++j0 * step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e8e0d2"/><text x="' + (L - 6) + '" y="' + (Y(g) + 4) + '" text-anchor="end" fill="#6b665e">' + fmt(g, 0) + '</text>';
+    var n = W < 500 ? 3 : 6;
+    for (var i = 0; i <= n; i++) { var x = x0 + (x1 - x0) * i / n; s += '<text x="' + X(x) + '" y="' + (H - 12) + '" text-anchor="' + (i === 0 ? 'start' : i === n ? 'end' : 'middle') + '" fill="#6b665e">' + Earth.label(Math.round(x), k) + '</text>'; }
+    var pts = r.rows.map(function (q) { return X(q.x).toFixed(1) + ',' + Y(q.m).toFixed(1); }).join(' ');
+    s += '<polygon points="' + X(x0) + ',' + Y(0) + ' ' + pts + ' ' + X(x1) + ',' + Y(0) + '" fill="#d9642a" opacity="0.10"/>';
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#2b2a27" stroke-width="1.2"/>';
+    s += '<polyline points="' + pts + '" fill="none" stroke="#b44f1e" stroke-width="2.4"/>';
+    var lastLabel = -1e9;
+    r.balance.forEach(function (b) {
+      s += '<circle cx="' + X(b) + '" cy="' + Y(0) + '" r="4.5" fill="#2f7d4f"/>';
+      if (X(b) - lastLabel > 52) {
+        lastLabel = X(b);
+        s += '<text x="' + Math.max(L + 20, Math.min(W - R - 20, X(b))) + '" y="' + (Y(0) + 17) + '" text-anchor="middle" fill="#2f7d4f">' + Earth.label(b, k) + '</text>';
+      }
+    });
+    box.innerHTML = s + '</svg>';
+  }
+
+  // Excel export: every derived column is a live formula.
+  function sheets() {
+    var r = last.r, o = last.opt, imp = o.units === 'imperial', v = imp ? 'yd3' : 'm3', u = imp ? 'ft' : 'm', n = r.rows.length, end = n + 1;
+    var settings = [['Setting', 'Value'], ['Swell %', o.swell], ['Shrink %', o.shrink], ['Truck capacity, ' + v + ' loose', o.capacity], ['Area x length divisor (27 = ft to yd3)', imp ? 27 : 1]];
+    var main = [['Station', 'Distance ' + u, 'Cut area ' + u + '2', 'Fill area ' + u + '2', 'Length ' + u, 'Cut ' + v, 'Fill ' + v, 'Fill adjusted (bank) ' + v, 'Net ' + v, 'Mass ordinate ' + v]];
+    r.rows.forEach(function (q, i) {
+      var f = i + 2, p = f - 1, row = [q.label.indexOf('+') > -1 ? q.label : Earth.label(q.x, last.p.stationK), q.x, q.cutA, q.fillA];
+      if (!i) row.push(0, 0, 0, 0, 0, 0);
+      else row.push({ f: 'B' + f + '-B' + p, v: q.len, fmt: 'num2' },
+        { f: '(C' + p + '+C' + f + ')/2*E' + f + '/Settings!$B$5', v: q.cut, fmt: 'num2' },
+        { f: '(D' + p + '+D' + f + ')/2*E' + f + '/Settings!$B$5', v: q.fill, fmt: 'num2' },
+        { f: 'G' + f + '/(1-Settings!$B$3/100)', v: q.adj, fmt: 'num2' },
+        { f: 'F' + f + '-H' + f, v: q.net, fmt: 'num2' },
+        { f: 'ROUND(J' + p + '+I' + f + ',6)', v: q.m, fmt: 'num2' });
+      main.push(row);
+    });
+    var col = function (c) { return 'Earthwork!' + c + '2:' + c + end; }, fin = 'Earthwork!J' + end;
+    var loads = function (cell) { return 'ROUNDUP(ROUND(' + cell + '*(1+Settings!B2/100)/Settings!B4,6),0)'; };
+    var sum = [['Result', 'Value'],
+      ['Cut, bank ' + v, { f: 'SUM(' + col('F') + ')', v: r.totals.cut, fmt: 'num2' }],
+      ['Fill, compacted ' + v, { f: 'SUM(' + col('G') + ')', v: r.totals.fill, fmt: 'num2' }],
+      ['Fill, bank ' + v, { f: 'SUM(' + col('H') + ')', v: r.totals.adj, fmt: 'num2' }],
+      ['Waste (surplus), bank ' + v, { f: 'MAX(0,' + fin + ')', v: r.waste, fmt: 'num2' }],
+      ['Borrow (shortage), bank ' + v, { f: 'MAX(0,-' + fin + ')', v: r.borrow, fmt: 'num2' }],
+      ['Waste truck loads', { f: loads('B5'), v: r.loads.waste }],
+      ['Borrow truck loads', { f: loads('B6'), v: r.loads.borrow }],
+      ['Hauled along the line, bank ' + v + ' (value from the calculator)', r.moved],
+      ['Balance points (values from the calculator)', r.balance.map(function (b) { return Earth.label(b, last.p.stationK); }).join(', ') || 'none']];
+    return [{ nombre: 'Earthwork', filas: main }, { nombre: 'Summary', filas: sum, anchos: [56, 22] }, { nombre: 'Settings', filas: settings, anchos: [40, 12] }];
+  }
+
+  var input = Tabla.entrada($('input'), {
+    ejemplo: EXAMPLES.metric, boton: 'Calculate', alto: 8,
+    etiqueta: 'Station, cut area, fill area (copy from Excel or Sheets, headers optional)',
+    pista: '0+000\t2.4\t0\n0+020\t8.6\t0\n0+040\t12.9\t0',
+    alCargar: function (f) {
+      // text typed with spaces instead of tabs
+      if (f.every(function (x) { return x.length === 1; })) f = f.map(function (x) { return String(x[0]).trim().split(/\s+/); });
+      rows = f; run();
+    }
+  });
+  // the example button follows the chosen unit system
+  var exBtn = Array.prototype.filter.call($('input').querySelectorAll('button'), function (b) { return b.textContent === 'Try the example'; })[0];
+  exBtn.addEventListener('click', function () {
+    if ($('units').value === 'imperial') { $('decimal').value = 'auto'; input.poner(EXAMPLES.imperial); }
+    $('out').scrollIntoView({ behavior: 'smooth' });
+  });
+  $('units').addEventListener('change', function () {
+    var imp = this.value === 'imperial';
+    $('lcap').textContent = 'Truck capacity, ' + (imp ? 'yd³' : 'm³') + ' loose';
+    $('capacity').value = imp ? '10' : '8';
+    if (input.area.value === EXAMPLES[imp ? 'metric' : 'imperial']) input.poner(EXAMPLES[this.value]); else run();
+  });
+  ['swell', 'shrink', 'capacity', 'decimal'].forEach(function (id) { $(id).addEventListener('change', run); });
+  window.addEventListener('resize', draw);
+  $('xlsx').addEventListener('click', function () { if (last) Tabla.descargarXLSX('earthwork_cut_fill.xlsx', sheets()); });
+  $('svgdl').addEventListener('click', function () { if (last) Tabla.descargar('mass_haul.svg', $('chart').innerHTML, 'image/svg+xml'); });
+
+  window.__autoprueba = function () {
+    var bad = [], o = { units: 'metric', swell: 0, shrink: 0, capacity: 10 };
+    var near = function (a, b, t) { if (!(Math.abs(a - b) < 1e-6)) bad.push(t + ': ' + a + ' != ' + b); };
+    var go = function (rows, extra) { var opt = Object.assign({}, o, extra || {}), p = Earth.parse(rows, opt); if (p.errors.length) bad.push(p.errors[0].msg); return Earth.compute(p.data, opt); };
+    // 10 m2 cut over 20 m = 200 m3, then 100 cut and 100 fill: ordinate 0, 200, 200
+    var a = go([['0+000', '10', '0'], ['0+020', '10', '0'], ['0+040', '0', '10']]);
+    near(a.totals.cut, 300, 'cut'); near(a.totals.fill, 100, 'fill'); near(a.waste, 200, 'waste');
+    // symmetric job balances at station 300 and hauls 2000 m3
+    var b = go([['0', '20', '0'], ['100', '20', '0'], ['200', '0', '20'], ['300', '0', '20']]);
+    near(b.waste + b.borrow, 0, 'balanced'); near(b.balance[0], 300, 'balance point'); near(b.moved, 2000, 'moved');
+    // 1000 m3 compacted at 20 % shrink = 1250 bank; 25 % swell, 10 m3 truck = 157 loads
+    var c = go([['0+000', '0', '10'], ['0+100', '0', '10']], { swell: 25, shrink: 20 });
+    near(c.borrow, 1250, 'borrow'); near(c.loads.borrow, 157, 'loads');
+    // 270 ft2 over 100 ft = 1000 yd3
+    near(go([['0+00', '270', '0'], ['1+00', '270', '0']], { units: 'imperial' }).totals.cut, 1000, 'yd3');
+    near(Earth.station('1+020,5', 'metric', 'comma').x, 1020.5, 'station with comma');
+    // decimal comma table
+    near(go([['0+000', '12,5', '0'], ['0+020', '7,5', '0']]).totals.cut, 200, 'decimal comma');
+    // curve 0, 500, 200: 200 wasted, 300 hauled
+    var d = go([['0', '5', '0'], ['100', '5', '0'], ['200', '0', '11']], {});
+    near(d.waste, 200, 'tail waste'); near(d.moved, 300, 'tail haul');
+    var e = Earth.parse([['0+040', '1', '0'], ['0+020', 'x', '0']], o);
+    if (e.errors.length !== 2 || e.errors[0].row !== 2) bad.push('row errors');
+    return { ok: !bad.length, detalle: bad.join('; ') || 'all cases match hand values' };
+  };
+  window.__sheets = sheets;
+})();
+</script>
+</body>
+</html>

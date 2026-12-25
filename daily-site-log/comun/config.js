@@ -1,0 +1,1 @@
+window.CFG = {"marca": "CROSS-AI", "slug": "100_free-daily-site-log-one-page-report-works", "servicio": false, "pago_url": "", "par_url": "", "contacto_url": "", "hub_url": "../", "goatcounter": ""};

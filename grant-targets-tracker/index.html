@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grant Targets vs Actuals Tracker with Report Paragraphs</title>
+<meta name="description" content="Enter targets and actuals, see progress and the monthly gap, and get a neutral report paragraph per indicator. No sign-up.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:30px 0 6px}.hero h1{font-size:clamp(1.6rem,4vw,2.4rem)}
+section{padding:18px 0}
+.ind{margin-bottom:12px;padding:16px}.ind .fila{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:650;white-space:nowrap;background:#eee8dd}
+.s-g{background:#dcefe2;color:#1f5c39}.s-a{background:#fdefc8;color:#6e5200}.s-r{background:#f8dcda;color:#8c1d17}
+.par{margin:0 0 10px}.par p{margin:0 0 8px}
+.mini{padding:6px 14px;font-size:.85rem}
+input[type=date]{min-width:0}
+h3.ph{margin-bottom:6px}
+@media print{.hero,#entrada,.faqs,[data-venta],.mini,[data-par],.pie{display:none!important}.par{break-inside:avoid;box-shadow:none}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/grant-targets-tracker/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Grant Targets vs Actuals Tracker with Report Paragraphs">
+<meta property="og:description" content="Enter targets and actuals, see progress and the monthly gap, and get a neutral report paragraph per indicator. No sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/grant-targets-tracker/">
+</head>
+<body>
+<header class="contenedor hero no-imprimir">
+  <h1>Grant targets vs actuals, with the report paragraph written for you</h1>
+  <p class="bajada">Type each indicator's target and actual. Get progress, status, the gap per month and a neutral paragraph to paste into your funder report. No sign-up. Your data stays on this device.</p>
+  <div class="acciones">
+    <button type="button" class="btn" id="bEjemplo">Load an example</button>
+    <button type="button" class="btn btn-secundario" id="bNuevo">Start empty</button>
+  </div>
+</header>
+
+<main class="contenedor">
+<section id="entrada" class="no-imprimir">
+  <h2>1. Reporting period</h2>
+  <div class="fila">
+    <div class="campo"><label for="pStart">Period start</label><input type="date" id="pStart"></div>
+    <div class="campo"><label for="pEnd">Period end</label><input type="date" id="pEnd"></div>
+    <div class="campo"><label for="pAsOf">Actuals as of</label><input type="date" id="pAsOf"></div>
+  </div>
+  <h2>2. Indicators</h2>
+  <p class="pequeno tenue"><b>Cumulative total</b>: counts that add up (people trained). <b>Average</b> or <b>Percentage</b>: a current level (average score, % attending). For "lower is better" with a cumulative total, the target is a maximum.</p>
+  <div id="lista"></div>
+  <div class="acciones"><button type="button" class="btn btn-secundario" id="bAgregar">+ Add indicator</button></div>
+
+  <details id="dImport"><summary>Paste from Excel or open a .csv / .xlsx file</summary>
+    <p>Headers: Indicator, Type, Direction, Unit, Baseline, Target, Actual, Note, Start, End, Outcome. Only Indicator and Target are required. Write dates as 2026-01-31.</p>
+    <div class="fila">
+      <div class="campo"><label for="iDec">Numbers are written as</label><select id="iDec"><option value=".">1,234.5 (dot decimal)</option><option value=",">1.234,5 (comma decimal)</option></select></div>
+      <div class="campo"><label for="iModo">When importing</label><select id="iModo"><option value="replace">Replace my indicators</option><option value="add">Add to my indicators</option></select></div>
+    </div>
+    <div id="importar"></div>
+    <p id="iAviso" class="nota" hidden></p>
+  </details>
+
+  <details><summary>Status thresholds</summary>
+    <div class="fila" style="margin-top:12px">
+      <div class="campo"><label for="tOn">"On track" from (% of pace)</label><input type="number" id="tOn" min="1" max="100"></div>
+      <div class="campo"><label for="tRisk">"At risk" from (% of pace)</label><input type="number" id="tRisk" min="0" max="100"></div>
+    </div>
+    <label style="margin-top:6px"><input type="checkbox" id="tStatus"> Include the status sentence in report paragraphs</label>
+  </details>
+  <div class="acciones">
+    <button type="button" class="btn btn-secundario mini" id="bGuardar">Save to a file</button>
+    <label class="btn btn-secundario mini" style="margin:0">Open a saved file<input type="file" id="fAbrir" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    <button type="button" class="btn btn-secundario mini" id="bPeriodo">Next period: clear actuals and notes</button>
+  </div>
+  <p class="pequeno tenue" id="estado" role="status">Changes are kept in this browser. Save a file as your backup.</p>
+</section>
+
+<section id="salida">
+  <h2>3. Results</h2>
+  <p id="resumen" class="tenue"></p>
+  <div id="tabla" class="tabla-scroll"></div>
+  <h2 style="margin-top:28px">4. Report paragraphs</h2>
+  <p class="pequeno tenue no-imprimir">Built only from what you typed plus arithmetic. No causes are guessed: write those in the note field of each indicator.</p>
+  <div id="parrafos"></div>
+  <div class="acciones no-imprimir">
+    <button type="button" class="btn" id="bCopiar">Copy all paragraphs</button>
+    <button type="button" class="btn btn-secundario" id="bTxt">Download .txt</button>
+    <button type="button" class="btn btn-secundario" id="bCsv">Download .csv</button>
+    <button type="button" class="btn btn-secundario" id="bImprimir">Print or save as PDF</button>
+  </div>
+</section>
+
+<div class="faqs no-imprimir">
+<section>
+  <h2>How it is calculated</h2>
+  <ul class="limpia">
+    <li><b>Time elapsed</b> = days from period start to the "as of" date (both counted) ÷ days in the period.</li>
+    <li><b>Cumulative total</b>: progress = actual ÷ target. Expected to date = target × time elapsed (even pace). Pace = actual ÷ expected.</li>
+    <li><b>Cumulative, lower is better</b>: the target is a ceiling for the period. Pace = (target × time elapsed) ÷ actual. Over the ceiling is "Limit exceeded".</li>
+    <li><b>Average or percentage with a baseline</b>: progress = (actual − baseline) ÷ (target − baseline). Pace = progress ÷ time elapsed.</li>
+    <li><b>Average or percentage without a baseline</b>: pace = actual ÷ target (target ÷ actual if lower is better). Time is not taken into account.</li>
+    <li><b>Status</b>: target reached first; if the period is over, "Not met"; otherwise "On track" from 90% of pace, "At risk" from 75%, "Off track" below. You can change both thresholds.</li>
+    <li><b>Per month</b> = remaining gap ÷ (days left ÷ 30.4375), rounded up to one decimal. With less than a month left, the paragraph gives the days left instead.</li>
+  </ul>
+  <p class="nota" style="margin-top:14px">Limits: an even pace does not fit seasonal programs (a summer camp will look "off track" in spring). Averages and percentages are the values you enter; the tool does not recompute them from raw records. If your funder gives you a template or a portal, their definitions and wording come first.</p>
+</section>
+<section>
+  <h2>Questions</h2>
+  <details><summary>Can I use this as a grant progress report template?</summary><p>Yes, for the results part. Print the page or copy the paragraphs into your funder's format. It does not cover the budget or the narrative sections.</p></details>
+  <details><summary>Is it a nonprofit grant tracker?</summary><p>It tracks results against targets. It does not track applications, deadlines or spending.</p></details>
+  <details><summary>Does it work for logframe indicator tracking?</summary><p>Enter each logframe indicator with its baseline and target, and use the Outcome column when importing to label the result it belongs to. It does not draw the logframe matrix.</p></details>
+  <details><summary>How do I track program outcomes against targets over several periods?</summary><p>Save a file at the end of each period. Open it next time, use "Next period" to clear actuals and notes, and change the dates.</p></details>
+  <details><summary>How should I measure and report grant impact?</summary><p>This tool reports progress against your own indicators. That shows what changed in your figures, not that your program caused the change. Claims about impact need an evaluation design, so keep the wording to what you measured.</p></details>
+</section>
+</div>
+<p class="no-imprimir"><a data-par href="#">Would rather send us the numbers and get a finished progress report back? See the report service.</a></p>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var MESES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+var TIPOS = { sum: 'Cumulative total', avg: 'Average', pct: 'Percentage' };
+var KEY = 'gtva084';
+function $(id) { return document.getElementById(id); }
+function dia(s) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : NaN; }
+function larga(s) { var d = new Date(dia(s) * 864e5); return d.getUTCDate() + ' ' + MESES[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
+function f(x) { return Tabla.redondear(x, 2).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+function arriba(x) { return Math.ceil(Math.round(x * 1e6) / 1e5) / 10; }
+function porc(r) { var p = r * 100, q = Math.round(p); return (p < 100 && q === 100) ? 99 : q; }
+function num(v) { return v === '' || v == null ? NaN : Number(v); }
+
+// ---- engine
+function calcular(ind, per, um) {
+  var t = num(ind.target), a = num(ind.actual), b = num(ind.baseline);
+  var start = ind.start || per.start, end = ind.end || per.end, asOf = per.asOf;
+  var r = { status: '', progress: null, pace: null, gap: null, monthly: null, expected: null, para: '', warn: '' };
+  var s = dia(start), e = dia(end), h = dia(asOf);
+  if (!String(ind.name || '').trim()) { r.status = 'Check inputs'; r.warn = 'Give the indicator a name.'; return r; }
+  if (isNaN(s) || isNaN(e) || isNaN(h) || e < s) { r.status = 'Check inputs'; r.warn = 'Check the period dates: start, end and "as of".'; return r; }
+  if (isNaN(t)) { r.status = 'Check inputs'; r.warn = 'Enter a numeric target.'; return r; }
+  var level = ind.type !== 'sum', low = ind.dir === 'low', pct = ind.type === 'pct';
+  if (!level && (t < 0 || a < 0)) { r.status = 'Check inputs'; r.warn = 'A cumulative total cannot be negative.'; return r; }
+  if (pct && (t < 0 || t > 100 || (!isNaN(a) && (a < 0 || a > 100)) || (!isNaN(b) && (b < 0 || b > 100)))) { r.status = 'Check inputs'; r.warn = 'Percentages go from 0 to 100.'; return r; }
+  if (h < s) { r.status = 'Not started'; return r; }
+  if (isNaN(a)) { r.status = 'No data'; r.warn = 'Enter the actual value.'; return r; }
+  var el = Math.min(1, (h - s + 1) / (e - s + 1)), ended = h >= e, days = Math.max(0, e - h), months = days / 30.4375;
+  var on = um.on / 100, risk = um.risk / 100;
+  var banda = function (p) { return p >= on - 1e-9 ? 'On track' : p >= risk - 1e-9 ? 'At risk' : 'Off track'; };
+  var useB = level && !isNaN(b) && (low ? b > t : t > b);
+  if (level && !isNaN(b) && !useB) r.warn = 'The baseline is not on the starting side of the target, so it was not used.';
+  var met;
+  if (!level && !low) {
+    met = a >= t; r.progress = t > 0 ? a / t : null; r.expected = t * el; r.pace = met ? 1 : a / r.expected;
+    r.gap = Math.max(0, t - a); r.status = met ? 'Achieved' : ended ? 'Not met' : banda(r.pace);
+  } else if (!level) {
+    met = a <= t; r.progress = t > 0 ? a / t : null; r.expected = t * el; r.pace = a === 0 ? 1 : r.expected / a;
+    r.gap = t - a; r.status = !met ? 'Limit exceeded' : ended ? 'Within limit' : banda(r.pace);
+  } else {
+    met = low ? a <= t : a >= t;
+    if (useB) { r.progress = (a - b) / (t - b); r.pace = r.progress / el; }
+    else { r.pace = low ? (a > 0 ? t / a : 0) : (t > 0 ? a / t : 0); }
+    r.gap = met ? 0 : Math.abs(t - a); r.status = met ? 'Target met' : ended ? 'Not met' : banda(r.pace);
+  }
+  if (!ended && !met && level && days > 0) r.monthly = arriba(r.gap / Math.max(months, 1));
+  if (!ended && !met && !level && !low) r.monthly = arriba(r.gap / Math.max(months, 1));
+
+  var unit = String(ind.unit || '').trim(), u = pct ? '%' : (unit ? ' ' + unit : ''), uc = unit ? ' ' + unit : '';
+  var gu = pct ? ' percentage point' + (r.gap === 1 ? '' : 's') : (unit ? ' ' + unit : ' point' + (r.gap === 1 ? '' : 's'));
+  var dd = days + ' day' + (days === 1 ? '' : 's');
+  var p = 'As of ' + larga(asOf) + ', ' + String(ind.name).trim();
+  if (!level) {
+    p += ' stood at ' + f(a) + (pct ? '%' : uc) + ' against a ' + (low ? 'maximum' : 'target') + ' of ' + f(t) + uc + (low ? ' for the period' : '') +
+      (r.progress === null ? '' : ' (' + porc(r.progress) + '% of ' + (low ? 'the limit' : 'target') + ')') + '.';
+  } else {
+    p += ' was ' + f(a) + u + (useB ? ', from a baseline of ' + f(b) + u + ',' : '') + ' against a target of ' + f(t) + u + (low && !useB ? ' or lower' : '') +
+      (useB ? (r.progress < 0 ? ' (moving away from the target)' : ' (' + porc(r.progress) + '% of the planned change)') : '') + '.';
+  }
+  if (ended) p += ' The reporting period (' + larga(start) + ' to ' + larga(end) + ') has ended.';
+  else p += ' At that date, ' + porc(el) + '% of the reporting period (' + larga(start) + ' to ' + larga(end) + ') had elapsed' +
+    (!level && !low && !met ? '; an even pace would put the figure at ' + f(Math.round(r.expected * 10) / 10) + uc + '.' : '.');
+  if (!level && !low) {
+    if (met) p += ' The target has been reached.' + (a > t ? ' It was exceeded by ' + f(a - t) + uc + '.' : '');
+    else if (ended) p += ' The period closed ' + f(r.gap) + uc + ' short of the target.';
+    else if (months < 1) p += ' The remaining gap is ' + f(r.gap) + uc + ', with ' + dd + ' left.';
+    else p += ' The remaining gap is ' + f(r.gap) + uc + ', an average of ' + f(r.monthly) + ' per month over the remaining ' + dd + '.';
+  } else if (!level) {
+    if (!met) p += ' The limit has been exceeded by ' + f(-r.gap) + uc + '.';
+    else if (ended) p += ' The period closed within the limit.';
+    else p += ' The margin left under the limit is ' + f(r.gap) + uc + '.';
+  } else {
+    if (met) p += ended ? ' The target was met.' : ' The target is currently met.';
+    else if (ended) p += ' The period closed ' + f(r.gap) + gu + ' from the target.';
+    else if (months < 1) p += ' The gap to target is ' + f(r.gap) + gu + ', with ' + dd + ' left.';
+    else p += ' The gap to target is ' + f(r.gap) + gu + ', equal to an average change of ' + f(r.monthly) + ' per month over the remaining ' + dd + '.';
+  }
+  if (um.status) p += ' Status: ' + r.status.toLowerCase() + '.';
+  var note = String(ind.note || '').trim();
+  if (note) p += ' Program team note: ' + note + (/[.!?]$/.test(note) ? '' : '.');
+  r.para = p;
+  return r;
+}
+
+// ---- state
+var EJEMPLO = { per: { start: '2026-01-01', end: '2026-12-31', asOf: '2026-09-30' }, um: { on: 90, risk: 75, status: true }, inds: [
+  { name: 'Youth enrolled in the job skills course', type: 'sum', dir: 'high', unit: 'participants', baseline: '', target: '120', actual: '96', note: '', outcome: 'Employment' },
+  { name: 'Mentoring sessions delivered', type: 'sum', dir: 'high', unit: 'sessions', baseline: '', target: '300', actual: '150', note: 'Two mentor positions were vacant from April to June', outcome: 'Employment' },
+  { name: 'Course completion rate', type: 'pct', dir: 'high', unit: '', baseline: '55', target: '80', actual: '74', note: '', outcome: 'Employment' },
+  { name: 'Average reading assessment score', type: 'avg', dir: 'high', unit: 'points', baseline: '', target: '70', actual: '71.5', note: '', outcome: 'Literacy' },
+  { name: 'Dropout rate', type: 'pct', dir: 'low', unit: '', baseline: '22', target: '10', actual: '19', note: '', outcome: 'Literacy' }
+] };
+function copia(o) { return JSON.parse(JSON.stringify(o)); }
+function hoy() { var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+function vacio() { return { per: { start: hoy().slice(0, 4) + '-01-01', end: hoy().slice(0, 4) + '-12-31', asOf: hoy() }, um: { on: 90, risk: 75, status: true }, inds: [{ name: '', type: 'sum', dir: 'high', unit: '', baseline: '', target: '', actual: '', note: '' }] }; }
+function valido(o) { return o && o.per && o.um && Array.isArray(o.inds); }
+var S = vacio(), esEjemplo = false;
+try { var g = JSON.parse(localStorage.getItem(KEY)); if (valido(g)) S = g; } catch (e) {}
+function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function hayDatos() { return !esEjemplo && S.inds.some(function (i) { return i.name || i.target || i.actual; }); }
+
+function el(tag, cl, txt) { var e = document.createElement(tag); if (cl) e.className = cl; if (txt != null) e.textContent = txt; return e; }
+function campo(i, k, etiqueta, opciones, extra) {
+  var c = el('div', 'campo'), l = el('label', '', etiqueta), x = el(opciones ? 'select' : 'input'), id = 'i' + i + '-' + k;
+  l.htmlFor = x.id = id;
+  if (opciones) Object.keys(opciones).forEach(function (v) { var o = el('option', '', opciones[v]); o.value = v; x.appendChild(o); });
+  else { x.type = 'text'; if (extra === 'num') x.inputMode = 'decimal'; }
+  x.value = S.inds[i][k] == null ? '' : S.inds[i][k];
+  x.addEventListener('input', function () {
+    var v = x.value;
+    if (extra === 'num') {
+      var n = Tabla.numero(v); x.setAttribute('aria-invalid', v.trim() && isNaN(n) ? 'true' : 'false');
+      v = isNaN(n) ? '' : String(n);
+    }
+    S.inds[i][k] = v; esEjemplo = false; guardar(); resultados();
+  });
+  c.appendChild(l); c.appendChild(x); return c;
+}
+function lista() {
+  var L = $('lista'); L.textContent = '';
+  S.inds.forEach(function (ind, i) {
+    var c = el('div', 'tarjeta ind');
+    c.appendChild(campo(i, 'name', 'Indicator ' + (i + 1)));
+    var a = el('div', 'fila');
+    a.appendChild(campo(i, 'type', 'Type', TIPOS));
+    a.appendChild(campo(i, 'dir', 'Direction', { high: 'Higher is better', low: 'Lower is better' }));
+    a.appendChild(campo(i, 'unit', 'Unit (optional)'));
+    var b = el('div', 'fila');
+    b.appendChild(campo(i, 'baseline', 'Baseline (avg / %)', null, 'num'));
+    b.appendChild(campo(i, 'target', 'Target', null, 'num'));
+    b.appendChild(campo(i, 'actual', 'Actual to date', null, 'num'));
+    c.appendChild(a); c.appendChild(b);
+    c.appendChild(campo(i, 'note', 'Explanation of any variance (optional, added word for word)'));
+    var q = el('button', 'btn btn-secundario mini', 'Remove'); q.type = 'button'; q.setAttribute('aria-label', 'Remove indicator ' + (i + 1));
+    q.addEventListener('click', function () {
+      if ((ind.name || ind.target) && !window.confirm('Remove this indicator?')) return;
+      S.inds.splice(i, 1); guardar(); todo();
+    });
+    if (ind.start || ind.end) {
+      var own = el('p', 'pequeno tenue', 'This indicator has its own period: ' + (ind.start || S.per.start) + ' to ' + (ind.end || S.per.end) + '. ');
+      var y = el('button', 'btn btn-secundario mini', 'Use the period above'); y.type = 'button';
+      y.addEventListener('click', function () { delete ind.start; delete ind.end; guardar(); todo(); });
+      own.appendChild(y); c.appendChild(own);
+    }
+    c.appendChild(q); L.appendChild(c);
+  });
+}
+var actuales = [];
+function color(s) { return /Achieved|Target met|On track|Within/.test(s) ? 's-g' : s === 'At risk' ? 's-a' : /Off track|Not met|exceeded/.test(s) ? 's-r' : ''; }
+function resultados() {
+  actuales = S.inds.map(function (i) { return { i: i, r: calcular(i, S.per, S.um) }; });
+  var cont = {}; actuales.forEach(function (x) { cont[x.r.status] = (cont[x.r.status] || 0) + 1; });
+  $('resumen').textContent = actuales.length ? actuales.length + ' indicator' + (actuales.length === 1 ? '' : 's') + ': ' + Object.keys(cont).map(function (k) { return cont[k] + ' ' + k.toLowerCase(); }).join(', ') + '.' : 'Add an indicator or load the example.';
+  var t = el('table'), h = el('tr');
+  ['Indicator', 'Actual / target', 'Progress', 'Needed per month', 'Status'].forEach(function (x) { h.appendChild(el('th', '', x)); });
+  t.appendChild(h);
+  var P = $('parrafos'); P.textContent = '';
+  actuales.forEach(function (x, n) {
+    var i = x.i, r = x.r, tr = el('tr'), u = i.type === 'pct' ? '%' : '';
+    tr.appendChild(el('td', '', i.name || 'Indicator ' + (n + 1)));
+    tr.appendChild(el('td', '', (i.actual === '' ? '–' : f(+i.actual) + u) + ' / ' + (i.target === '' ? '–' : f(+i.target) + u)));
+    tr.appendChild(el('td', '', r.progress === null ? '–' : porc(r.progress) + '%'));
+    tr.appendChild(el('td', '', r.monthly === null ? '–' : f(r.monthly) + (i.type === 'pct' ? ' pts' : '')));
+    var td = el('td'); td.appendChild(el('span', 'pill ' + color(r.status), r.status)); tr.appendChild(td); t.appendChild(tr);
+    var c = el('div', 'tarjeta par');
+    if (r.para) {
+      c.appendChild(el('p', '', r.para));
+      var b = el('button', 'btn btn-secundario mini', 'Copy'); b.type = 'button';
+      b.addEventListener('click', function () { copiar(r.para, b); }); c.appendChild(b);
+      P.appendChild(c);
+    } else if (i.name || i.target !== '') {
+      c.appendChild(el('p', 'tenue', (i.name || 'Indicator ' + (n + 1)) + ': ' + (r.warn || 'the period has not started yet.'))); P.appendChild(c);
+    }
+    if (r.warn && r.para) c.appendChild(el('p', 'pequeno mal no-imprimir', r.warn));
+  });
+  var T = $('tabla'); T.textContent = ''; if (actuales.length) T.appendChild(t);
+}
+function controles() {
+  $('pStart').value = S.per.start; $('pEnd').value = S.per.end; $('pAsOf').value = S.per.asOf;
+  $('tOn').value = S.um.on; $('tRisk').value = S.um.risk; $('tStatus').checked = !!S.um.status;
+}
+function todo() { controles(); lista(); resultados(); }
+function decir(t) { $('estado').textContent = t; }
+function copiar(texto, boton) {
+  var listo = function () { var v = boton.textContent; boton.textContent = 'Copied'; setTimeout(function () { boton.textContent = v; }, 1500); };
+  var plan = function () { var a = el('textarea'); a.value = texto; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); listo(); } catch (e) {} a.remove(); };
+  if (navigator.clipboard) navigator.clipboard.writeText(texto).then(listo, plan); else plan();
+}
+function texto() { return actuales.filter(function (x) { return x.r.para; }).map(function (x) { return x.r.para; }).join('\n\n'); }
+
+[['pStart', 'start'], ['pEnd', 'end'], ['pAsOf', 'asOf']].forEach(function (p) {
+  $(p[0]).addEventListener('input', function () { S.per[p[1]] = $(p[0]).value; guardar(); resultados(); });
+});
+['tOn', 'tRisk'].forEach(function (id) { $(id).addEventListener('input', function () { var v = Number($(id).value); if ($(id).value !== '' && v >= 0 && v <= 100) { S.um[id === 'tOn' ? 'on' : 'risk'] = v; guardar(); resultados(); } }); });
+$('tStatus').addEventListener('change', function () { S.um.status = $('tStatus').checked; guardar(); resultados(); });
+$('bAgregar').addEventListener('click', function () { S.inds.push(vacio().inds[0]); esEjemplo = false; guardar(); todo(); $('i' + (S.inds.length - 1) + '-name').focus(); });
+$('bEjemplo').addEventListener('click', function () {
+  if (hayDatos() && !window.confirm('Replace what you have typed with the example?')) return;
+  S = copia(EJEMPLO); esEjemplo = true; guardar(); todo(); decir('Example loaded. The figures are invented.'); $('salida').scrollIntoView({ behavior: 'smooth' });
+});
+$('bNuevo').addEventListener('click', function () {
+  if (hayDatos() && !window.confirm('Delete all indicators from this browser?')) return;
+  S = vacio(); esEjemplo = false; guardar(); todo(); $('entrada').scrollIntoView({ behavior: 'smooth' });
+});
+$('bPeriodo').addEventListener('click', function () {
+  if (!window.confirm('Clear every actual and note? Targets and baselines stay. Save a file first if you need this period.')) return;
+  S.inds.forEach(function (i) { i.actual = ''; i.note = ''; }); guardar(); todo(); decir('Actuals and notes cleared. Now set the new dates.');
+});
+$('bGuardar').addEventListener('click', function () { Tabla.descargar('grant-results-' + (S.per.asOf || 'backup') + '.json', JSON.stringify(S, null, 1), 'application/json'); decir('File saved to your downloads.'); });
+$('fAbrir').addEventListener('change', function () {
+  var file = $('fAbrir').files[0]; if (!file) return;
+  file.text().then(function (t) {
+    var o = JSON.parse(t); if (!valido(o)) throw new Error();
+    S = o; esEjemplo = false; guardar(); todo(); decir('File opened: ' + S.inds.length + ' indicators.');
+  }).catch(function () { decir('That is not a file saved by this tool.'); });
+  $('fAbrir').value = '';
+});
+$('bCopiar').addEventListener('click', function () { copiar(texto(), $('bCopiar')); });
+$('bTxt').addEventListener('click', function () { Tabla.descargar('report-paragraphs.txt', texto()); });
+$('bImprimir').addEventListener('click', function () { window.print(); });
+$('bCsv').addEventListener('click', function () {
+  var filas = [['Outcome', 'Indicator', 'Type', 'Direction', 'Unit', 'Baseline', 'Target', 'Actual', 'Note', 'Start', 'End', 'Status', 'Progress %', 'Needed per month', 'Paragraph']];
+  actuales.forEach(function (x) { var i = x.i; filas.push([i.outcome || '', i.name, i.type === 'sum' ? 'Cumulative' : TIPOS[i.type], i.dir === 'low' ? 'Lower is better' : 'Higher is better', i.unit, i.baseline, i.target, i.actual, i.note, i.start || '', i.end || '', x.r.status, x.r.progress === null ? '' : porc(x.r.progress), x.r.monthly === null ? '' : x.r.monthly, x.r.para]); });
+  Tabla.descargarCSV('grant-results.csv', filas);
+});
+
+// ---- import
+function leerNum(v, dec) {
+  if (typeof v === 'number') return String(v);
+  var s = String(v == null ? '' : v).trim(); if (!s) return '';
+  s = dec === ',' ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  var n = Tabla.numero(s.replace(/\./g, function (m, p, q) { return q.indexOf('.') === p ? '.' : ''; }));
+  return isNaN(n) ? null : String(n);
+}
+function importar(filas, dec) {
+  var h = filas[0], col = function (n) { return h.map(Tabla.norm).indexOf(n); };
+  var K = { name: col('indicator'), type: col('type'), dir: col('direction'), unit: col('unit'), baseline: col('baseline'), target: col('target'), actual: col('actual'), note: col('note'), start: col('start'), end: col('end'), outcome: col('outcome') };
+  if (K.name < 0 || K.target < 0) return { error: 'The first row needs the headers "Indicator" and "Target".' };
+  var inds = [], mal = [];
+  filas.slice(1).forEach(function (fl, n) {
+    var v = function (k) { return K[k] < 0 ? '' : String(fl[K[k]] == null ? '' : fl[K[k]]).trim(); };
+    if (!v('name')) return;
+    var t = Tabla.norm(v('type')), o = { name: v('name'), unit: v('unit'), note: v('note'), outcome: v('outcome') };
+    o.type = /^(avg|average|mean)/.test(t) ? 'avg' : /^(pct|percent|rate|%)/.test(t) ? 'pct' : 'sum';
+    if (t && o.type === 'sum' && !/^(sum|cumulative|count|total|number)/.test(t)) mal.push('row ' + (n + 2) + ': type "' + v('type') + '" not recognised, read as cumulative');
+    o.dir = /low|decrease|less|down/.test(Tabla.norm(v('dir'))) ? 'low' : 'high';
+    ['baseline', 'target', 'actual'].forEach(function (k) {
+      var x = leerNum(K[k] < 0 ? '' : fl[K[k]], dec);
+      if (x === null) { mal.push('row ' + (n + 2) + ': ' + k + ' "' + v(k) + '" is not a number'); x = ''; }
+      o[k] = x;
+    });
+    ['start', 'end'].forEach(function (k) { var d = Tabla.fecha(v(k)); if (v(k) && !d) mal.push('row ' + (n + 2) + ': ' + k + ' date not read'); if (d) o[k] = d; });
+    inds.push(o);
+  });
+  return { inds: inds, mal: mal };
+}
+Tabla.entrada($('importar'), {
+  boton: 'Import', alto: 6,
+  ejemplo: 'Indicator\tType\tDirection\tUnit\tBaseline\tTarget\tActual\tNote\nFamilies receiving coaching\tCumulative\tHigher is better\tfamilies\t\t1,200\t850\t\nAttendance rate\tPercentage\tHigher is better\t\t62\t85\t78\t',
+  alCargar: function (filas) {
+    var x = importar(filas, $('iDec').value), A = $('iAviso'); A.hidden = false;
+    if (x.error) { A.textContent = x.error; return; }
+    if (!x.inds.length) { A.textContent = 'No indicators found.'; return; }
+    var base = $('iModo').value === 'add' ? S.inds.filter(function (i) { return i.name || i.target; }) : [];
+    if ($('iModo').value === 'replace' && hayDatos() && !window.confirm('Replace your indicators with the imported ones?')) { A.textContent = 'Import cancelled.'; return; }
+    S.inds = base.concat(x.inds); esEjemplo = false; guardar(); todo();
+    A.textContent = x.inds.length + ' indicators imported. First one read as target ' + f(+x.inds[0].target) + (x.inds[0].actual === '' ? '' : ', actual ' + f(+x.inds[0].actual)) + '. If that is wrong, change the number format and import again.' + (x.mal.length ? ' Check: ' + x.mal.slice(0, 6).join('; ') + '.' : '');
+  }
+});
+
+window.__motor = calcular;
+window.__ejemplo = EJEMPLO;
+window.__autoprueba = function () {
+  var per = { start: '2026-01-01', end: '2026-12-31', asOf: '2026-06-30' }, um = { on: 90, risk: 75, status: true }, f1 = [];
+  function c(o) { return calcular(o, per, um); }
+  function ok(n, cond) { if (!cond) f1.push(n); }
+  var a = c({ name: 'A', type: 'sum', dir: 'high', target: '200', actual: '90' });
+  ok('cumulative on track', a.status === 'On track' && porc(a.progress) === 45 && a.monthly === 18.2 && a.gap === 110);
+  var b = c({ name: 'B', type: 'sum', dir: 'high', target: '400', actual: '120' });
+  ok('cumulative off track', b.status === 'Off track' && b.monthly === 46.4);
+  var d = c({ name: 'D', type: 'pct', dir: 'low', baseline: '22', target: '10', actual: '14' });
+  ok('lower percentage', d.status === 'On track' && porc(d.progress) === 67 && d.gap === 4 && /4 percentage points/.test(d.para));
+  ok('ceiling exceeded', c({ name: 'E', type: 'sum', dir: 'low', target: '10', actual: '12' }).status === 'Limit exceeded');
+  ok('average at risk', c({ name: 'F', type: 'avg', dir: 'high', target: '80', actual: '70' }).status === 'At risk');
+  ok('closed not met', calcular({ name: 'G', type: 'sum', dir: 'high', target: '10', actual: '9' }, { start: '2026-01-01', end: '2026-03-31', asOf: '2026-03-31' }, um).status === 'Not met');
+  ok('never shows 100% when short', porc(999 / 1000) === 99);
+  ok('dot decimal import', leerNum('1,200', '.') === '1200' && leerNum('1.234,5', ',') === '1234.5' && leerNum('abc', '.') === null);
+  return { ok: !f1.length, detalle: f1.length ? 'Failed: ' + f1.join(', ') : '8 known cases pass' };
+};
+todo();
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

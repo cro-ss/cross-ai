@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mail Merge Preview: catch blank fields before you send</title>
+<meta name="description" content="Paste your sheet and template, see every merged document and catch empty or mistyped fields before sending. Data stays in your browser.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 34px 0 6px; }
+  h1 { font-size: clamp(1.7rem, 4.5vw, 2.6rem); }
+  section { padding: 22px 0; }
+  #template { font-size: .95rem; min-height: 230px; }
+  .summary { display: flex; flex-wrap: wrap; gap: 22px; margin: 6px 0 14px; }
+  .summary span { display: block; font-size: .85rem; color: var(--gris); }
+  .issues { list-style: none; padding: 0; margin: 0 0 12px; }
+  .issues li { padding: 6px 0 6px 84px; position: relative; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
+  .badge { position: absolute; left: 0; top: 8px; font-size: .7rem; font-weight: 700; text-transform: uppercase; border-radius: 6px; padding: 1px 7px; background: #eee6d8; }
+  .badge.error { background: #f8d9d6; color: var(--rojo); }
+  .badge.warning { background: #fdeeba; color: #6d5200; }
+  .sheet { background: #fff; border: 1px solid var(--linea); border-radius: 8px; padding: 24px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 200px; }
+  .sheet .subj { border-bottom: 1px solid var(--linea); padding-bottom: 8px; margin-bottom: 14px; font-weight: 650; }
+  mark { background: #e3f2e8; color: inherit; border-radius: 3px; }
+  mark.empty, mark.missing { background: #f8d9d6; color: var(--rojo); font-weight: 700; }
+  mark.warn { background: #fdeeba; }
+  .nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .nav select { flex: 1; min-width: 160px; }
+  .nav .btn, .small { padding: 8px 16px; font-size: .9rem; }
+  label.check { font-weight: 500; display: flex; gap: 8px; align-items: center; }
+  td button { background: none; border: 0; padding: 0; font: inherit; color: var(--naranja-osc); text-decoration: underline; cursor: pointer; text-align: left; }
+  #printArea { display: none; }
+  @media print {
+    body.printing > *:not(#printArea) { display: none !important; }
+    body.printing #printArea { display: block; }
+    #printArea .page { white-space: pre-wrap; overflow-wrap: anywhere; break-after: page; page-break-after: always; }
+    #printArea .page:last-child { break-after: auto; page-break-after: auto; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/mail-merge-preview/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Mail Merge Preview: catch blank fields before you send">
+<meta property="og:description" content="Paste your sheet and template, see every merged document and catch empty or mistyped fields before sending. Data stays in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/mail-merge-preview/">
+</head>
+<body>
+<main>
+<div class="contenedor hero">
+  <h1>Mail merge preview: catch blank fields before you send</h1>
+  <p class="bajada">Paste your sheet and your template. Read every merged document and find empty, mistyped or oddly formatted fields. Free, no sign-up, nothing uploaded.</p>
+  <button type="button" class="btn" id="example">Show me with an example</button>
+</div>
+
+<section class="contenedor" id="tool">
+  <div class="dos">
+    <div class="tarjeta">
+      <h2>1. Your sheet</h2>
+      <div id="data"></div>
+      <p class="pequeno tenue">Pasting from the sheet keeps dates and amounts as you see them. An opened .xlsx file shows dates as YYYY-MM-DD and amounts without currency formatting.</p>
+    </div>
+    <div class="tarjeta">
+      <h2>2. Your template</h2>
+      <div class="campo"><label for="subject">Email subject (optional)</label><input id="subject" autocomplete="off" placeholder="Fee reminder for {{Student Name}}"></div>
+      <div class="campo"><label for="template">Document text, with {{Column}} or &lt;&lt;Column&gt;&gt; tags</label><textarea id="template" placeholder="Dear {{Guardian Name}}, ..."></textarea></div>
+      <div class="acciones" style="margin-top:0">
+        <button type="button" class="btn btn-secundario small" id="saveTpl">Back up template</button>
+        <label class="btn btn-secundario small" for="loadTpl">Restore from file</label>
+        <input type="file" id="loadTpl" accept=".txt" style="position:absolute;width:1px;height:1px;opacity:0">
+        <button type="button" class="btn btn-secundario small" id="forget">Clear template</button>
+      </div>
+      <p class="pequeno tenue" style="margin-top:10px">The subject and template are remembered in this browser. Your sheet data is never saved.</p>
+    </div>
+  </div>
+</section>
+
+<section class="contenedor" id="results" hidden>
+  <h2>3. Check before sending</h2>
+  <div class="fila">
+    <div class="campo"><label for="emailCol">Email column</label><select id="emailCol"></select></div>
+    <div class="campo"><label for="nameCol">Name records by</label><select id="nameCol"></select></div>
+  </div>
+  <fieldset id="optionalBox" style="border:0;padding:0;margin:0 0 14px"><legend class="pequeno tenue">Columns that may be empty (tick to stop flagging them)</legend><div id="optional" style="display:flex;flex-wrap:wrap;gap:6px 18px"></div></fieldset>
+  <div class="summary" id="summary" role="status"></div>
+  <div id="general"></div>
+
+  <h3>Preview</h3>
+  <label class="check"><input type="checkbox" id="onlyProblems"> Show only records with problems</label>
+  <div class="nav">
+    <button type="button" class="btn btn-secundario" id="prev">Previous</button>
+    <select id="pick" aria-label="Record"></select>
+    <button type="button" class="btn btn-secundario" id="next">Next</button>
+  </div>
+  <ul class="issues" id="recordIssues"></ul>
+  <div class="sheet" id="sheet"></div>
+
+  <h3 style="margin-top:28px">Report by record</h3>
+  <div class="tabla-scroll" id="report"></div>
+
+  <h3 style="margin-top:28px">Print or export</h3>
+  <p class="tenue">One document per page. In the print window, choose "Save as PDF" if your browser offers it. This is your way out when an add-on fails today.</p>
+  <label class="check"><input type="checkbox" id="skipBad" checked> Leave out records with errors</label>
+  <div class="acciones">
+    <button type="button" class="btn" id="print">Print / save as PDF</button>
+    <button type="button" class="btn btn-secundario" id="html">Download all as one HTML file</button>
+    <button type="button" class="btn btn-secundario" id="csv">Download problem report (CSV)</button>
+  </div>
+  <p class="pequeno mal" id="exportMsg" role="status"></p>
+</section>
+
+<section class="estrecho">
+  <p class="pequeno"><a href="sample-records.csv" download data-cta="muestra">Download the sample sheet (CSV)</a> · <a href="sample-template.txt" download>sample template (TXT)</a></p>
+
+  <h2>What it checks</h2>
+  <ul class="limpia">
+    <li>Empty cells in any column your template or subject uses.</li>
+    <li>Tags with no matching column, with a suggestion when the name is close.</li>
+    <li>Tags that differ from the header in capitals, spaces or accents.</li>
+    <li>Broken tags such as a missing brace, or a column name in single brackets.</li>
+    <li>Invalid, missing or repeated email addresses, and common domain typos.</li>
+    <li>Dates and amounts written differently from the rest of their column.</li>
+    <li>Spreadsheet errors (#N/A, #REF!), date serial numbers and fillers such as TBD.</li>
+    <li>Columns you have that the template never uses.</li>
+  </ul>
+
+  <h2>How it decides</h2>
+  <p>An <strong>error</strong> would put a hole or wrong text in a document, or stop an email. A <strong>warning</strong> is something to look at. A date or amount is flagged when its style differs from the most common style in that column. Columns are treated as dates or amounts from their header and their values. Columns that look like phone numbers, IDs, codes, years or postal codes are not format-checked.</p>
+
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>It checks text. It does not show the fonts, tables, images, headers or footers of your Google Doc.</li>
+    <li>It cannot tell whether a name or amount is correct, only whether it is present and consistent.</li>
+    <li>An email that looks valid can still bounce.</li>
+    <li>This page does not send email and does not repair any add-on or trigger.</li>
+    <li>Tags are limited to one line. Conditional blocks and formulas inside tags are not supported.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <details><summary>Autocrat not working: what can I do right now?</summary><p>This page cannot fix the add-on. It can rule out your data and template: paste both here and clear the errors. If you only need the documents today, use "Print / save as PDF". For the add-on itself, search the <a href="https://groups.google.com/g/nv-autocrat-add-on" target="_blank" rel="noopener">Autocrat support group</a> for your exact error message.</p></details>
+  <details><summary>I see "Script AutoCrat3.onStart experienced an error". Is my sheet the cause?</summary><p>That message alone does not say. Check the obvious things here (duplicate or blank headers, spreadsheet errors, tags that match no column), then report the message and your steps to the add-on's support group. We do not know the internal cause.</p></details>
+  <details><summary>My Autocrat form trigger is not working. Does this help?</summary><p>Not with the trigger itself. It helps with the rows the form already produced: paste them here, find empty answers and print the documents that are complete.</p></details>
+  <details><summary>Is there a Google Sheets mail merge preview without installing an add-on?</summary><p>That is what this page is. Copy the cells, paste them, paste the template text. No Google permissions are requested because the page never connects to your account.</p></details>
+  <details><summary>Can I turn Google Sheets rows into PDF documents with this mail merge?</summary><p>Yes, as one printable file with a page per row, saved through your browser's print window. It does not create a separate PDF file for each person.</p></details>
+  <details><summary>Where does my data go?</summary><p>Nowhere. The checks run inside this page on your device. Closing the tab discards the sheet data.</p></details>
+  <p class="pequeno tenue">Autocrat, Google Sheets and Google Docs belong to their owners. This page is independent and not affiliated with them.</p>
+  <p><a data-par>Merge already broken? Have it rebuilt as a script in your own Drive.</a></p>
+</section>
+
+
+</main>
+<div id="printArea"></div>
+
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var STORE = 'mmp-template';
+  var EXAMPLE_DATA = [
+    'Student Name\tGuardian Name\tGuardian Email\tAmount Due\tDue Date\tClass\tTrip Location',
+    'Ana Sample\tMaria Sample\tmaria.sample@example.com\t$45.00\t2027-01-15\t5A\tScience museum',
+    'Ben Sample\t\tben.parent@example.com\t$45.00\t2027-01-15\t5A\tScience museum',
+    'Cleo Sample\tSam Sample\tsam.sample@example\t$45.00\t2027-01-15\t5B\tScience museum',
+    'Dev Sample\tPriya Sample\tpriya@example.com\t45\t15/01/2027\t5B\tScience museum',
+    'Eli Sample\tJo Sample\tjo.sample@example.com\t$45.00\t2027-01-15\t5A\tScience museum',
+    'Fay Sample\tKim Sample\tmaria.sample@example.com\t$45.00\t2027-01-15\t5B\tScience museum'
+  ].join('\n');
+  var EXAMPLE_SUBJECT = 'Trip payment for {{Student Name}}';
+  var EXAMPLE_TEMPLATE = 'Dear <<Guardian Name>>,\n\n{{Student Name}} of class {{Class}} is signed up for the trip to the {{Trip Locaton}}.\n\nPlease pay {{Amount Due}} by {{Due Date}}.\n\nThank you,\nThe school office';
+  var rows = null, result = null, shown = [], current = 0, choice = {}, optional = [], fromFile = false;
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function store() { try { localStorage.setItem(STORE, JSON.stringify({ s: $('subject').value, t: $('template').value })); } catch (e) { /* storage unavailable */ } }
+  try { var saved = JSON.parse(localStorage.getItem(STORE) || 'null'); if (saved) { $('subject').value = saved.s || ''; $('template').value = saved.t || ''; } } catch (e) { /* nothing saved */ }
+
+  var input = Tabla.entrada($('data'), { boton: 'Check it', alCargar: function (r, origin) { fromFile = origin !== 'texto' && origin !== 'ejemplo'; rows = r; choice = {}; optional = []; run(true); } });
+
+  function fillSelect(sel, headers, value, none) {
+    sel.textContent = '';
+    var o = el('option', '', none); o.value = -1; sel.appendChild(o);
+    headers.forEach(function (h, i) { var x = el('option', '', h || 'Column ' + (i + 1)); x.value = i; sel.appendChild(x); });
+    sel.value = value;
+  }
+
+  function run(scroll) {
+    if (!rows) return;
+    if (!$('template').value.trim()) { input.decir('Sheet loaded. Now paste your template in step 2.', true); $('results').hidden = true; return; }
+    result = MMP.check(rows, { template: $('template').value, subject: $('subject').value, emailCol: choice.email, nameCol: choice.name, optional: optional, fromFile: fromFile });
+    if (fromFile) result.general.push({ sev: 'info', type: 'file', msg: 'Read from a file: dates appear as YYYY-MM-DD and amounts without currency formatting. Paste the cells instead to check them as your sheet shows them.' });
+    optionalBoxes();
+    $('results').hidden = false;
+    fillSelect($('emailCol'), result.headers, result.emailCol, 'No email (documents only)');
+    fillSelect($('nameCol'), result.headers, result.nameCol, 'Record number');
+    var s = $('summary'); s.textContent = '';
+    [[result.records.length, 'records', ''], [result.withErrors, 'with errors', result.withErrors ? 'mal' : 'ok'], [result.withWarnings, 'warnings only', ''], [result.clean, 'records with no row problem', 'ok'], [result.templateErrors, 'template errors (affect all)', result.templateErrors ? 'mal' : 'ok']].forEach(function (x) {
+      var d = el('div'); d.appendChild(el('div', 'resultado ' + x[2], String(x[0]))); d.appendChild(el('span', '', x[1])); s.appendChild(d);
+    });
+    var g = $('general'); g.textContent = '';
+    if (result.general.length) {
+      g.appendChild(el('h3', '', 'Template and columns'));
+      var ul = el('ul', 'issues'); result.general.forEach(function (i) { ul.appendChild(issueItem(i)); }); g.appendChild(ul);
+    }
+    report();
+    list(0);
+    if (scroll) $('results').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function optionalBoxes() {
+    var box = $('optional'); box.textContent = '';
+    result.used.filter(function (c) { return c !== result.emailCol; }).forEach(function (c) {
+      var name = result.headers[c], lab = el('label', 'check'), cb = el('input');
+      cb.type = 'checkbox'; cb.checked = optional.indexOf(name) > -1;
+      cb.addEventListener('change', function () {
+        optional = optional.filter(function (x) { return x !== name; });
+        if (cb.checked) optional.push(name);
+        run(false);
+      });
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(name)); box.appendChild(lab);
+    });
+    $('optionalBox').hidden = !box.children.length;
+  }
+
+  function issueItem(i) { var li = el('li'); li.appendChild(el('span', 'badge ' + i.sev, i.sev === 'info' ? 'note' : i.sev)); li.appendChild(document.createTextNode(i.msg)); return li; }
+
+  function list(keep) {
+    var only = $('onlyProblems').checked, sel = $('pick');
+    shown = result.records.filter(function (r) { return !only || r.issues.length; });
+    sel.textContent = '';
+    shown.forEach(function (r, i) {
+      var o = el('option', '', r.n + '. ' + r.label + (r.issues.length ? ' (' + r.issues.length + ' to check)' : '')); o.value = i; sel.appendChild(o);
+    });
+    current = Math.min(keep, Math.max(0, shown.length - 1));
+    draw();
+  }
+
+  function pieces(parts, rec, box) {
+    var flagged = {};
+    rec.issues.forEach(function (i) { flagged[i.field] = 1; });
+    MMP.merge(parts, result.headers, rec.values).forEach(function (p) {
+      if (p.text !== undefined) box.appendChild(document.createTextNode(p.text));
+      else box.appendChild(el('mark', p.state !== 'ok' ? p.state : flagged[p.field] ? 'warn' : '', p.state === 'empty' ? '[empty: ' + p.field + ']' : p.value));
+    });
+  }
+
+  function draw() {
+    var box = $('sheet'), ul = $('recordIssues'), rec = shown[current];
+    box.textContent = ''; ul.textContent = '';
+    $('prev').disabled = current <= 0; $('next').disabled = current >= shown.length - 1;
+    if (!rec) { box.textContent = 'No record has a row problem.'; return; }
+    $('pick').value = current;
+    rec.issues.forEach(function (i) { ul.appendChild(issueItem(i)); });
+    if ($('subject').value.trim()) { var sj = el('div', 'subj', 'Subject: '); pieces(result.subject, rec, sj); box.appendChild(sj); }
+    pieces(result.body, rec, box);
+  }
+
+  function report() {
+    var box = $('report'); box.textContent = '';
+    var bad = result.records.filter(function (r) { return r.issues.length; });
+    if (!bad.length) { box.appendChild(el('p', 'ok', 'No row problems found.')); return; }
+    var t = el('table'), head = el('tr');
+    ['#', 'Record', 'Problems'].forEach(function (h) { head.appendChild(el('th', '', h)); });
+    t.appendChild(head);
+    bad.slice(0, 200).forEach(function (r) {
+      var tr = el('tr'), name = el('td'), b = el('button', '', r.label), probs = el('td');
+      b.type = 'button';
+      b.addEventListener('click', function () { $('onlyProblems').checked = false; list(r.n - 1); $('sheet').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+      name.appendChild(b);
+      r.issues.forEach(function (i) { probs.appendChild(el('div', i.sev === 'error' ? 'mal' : '', (i.sev === 'error' ? 'Error: ' : 'Warning: ') + i.msg)); });
+      tr.appendChild(el('td', '', String(r.n))); tr.appendChild(name); tr.appendChild(probs); t.appendChild(tr);
+    });
+    box.appendChild(t);
+    if (bad.length > 200) box.appendChild(el('p', 'pequeno tenue', 'Showing 200 of ' + bad.length + '. The CSV report has all of them.'));
+  }
+
+  function chosen() {
+    var skip = $('skipBad').checked;
+    var list_ = result.records.filter(function (r) { return !skip || !r.issues.some(function (i) { return i.sev === 'error'; }); });
+    var msg = '';
+    if (skip && result.templateErrors) { list_ = []; msg = 'Fix the template errors first, or untick "Leave out records with errors".'; }
+    else if (!list_.length) msg = 'There is no document to export. Fix the errors or untick the box.';
+    else if (list_.length < result.records.length) msg = (result.records.length - list_.length) + ' record(s) with errors left out. ' + list_.length + ' document(s) exported.';
+    $('exportMsg').textContent = msg;
+    return list_;
+  }
+  function pages(list_) { return list_.map(function (r) { return MMP.plain(MMP.merge(result.body, result.headers, r.values)); }); }
+
+  function preparePrint(list_) {
+    var area = $('printArea'); area.textContent = '';
+    pages(list_).forEach(function (t) { area.appendChild(el('div', 'page', t)); });
+    document.body.classList.toggle('printing', !!list_.length);
+  }
+  $('print').addEventListener('click', function () { var l = chosen(); if (!l.length) return; preparePrint(l); window.print(); });
+  window.addEventListener('afterprint', function () { document.body.classList.remove('printing'); $('printArea').textContent = ''; });
+  $('html').addEventListener('click', function () {
+    var l = chosen(); if (!l.length) return;
+    var esc = function (s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    var doc = '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Merged documents</title><style>body{font:12pt/1.5 Arial,sans-serif;margin:2cm}div{white-space:pre-wrap;page-break-after:always;border-bottom:1px dashed #ccc;padding-bottom:2em;margin-bottom:2em}div:last-child{page-break-after:auto;border:0}@media print{body{margin:0}div{border:0;margin:0}}</style></head><body>' +
+      pages(l).map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('\n') + '</body></html>';
+    Tabla.descargar('merged-documents.html', doc, 'text/html');
+  });
+  $('csv').addEventListener('click', function () {
+    var out = [['Record', 'Name', 'Severity', 'Field', 'Problem']];
+    result.general.forEach(function (i) { out.push(['', 'Template', i.sev, '', i.msg]); });
+    result.records.forEach(function (r) { r.issues.forEach(function (i) { out.push([r.n, r.label, i.sev, i.field, i.msg]); }); });
+    Tabla.descargarCSV('merge-problem-report.csv', out);
+  });
+
+  var timer;
+  ['subject', 'template'].forEach(function (id) { $(id).addEventListener('input', function () { store(); clearTimeout(timer); timer = setTimeout(function () { run(false); }, 350); }); });
+  $('emailCol').addEventListener('change', function () { choice.email = +this.value; run(false); });
+  $('nameCol').addEventListener('change', function () { choice.name = +this.value; run(false); });
+  $('onlyProblems').addEventListener('change', function () { list(0); });
+  $('pick').addEventListener('change', function () { current = +this.value; draw(); });
+  $('prev').addEventListener('click', function () { if (current > 0) { current--; draw(); } });
+  $('next').addEventListener('click', function () { if (current < shown.length - 1) { current++; draw(); } });
+  $('example').addEventListener('click', function () {
+    $('subject').value = EXAMPLE_SUBJECT; $('template').value = EXAMPLE_TEMPLATE;
+    input.poner(EXAMPLE_DATA);
+  });
+  $('saveTpl').addEventListener('click', function () { Tabla.descargar('merge-template.txt', 'Subject: ' + $('subject').value + '\n' + $('template').value, 'text/plain'); });
+  $('loadTpl').addEventListener('change', function () {
+    var f = this.files[0]; this.value = '';
+    if (!f) return;
+    f.text().then(function (t) {
+      t = t.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+      var m = t.match(/^Subject: ?(.*)\n/);
+      if (m) { $('subject').value = m[1]; t = t.slice(m[0].length); }
+      $('template').value = t; store(); run(false);
+    });
+  });
+  $('forget').addEventListener('click', function () {
+    $('subject').value = ''; $('template').value = '';
+    try { localStorage.removeItem(STORE); } catch (e) { /* nothing to remove */ }
+    $('results').hidden = true;
+  });
+
+  window.__autoprueba = function () {
+    var fails = [], t = function (name, cond) { if (!cond) fails.push(name); };
+    var a = MMP.check([['Name', 'Email'], ['Ana', 'ana@example.com'], ['', 'bad@example']], { template: 'Hi <<Name>> {{Nmae}}' });
+    t('empty and bad email', a.withErrors === 1 && a.records[1].issues.length === 2 && a.clean === 1);
+    t('missing tag suggestion', a.templateErrors === 1 && /Did you mean "Name"/.test(a.general[0].msg));
+    var b = MMP.check([['Due Date', 'Fee'], ['2027-01-15', '$45.00'], ['2027-01-16', '$50.00'], ['16/01/2027', '45']], { template: '{{Due Date}} {{Fee}}' });
+    t('mixed formats', b.withWarnings === 1 && b.records[2].issues.length === 2 && b.clean === 2);
+    var c = MMP.check([['Name'], ['Bo']], { template: 'Hi {{Name}, {Name}' });
+    t('broken tags', c.general.filter(function (g) { return g.type === 'broken'; }).length === 2);
+    var p = MMP.check([['Payment Method', 'Feedback', 'Paid'], ['Cash', 'Great', 'Yes'], ['Card', 'Good', 'No']], { template: '{{Payment Method}} {{Feedback}} {{Paid}}' });
+    t('text columns with money-like headers', p.clean === 2);
+    var d = MMP.check([['First Name'], ['Bo']], { template: 'Hi {{first name}}' });
+    t('case difference', d.templateErrors === 0 && d.general[0].type === 'case');
+    t('optional column', MMP.check([['A', 'B'], ['x', '']], { template: '{{A}} {{B}}', optional: ['B'] }).clean === 1);
+    t('raw file numbers', MMP.check([['Fee'], ['40'], ['40'], ['1250.5']], { template: '{{Fee}}', fromFile: true }).clean === 3);
+    t('merge', MMP.plain(MMP.merge(MMP.parse('Hi <<Name>>!'), ['Name'], ['Ana'])) === 'Hi Ana!');
+    var e = MMP.check(Tabla.leerTexto(EXAMPLE_DATA), { template: EXAMPLE_TEMPLATE, subject: EXAMPLE_SUBJECT });
+    t('example counts', e.records.length === 6 && e.withErrors === 2 && e.withWarnings === 2 && e.clean === 2 && e.templateErrors === 1);
+    return { ok: !fails.length, detalle: fails.length ? 'failed: ' + fails.join(', ') : '10 known cases pass' };
+  };
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>
