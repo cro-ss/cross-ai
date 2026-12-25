@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Despiece de melamina: piezas, tableros, tapacanto y precio</title>
+<meta name="description" content="Escribe las medidas del mueble y obtén la lista de corte, tableros aproximados, metros de tapacanto y precio de venta.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .cabeza { padding: 26px 0 8px; }
+  .cabeza h1 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); }
+  section { padding: 22px 0; }
+  .resumen { display: grid; gap: 10px; grid-template-columns: repeat(4, 1fr); }
+  .resumen div { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 12px 14px; }
+  .resumen span.r { display: block; }
+  @media (max-width: 600px) { .resumen { grid-template-columns: 1fr 1fr; } .resumen .resultado { font-size: 1.45rem; } }
+  .botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .botones .btn { padding: 9px 14px; font-size: .92rem; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .modulo { margin-bottom: 14px; padding: 16px; }
+  .modulo .fila { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 12px; align-items: end; }
+  .mod-cab { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .mod-cab strong { margin-right: auto; }
+  .mini { font: inherit; font-size: .85rem; background: none; border: 1px solid var(--linea); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .reglas { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; padding-top: 10px; }
+  .nota.mal { border: 1.5px solid var(--rojo); }
+  #lista table th, #lista table td { padding: 6px 8px; }
+  .solo-impresion { display: none; }
+  @media print {
+    .solo-impresion { display: block; }
+    body.solo-corte main > *:not(#bloque-corte):not(.solo-impresion), body.solo-costo main > *:not(#bloque-costo):not(.solo-impresion) { display: none !important; }
+    body.solo-corte section[data-venta], body.solo-costo section[data-venta], .no-imprimir { display: none !important; }
+    .tabla-scroll { overflow: visible; }
+    #lista table { font-size: 9.5pt; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/despiece-melamina/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Despiece de melamina: piezas, tableros, tapacanto y precio">
+<meta property="og:description" content="Escribe las medidas del mueble y obtén la lista de corte, tableros aproximados, metros de tapacanto y precio de venta.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/despiece-melamina/">
+</head>
+<body>
+<main class="contenedor">
+  <header class="cabeza no-imprimir">
+    <span class="etiqueta">Gratis · sin registro · funciona sin internet una vez abierta</span>
+    <h1>Del módulo a la lista de corte y al precio</h1>
+    <p class="tenue">Escribe ancho, alto y fondo <strong>en milímetros</strong>. Salen las piezas, los tableros aproximados, el tapacanto y el precio de venta. No optimiza el corte.</p>
+  </header>
+  <h2 class="solo-impresion" id="titulo-impreso"></h2>
+
+  <div class="resumen no-imprimir" aria-live="polite">
+    <div><span class="pequeno tenue">Tableros melamina</span><span class="r resultado" id="r-tab">0</span></div>
+    <div><span class="pequeno tenue">Tableros de fondo</span><span class="r resultado" id="r-tabf">0</span></div>
+    <div><span class="pequeno tenue">Tapacanto total</span><span class="r resultado" id="r-canto">0 m</span></div>
+    <div><span class="pequeno tenue">Precio de venta</span><span class="r resultado" id="r-precio">—</span></div>
+  </div>
+  <p class="pequeno tenue no-imprimir" id="r-detalle"></p>
+  <p class="pequeno nota no-imprimir">Los precios cargados son <strong>de ejemplo</strong>, no de mercado. Cambia los tuyos en «Precios y margen». Antes de cortar todo, comprueba las reglas armando un módulo de prueba.</p>
+
+  <section class="no-imprimir" aria-label="Módulos">
+    <div class="campo"><label for="proyecto">Nombre del proyecto o cliente</label><input type="text" id="proyecto" placeholder="Cocina, departamento 2"></div>
+    <div class="botones">
+      <button type="button" class="btn" data-nuevo="bajo">+ Bajo</button>
+      <button type="button" class="btn" data-nuevo="alto">+ Alto</button>
+      <button type="button" class="btn" data-nuevo="cajonera">+ Cajonera</button>
+      <button type="button" class="btn" data-nuevo="closet">+ Clóset</button>
+      <button type="button" class="btn btn-secundario" data-nuevo="pieza">+ Pieza suelta</button>
+      <button type="button" class="btn btn-secundario" id="b-ejemplo">Ver ejemplo de cocina</button>
+      <button type="button" class="btn btn-secundario" id="b-vaciar">Vaciar</button>
+    </div>
+    <div id="modulos"></div>
+    <details><summary>Reglas de despiece (editables)</summary>
+      <div class="reglas" id="reglas"></div>
+      <h3>Cantos por pieza</h3>
+      <p class="pequeno tenue">L = bordes que miden el largo; A = bordes que miden el ancho. «2L+2A» son los cuatro.</p>
+      <div class="reglas" id="cantos"></div>
+      <button type="button" class="btn btn-secundario" id="b-reglas">Volver a las reglas y precios iniciales</button>
+    </details>
+    <details><summary>Precios y margen (pon los tuyos)</summary><div class="reglas" id="precios"></div></details>
+  </section>
+
+  <div id="avisos" class="no-imprimir" role="status"></div>
+
+  <section id="bloque-corte">
+    <h2>Lista de corte</h2>
+    <div class="no-imprimir">
+      <label style="font-weight:500"><input type="checkbox" id="agrupar"> Juntar piezas iguales</label>
+      <label style="font-weight:500"><input type="checkbox" id="coma"> Decimales con coma al copiar o bajar CSV</label>
+      <div class="botones">
+        <button type="button" class="btn" id="b-copiar">Copiar para el optimizador</button>
+        <button type="button" class="btn btn-secundario" id="b-xlsx">Descargar Excel</button>
+        <button type="button" class="btn btn-secundario" id="b-csv">Descargar CSV</button>
+        <button type="button" class="btn btn-secundario" id="b-imp">Imprimir lista</button>
+      </div>
+      <p class="pequeno tenue" id="copiado" role="status"></p>
+    </div>
+    <div class="tabla-scroll" id="lista"></div>
+  </section>
+
+  <section id="bloque-costo">
+    <h2>Costo y precio</h2>
+    <div class="tabla-scroll" id="costos"></div>
+    <div class="botones no-imprimir"><button type="button" class="btn btn-secundario" id="b-imp-costo">Imprimir costo (uso interno)</button></div>
+  </section>
+
+  <section class="no-imprimir">
+    <h2>Tus datos</h2>
+    <p>El proyecto se guarda en este navegador. Para no perderlo, o llevarlo a otro equipo, baja un respaldo.</p>
+    <div class="botones"><button type="button" class="btn btn-secundario" id="b-respaldo">Guardar respaldo</button></div>
+    <div class="campo"><label for="restaurar">Restaurar un respaldo (.json)</label><input type="file" id="restaurar" accept=".json"></div>
+    <p class="pequeno" id="respaldo-msg" role="status"></p>
+  </section>
+
+  <section class="no-imprimir">
+    <h2>Cómo se calcula</h2>
+    <p>t = espesor de melamina; W, H, D = ancho, alto y fondo del módulo. El fondo D incluye el fondo clavado y no incluye las puertas. El alto H incluye el zócalo y no incluye las patas.</p>
+    <div class="tabla-scroll"><table>
+      <tr><th>Pieza</th><th>Regla</th></tr>
+      <tr><td>Laterales (2)</td><td>H × (D − fondo clavado)</td></tr>
+      <tr><td>Piso y tapa</td><td>(W − 2t) × mismo fondo que el lateral. Bajos y cajoneras llevan 2 amarres en vez de tapa.</td></tr>
+      <tr><td>Repisa</td><td>Ancho del hueco − holgura; fondo útil − retiro</td></tr>
+      <tr><td>Puertas superpuestas</td><td>Ancho: (W − holgura × (puertas + 1)) ÷ puertas. Alto: H − zócalo − 2 holguras.</td></tr>
+      <tr><td>Puertas embutidas</td><td>Lo mismo, medido sobre el hueco interior.</td></tr>
+      <tr><td>Frentes de cajón</td><td>Reparten el alto disponible. Con puertas debajo, usan el alto que escribas.</td></tr>
+      <tr><td>Caja de cajón</td><td>Ancho: hueco − 2 holguras de corredera. Alto: frente − descuento. Largo: la corredera más larga (de 50 en 50, de 250 a 600) que quepa. Base clavada por debajo.</td></tr>
+      <tr><td>Fondo</td><td>Clavado: W × (H − zócalo). En ranura: hueco + 2 ranuras − 1. Si no cabe en el tablero, se parte en paños.</td></tr>
+      <tr><td>Tapacanto</td><td>Bordes con canto + sobrante por borde.</td></tr>
+      <tr><td>Tableros</td><td>Área de piezas × (1 + desperdicio) ÷ área del tablero, hacia arriba.</td></tr>
+      <tr><td>Bisagras por puerta</td><td>2 hasta 900 mm de alto, 3 hasta 1600, 4 hasta 2000, 5 más arriba. Es un punto de partida: manda la tabla de tu proveedor, que también mira el peso.</td></tr>
+    </table></div>
+    <p class="pequeno tenue">Valores iniciales: tablero de 2440 × 2150 mm, formato que Edimca (Ecuador) publica para aglomerado melamínico (<a href="https://edimca.com.ec/wp/aglomerado-melaminico/" target="_blank" rel="noopener">fuente</a>). Holgura de corredera de 13 mm por lado: la ficha de Fulterer FR 5000, una corredera de balines, pide 12,8 mm (<a href="https://fulterer.com/sites/default/files/product-sheets/ES_USA/FR_5000_US_20220926_ES_USA.pdf" target="_blank" rel="noopener">fuente</a>). Ambas consultadas el 25-12-2026. Revisa el dato vigente de tu tablero y tu herraje.</p>
+  </section>
+
+  <section class="no-imprimir">
+    <h2>Lo que no hace</h2>
+    <ul class="limpia no">
+      <li>No optimiza el corte ni dibuja cómo acomodar las piezas en el tablero. La cantidad de tableros es una estimación por área: puede faltar o sobrar.</li>
+      <li>No calcula esquineros, muebles en L, puertas corredizas, puertas abatibles hacia arriba, cajones dentro del clóset ni mesones. Puedes sumarlos como «pieza suelta».</li>
+      <li>No marca perforaciones ni posiciones de herrajes.</li>
+      <li>No reemplaza la revisión de un carpintero: una regla que no coincide con tu forma de armar hace perder material.</li>
+    </ul>
+  </section>
+
+  <section class="no-imprimir">
+    <h2>Preguntas frecuentes</h2>
+    <details><summary>¿Cómo hago un despiece de muebles de melamina en Excel?</summary><p>Agrega tus módulos y pulsa «Descargar Excel». Sale una hoja con cantidad, largo, ancho, cantos y veta, y otra con el costo. Son valores ya calculados, sin fórmulas.</p></details>
+    <details><summary>¿Sirve como plantilla para despiece de muebles?</summary><p>Sí para módulos bajos, altos, cajoneras y clósets rectos. Ajusta las reglas una vez a tu manera de armar y quedan guardadas en este navegador.</p></details>
+    <details><summary>¿Es una calculadora de tableros de melamina para cortes?</summary><p>Estima cuántos tableros comprar según el área y el desperdicio que indiques. No dice dónde va cada corte.</p></details>
+    <details><summary>¿Cómo cotizar una cocina de melamina?</summary><p>Carga cada módulo, pon tus precios de tablero, canto y herrajes, la mano de obra por módulo y tu margen. Fuera quedan el mesón, el transporte y la instalación: súmalos como «otros herrajes».</p></details>
+    <details><summary>¿Y un optimizador de corte de placas de melamina?</summary><p>Esto no lo es. Pulsa «Copiar para el optimizador» y pega la lista en el que uses, o envíala a quien te corta.</p></details>
+    <details><summary>¿La medida de corte ya descuenta el tapacanto?</summary><p>No, salvo que actives «Descontar el grosor del canto». Pregunta antes a tu cortador o revisa tu optimizador, para no descontarlo dos veces.</p></details>
+  </section>
+
+  <p class="no-imprimir"><a data-par href="#">¿Prefieres que alguien te arme el cotizador en Excel con tus módulos y tus costos? Mira el servicio a medida.</a></p>
+
+  
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

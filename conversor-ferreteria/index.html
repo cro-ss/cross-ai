@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varillas por quintal: calculadora y precio por varilla</title>
+<meta name="description" content="Calcula cuántas varillas trae un quintal y a cuánto vender cada una, con pesos y factores a la vista que puedes cambiar.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:24px 0 6px}.hero h1{font-size:clamp(1.6rem,4.5vw,2.5rem)}
+section{padding:22px 0}
+.fila{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.fila>.campo{align-self:start!important}
+.cifras{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:12px 0}
+.cifras>div{background:var(--naranja-suave);border-radius:12px;padding:12px 14px}
+.cifras span{display:block;font-size:.85rem;color:var(--gris)}
+.leido{display:block;font-size:.8rem;color:var(--gris);margin-top:3px}.leido.ojo{color:var(--rojo)}
+td input{min-width:76px;padding:6px 8px}
+#tabla th,#tabla td{padding:6px 7px;white-space:nowrap}
+#tabla th{white-space:normal}
+#eq td input{max-width:130px}
+.solo-imp{display:none}
+label.marca{display:flex;gap:8px;align-items:center;font-weight:500}
+@media print{
+ .solo-imp{display:block}
+ #mostrador{width:100%}
+ .tabla-scroll{overflow:visible}
+ #tabla{font-size:11pt}#tabla input{border:0;padding:0;min-width:0;width:5em;background:none}
+ body.solo-venta #tabla .interno{display:none}
+ @page{margin:12mm}
+}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/conversor-ferreteria/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Varillas por quintal: calculadora y precio por varilla">
+<meta property="og:description" content="Calcula cuántas varillas trae un quintal y a cuánto vender cada una, con pesos y factores a la vista que puedes cambiar.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/conversor-ferreteria/">
+</head>
+<body>
+<header class="hero estrecho no-imprimir">
+  <h1>Varillas por quintal y precio por varilla</h1>
+  <p class="tenue">Elige tu quintal, el largo y el diámetro. Si pones el precio, te dice cuánto te cuesta cada varilla y a cuánto venderla.</p>
+</header>
+
+<main>
+<section class="estrecho no-imprimir" style="padding-top:4px">
+<div class="tarjeta">
+  <div class="fila">
+    <div class="campo"><label for="q">Tu quintal pesa</label><select id="q">
+      <option value="45.36">45,36 kg</option><option value="46">46 kg</option><option value="100">100 kg</option><option value="otro">Otro peso</option></select></div>
+    <div class="campo" id="cq" hidden><label for="qotro">Kilos del quintal</label><input id="qotro" inputmode="decimal"><span class="leido"></span></div>
+    <div class="campo"><label for="largo">Largo de la varilla</label><select id="largo">
+      <option value="6">6 m</option><option value="9">9 m</option><option value="12" selected>12 m</option><option value="otro">Otro largo</option></select></div>
+    <div class="campo" id="cl" hidden><label for="lotro">Metros de largo</label><input id="lotro" inputmode="decimal"><span class="leido"></span></div>
+    <div class="campo"><label for="dia">Diámetro</label><select id="dia"></select></div>
+  </div>
+  <div class="fila">
+    <div class="campo"><label for="precio">Te cuesta el quintal</label><input id="precio" inputmode="decimal" placeholder="ej. 42.50"><span class="leido"></span></div>
+    <div class="campo"><label for="margen">Margen %</label><input id="margen" inputmode="decimal" value="20"><span class="leido"></span></div>
+    <div class="campo"><label for="pide">El cliente pide (varillas)</label><input id="pide" inputmode="decimal" placeholder="ej. 8"><span class="leido"></span></div>
+  </div>
+  <div class="acciones" style="margin-top:0"><button class="btn" type="button" id="ejemplo">Ver un ejemplo</button><button class="btn btn-secundario" type="button" id="limpiar">Borrar precios</button></div>
+  <div aria-live="polite">
+    <p style="margin:18px 0 0"><span class="resultado" id="r1"></span></p>
+    <p class="tenue" id="r2"></p>
+    <div class="cifras" id="cifras"></div>
+    <p id="r3"></p>
+  </div>
+  <details><summary>Cómo cobrar: margen, redondeo y formato</summary>
+    <div class="fila" style="margin-top:12px">
+      <div class="campo"><label for="tipom">El margen se calcula</label><select id="tipom"><option value="costo">sobre lo que te cuesta</option><option value="venta">sobre el precio de venta</option></select></div>
+      <div class="campo"><label for="red">Redondear venta hacia arriba a</label><select id="red"><option value="0.01">0,01</option><option value="0.05">0,05</option><option value="0.10">0,10</option><option value="0.25">0,25</option><option value="1">1</option><option value="10">10</option><option value="100">100</option></select></div>
+      <div class="campo"><label for="mon">Símbolo de moneda</label><input id="mon" value="$" maxlength="4"></div>
+      <div class="campo"><label for="dec">Mostrar decimales con</label><select id="dec"><option value=".">punto (4.26)</option><option value=",">coma (4,26)</option></select></div>
+    </div>
+    <p class="pequeno">No se suma ningún impuesto. Si cobras IVA u otro, agrégalo aparte.</p>
+  </details>
+</div>
+</section>
+
+<section class="contenedor" id="mostrador">
+  <h2>Tabla para el mostrador</h2>
+  <p class="solo-imp" id="cabimp"></p>
+  <p class="tenue no-imprimir">Cambia el peso por metro si tu varilla pesa distinto. Si un diámetro te cuesta otro precio por quintal, escríbelo en su fila.</p>
+  <div class="fila no-imprimir" style="max-width:560px">
+    <div class="campo"><label for="filtro">Medidas</label><select id="filtro"><option value="mm">Milímetros</option><option value="pl">Pulgadas</option><option value="todas" selected>Todas</option></select></div>
+    <div class="campo"><label>Al imprimir</label><label class="marca"><input type="checkbox" id="solov" checked> Solo precios de venta (sin costos)</label></div>
+  </div>
+  <div class="tabla-scroll"><table id="tabla">
+    <thead><tr><th>Medida</th><th class="num">Varillas por quintal</th><th class="num">Venta varilla</th><th class="num">Venta metro</th><th class="num interno">Costo varilla</th><th class="interno">Precio quintal</th><th class="num">kg por varilla</th><th class="interno">kg por metro</th></tr></thead>
+    <tbody></tbody></table></div>
+  <div class="acciones no-imprimir"><button class="btn" type="button" id="imprimir">Imprimir la tabla</button><button class="btn btn-secundario" type="button" id="pesos">Volver a los pesos de catálogo</button></div>
+</section>
+
+<section class="estrecho no-imprimir">
+  <h2>Conversor de unidades de ferretería</h2>
+  <p>Para cuando te piden en una unidad y compraste en otra. Los factores están abajo y puedes cambiarlos.</p>
+  <div class="tarjeta">
+    <div class="campo"><label for="prod">Producto</label><select id="prod"></select></div>
+    <p class="pequeno tenue" id="pnota"></p>
+    <div class="fila">
+      <div class="campo"><label for="cant">El cliente pide</label><input id="cant" inputmode="decimal" value="1"><span class="leido"></span></div>
+      <div class="campo"><label for="hacia">en la unidad</label><select id="hacia"></select></div>
+      <div class="campo"><label for="desde">Tú compraste por</label><select id="desde"></select></div>
+      <div class="campo"><label for="pdesde">y te costó (cada una)</label><input id="pdesde" inputmode="decimal" placeholder="opcional"><span class="leido"></span></div>
+    </div>
+    <p style="margin:6px 0 0"><span class="resultado" id="c1"></span></p>
+    <p id="c2"></p>
+    <h3 style="margin-top:18px">Factores de este producto</h3>
+    <div class="tabla-scroll"><table id="eq"><thead><tr><th>1 de esta unidad</th><th>equivale a</th><th id="base">base</th></tr></thead><tbody></tbody></table></div>
+    <div class="fila" style="margin-top:14px" id="nueva">
+      <div class="campo"><label for="nu">Agregar unidad</label><input id="nu" placeholder="ej. bulto" maxlength="24"></div>
+      <div class="campo"><label for="nf">Equivale a</label><input id="nf" inputmode="decimal" placeholder="ej. 25"><span class="leido"></span></div>
+    </div>
+    <div class="acciones" style="margin-top:0"><button class="btn btn-secundario" type="button" id="agregar">Agregar</button><button class="btn btn-secundario" type="button" id="restaurar">Restaurar factores de este producto</button></div>
+    <p class="pequeno mal" id="eaviso"></p>
+  </div>
+</section>
+
+<section class="estrecho no-imprimir">
+  <h2>Tus datos</h2>
+  <p>Precios, pesos y factores se guardan solo en este navegador. Nada sale de tu equipo. Guarda un respaldo para pasarlos a otro.</p>
+  <div class="acciones"><button class="btn btn-secundario" type="button" id="respaldo">Descargar respaldo</button><button class="btn btn-secundario" type="button" id="restau">Cargar respaldo</button></div>
+  <input type="file" id="archivo" accept=".json" hidden>
+  <p id="rmsg" class="pequeno"></p>
+</section>
+
+<section class="estrecho no-imprimir">
+  <h2>Cómo se calcula</h2>
+  <ul>
+    <li>Peso de una varilla = kg por metro × largo.</li>
+    <li>Varillas por quintal = kilos del quintal ÷ peso de una varilla.</li>
+    <li>Costo por varilla = precio del quintal ÷ varillas por quintal.</li>
+    <li>Venta con margen sobre el costo = costo × (1 + margen). Sobre la venta = costo ÷ (1 − margen).</li>
+    <li>Venta por metro = venta de la varilla sin redondear ÷ largo, redondeada.</li>
+  </ul>
+  <p>Ejemplo: 12 mm × 12 m pesa 0,888 × 12 = 10,656 kg. Un quintal de 45,36 kg da 4,26 varillas.</p>
+  <h3>De dónde salen los pesos</h3>
+  <p class="pequeno">Son masas nominales de catálogo, consultadas el 25-12-2026:</p>
+  <ul class="pequeno">
+    <li>8 a 32 mm: ficha de varilla microaleada de <a href="https://www.novacero.com/varilla.microaleada/docs/NOVACERO_FICHATECNICA%5B5%5D.pdf" rel="noopener">Novacero</a> (NTE INEN 2167, ASTM A706). En 28 mm la ficha trae 4,843 kg/m en una fila, pero sus propios pesos por varilla usan 4,834; aquí va 4,834.</li>
+    <li>6 mm y pulgadas: hoja técnica de <a href="https://acerosarequipa.com/sites/default/files/fichas/2025-09/HT_BARRAS_CORRUGADO_A615_F100_09JUL25_vf_compressed.pdf" rel="noopener">Aceros Arequipa</a> (ASTM A615, NTP 341.031).</li>
+    <li>Libra, galón y pulgada: <a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9" rel="noopener">tablas del NIST</a>.</li>
+  </ul>
+  <p class="nota">Verifica la norma vigente en tu país y la ficha de tu proveedor. La tabla sirve para cotizar, no para diseñar estructuras.</p>
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No pesa tu varilla: el peso real cambia con la tolerancia y el fabricante.</li>
+    <li>No calcula cuánto hierro necesita una obra.</li>
+    <li>No calcula impuestos, ni factura, ni lleva tu inventario.</li>
+    <li>Los tamaños de saco, carretilla, rollo y caneca que vienen son ejemplos: mide los tuyos.</li>
+  </ul>
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Cuántas varillas tiene un quintal?</summary><p>Depende del diámetro, del largo y de cuánto pese tu quintal. Con 45,36 kg y varillas de 12 m: 9,57 de 8 mm, 6,13 de 10 mm y 4,26 de 12 mm. Con un quintal de 100 kg son más del doble. La cifra es teórica: cuenta las que recibes y, si no coincide, ajusta el peso por metro en la tabla.</p></details>
+  <details><summary>¿Cuál es el peso de la varilla por metro?</summary><p>Nominal: 8 mm, 0,395 kg; 10 mm, 0,617 kg; 12 mm, 0,888 kg; 16 mm, 1,578 kg; 3/8", 0,560 kg; 1/2", 0,994 kg. La tabla de arriba trae el resto.</p></details>
+  <details><summary>¿Sirve como calculadora de peso de acero?</summary><p>Sirve para varilla redonda corrugada: kg por metro por largo por cantidad. Para otros perfiles usa el conversor con tu propio factor.</p></details>
+  <details><summary>¿Cómo convertir m3 a sacos?</summary><p>Divide 1000 litros por los litros que caben en tu saco. Con un saco de 30 litros son 33,3 sacos por metro cúbico. Elige «Arena, ripio y áridos» en el conversor y pon el tamaño de tu saco.</p></details>
+  <details><summary>¿Funciona sin internet?</summary><p>El cálculo se hace en tu navegador y no consulta ningún servidor. Si guardas la página completa, abre sin internet.</p></details>
+  <p data-par-texto><a data-par href="#">¿Prefieres tener tu stock y tus proformas armados en Excel por encargo? Mira el servicio para ferreterías.</a></p>
+</section>
+
+
+</main>
+
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+<script>
+(function(){
+'use strict';
+var LB=0.45359237, GAL=3.785411784, CLAVE='varillas_quintal_v1';
+// id, nombre, kg/m, grupo
+var VAR=[['6','6 mm',0.222,'mm'],['8','8 mm',0.395,'mm'],['10','10 mm',0.617,'mm'],['12','12 mm',0.888,'mm'],['14','14 mm',1.208,'mm'],['16','16 mm',1.578,'mm'],['18','18 mm',1.998,'mm'],['20','20 mm',2.466,'mm'],['22','22 mm',2.984,'mm'],['25','25 mm',3.853,'mm'],['28','28 mm',4.834,'mm'],['32','32 mm',6.313,'mm'],
+ ['p38','3/8"',0.560,'pl'],['p12','1/2"',0.994,'pl'],['p58','5/8"',1.552,'pl'],['p34','3/4"',2.235,'pl'],['p78','7/8"',3.042,'pl'],['p1','1"',3.973,'pl'],['p138','1 3/8"',7.907,'pl']];
+var PROD={
+ cemento:{n:'Cemento y sacos',base:'kg',nota:'El saco cambia según el país y la marca: pon el peso que dice el tuyo.',u:[['saco',50],['kg',1],['quintal','Q'],['tonelada',1000]]},
+ arido:{n:'Arena, ripio y áridos (m3 a sacos)',base:'litros',nota:'Saco, carretilla y balde son tamaños de ejemplo. Mide los tuyos en litros.',u:[['m3',1000],['saco',30],['carretilla',60],['balde',20],['litro',1]]},
+ liquido:{n:'Pintura, diluyente y líquidos',base:'litros',nota:'Galón de EE. UU. (3,785 L). La caneca viene como 5 galones: confirma la tuya.',u:[['galón',GAL],['caneca',GAL*5],['litro',1],['cuarto de galón',GAL/4],['m3',1000]]},
+ plancha:{n:'Planchas (triplex, zinc, yeso)',base:'m²',nota:'Plancha de 1,22 × 2,44 m. Cambia el área si la tuya es otra.',u:[['plancha',2.9768],['m²',1],['pie²',0.09290304]]},
+ rollo:{n:'Rollos (cable, manguera, malla)',base:'metros',nota:'El rollo de 100 m es un ejemplo.',u:[['rollo',100],['metro',1],['pie',0.3048],['pulgada',0.0254]]},
+ alambre:{n:'Alambre y clavos (por peso)',base:'kg',nota:'El rollo y la caja son ejemplos: pon los kilos que traen.',u:[['quintal','Q'],['rollo',20],['caja',25],['kg',1],['libra',LB]]},
+ pulgada:{n:'Medidas: pulgada, pie, metro',base:'mm',nota:'1 pulgada = 25,4 mm.',u:[['pulgada',25.4],['mm',1],['cm',10],['metro',1000],['pie',304.8]]},
+ varilla:{n:'Varilla (la elegida arriba)',base:'kg',nota:'Usa el diámetro, el largo, el peso y el quintal de arriba.',u:[]},
+ otro:{n:'Otro producto',base:'unidades',nota:'Define tus unidades. Ejemplo: caja = 100 unidades.',u:[['unidad',1],['caja',100]]}
+};
+var INI={q:'45.36',qotro:'',largo:'12',lotro:'',dia:'12',precio:'',margen:'20',pide:'',tipom:'costo',red:'0.01',mon:'$',dec:'.',filtro:'todas',solov:true,kgm:{},pq:{},prod:'arido',cant:'1',hacia:{},desde:{},pdesde:{},fac:{},extra:{}};
+var S=copia(INI);
+function copia(o){return JSON.parse(JSON.stringify(o));}
+function $(i){return document.getElementById(i);}
+
+/* ---- cálculo puro ---- */
+function num(s){
+  s=String(s==null?'':s).replace(/[\s$]/g,'');
+  if(!/^\d*([.,]\d*)*$/.test(s)||!/\d/.test(s))return NaN;
+  var p=s.lastIndexOf('.'),c=s.lastIndexOf(',');
+  if(p>=0&&c>=0){var d=p>c?'.':',';s=s.split(d==='.'?',':'.').join('');s=s.replace(d,'.');}
+  else if(p>=0||c>=0){var x=p>=0?'.':',';s=s.split(x).length>2?s.split(x).join(''):s.replace(x,'.');}
+  var v=Number(s);return isFinite(v)?v:NaN;
+}
+function porQuintal(q,kgm,L){return q/(kgm*L);}
+function venta(costo,m,tipo){if(!(m>=0))return NaN;if(tipo==='venta')return m<100?costo/(1-m/100):NaN;return costo*(1+m/100);}
+function subir(x,paso){return Math.round(Math.ceil(x/paso-1e-7)*paso*100)/100;}
+
+/* ---- formato ---- */
+function f(x,d){if(!isFinite(x))return '—';var t=x.toFixed(d);if(d>0&&d>2)t=t.replace(/0+$/,'').replace(/\.$/,'');return S.dec===','?t.replace('.',','):t;}
+function din(x){return isFinite(x)?S.mon+' '+f(x,2):'—';}
+function g(x){var t=f(x,x!==0&&Math.abs(x)<10?3:2);return /[.,]/.test(t)?t.replace(/0+$/,'').replace(/[.,]$/,''):t;}
+function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify(S));}catch(e){}}
+function cargar(o){
+  S=copia(INI);
+  if(o&&typeof o==='object')Object.keys(INI).forEach(function(k){if(typeof o[k]===typeof INI[k]&&o[k]!==null)S[k]=o[k];});
+  if(!PROD[S.prod])S.prod='arido';
+  if(!VAR.some(function(v){return v[0]===S.dia;}))S.dia='12';
+}
+function quintal(){return S.q==='otro'?num(S.qotro):num(S.q);}
+function largo(){return S.largo==='otro'?num(S.lotro):num(S.largo);}
+function kgm(v){var x=num(S.kgm[v[0]]);return x>0?x:v[2];}
+function sel(){return VAR.filter(function(v){return v[0]===S.dia;})[0];}
+function lectura(el){
+  var s=el.parentNode.querySelector('.leido');if(!s)return;
+  var t=el.value.trim(),v=num(t);s.className='leido';
+  if(!t){s.textContent='';return;}
+  if(isNaN(v)){s.textContent='No lo entiendo. Escribe solo números.';s.className='leido ojo';return;}
+  if(/^[1-9]\d{0,2}[.,]\d{3}$/.test(t)){s.textContent='Leí '+f(v,3)+'. Si eran miles, escribe '+t.replace(/[.,]/,'')+' sin separador.';s.className='leido ojo';return;}
+  s.textContent=/[.,]/.test(t)?'Leído: '+f(v,4):'';
+}
+
+/* ---- calculadora ---- */
+function fila(v){
+  var q=quintal(),L=largo(),w=kgm(v),peso=w*L,n=porQuintal(q,w,L),propio=num(S.pq[v[0]]),P=propio>0?propio:num(S.precio);
+  var costo=P>0&&n>0?P/n:NaN,bruto=venta(costo,num(S.margen),S.tipom),paso=num(S.red);
+  return {kgm:w,peso:peso,n:n,P:P,costo:costo,bruto:bruto,venta:subir(bruto,paso),metro:subir(bruto/L,paso)};
+}
+function calc(){
+  var v=sel(),x=fila(v),q=quintal(),L=largo(),h='';
+  if(!(q>0&&L>0)){$('r1').textContent='Escribe el peso del quintal y el largo';$('r2').textContent='';$('cifras').innerHTML='';$('r3').textContent='';return;}
+  $('r1').textContent=f(x.n,2)+' varillas por quintal';
+  var ent=Math.floor(x.n+1e-9),sobra=q-ent*x.peso;
+  $('r2').textContent='Varilla de '+v[1]+' × '+f(L,L%1?2:0)+' m · quintal de '+f(q,2)+' kg · '+f(x.kgm,3)+' kg/m · cada varilla pesa '+f(x.peso,3)+' kg. Enteras: '+ent+(sobra>0.001?', y sobran '+f(sobra,2)+' kg':'')+'.';
+  if(isFinite(x.costo)){
+    h+=caja('Te cuesta cada varilla',din(x.costo));
+    if(isFinite(x.venta)){h+=caja('Vende cada varilla a',din(x.venta))+caja('Ganas por varilla',din(x.venta-x.costo))+caja('Por metro',din(x.metro))+caja('Por kilo',din(subir(x.bruto/x.peso,num(S.red))))+caja('Por quintal',din(subir(x.bruto*x.n,num(S.red))));}
+  }
+  $('cifras').innerHTML=h;
+  var n=num(S.pide),t='';
+  if(n>0){t=f(n,n%1?2:0)+' varillas pesan '+f(n*x.peso,2)+' kg ('+f(n*x.peso/q,2)+' quintales)';if(isFinite(x.venta))t+='. Cobra '+din(n*x.venta)+' ('+f(n,n%1?2:0)+' × '+din(x.venta)+')';t+='.';}
+  else if(!isFinite(x.costo))t='Escribe lo que te cuesta el quintal para ver el precio por varilla.';
+  if(isFinite(x.costo)&&!isFinite(x.venta))t='Revisa el margen: sobre el precio de venta debe ser menor que 100.';
+  $('r3').textContent=t;
+}
+function caja(a,b){return '<div><span>'+a+'</span><strong class="resultado">'+esc(b)+'</strong></div>';}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+/* ---- tabla de mostrador ---- */
+function armarTabla(){
+  var tb=document.querySelector('#tabla tbody');tb.innerHTML='';
+  VAR.forEach(function(v){
+    if(S.filtro!=='todas'&&v[3]!==S.filtro)return;
+    var tr=document.createElement('tr');tr.dataset.id=v[0];
+    tr.innerHTML='<td><strong>'+esc(v[1])+'</strong></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num interno"></td><td class="interno"><input data-k="pq" inputmode="decimal" aria-label="precio del quintal '+esc(v[1])+'"></td><td class="num"></td><td class="interno"><input data-k="kgm" inputmode="decimal" aria-label="kg por metro '+esc(v[1])+'"></td>';
+    var k=tr.querySelector('[data-k="kgm"]');k.value=S.kgm[v[0]]||'';k.placeholder=f(v[2],3);
+    tr.querySelector('[data-k="pq"]').value=S.pq[v[0]]||'';
+    tb.appendChild(tr);
+  });
+  pintarTabla();
+}
+function pintarTabla(){
+  Array.prototype.forEach.call(document.querySelectorAll('#tabla tbody tr'),function(tr){
+    var v=VAR.filter(function(a){return a[0]===tr.dataset.id;})[0],x=fila(v),c=tr.children;
+    c[1].textContent=f(x.n,2);c[2].textContent=din(x.venta);c[3].textContent=din(x.metro);c[4].textContent=din(x.costo);
+    c[5].firstChild.placeholder=num(S.precio)>0?f(num(S.precio),2):'—';c[6].textContent=f(x.peso,2);
+  });
+  var d=new Date();
+  $('cabimp').textContent='Varillas de '+f(largo(),largo()%1?2:0)+' m · quintal de '+f(quintal(),2)+' kg · precios sin impuestos · '+d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();
+  document.body.classList.toggle('solo-venta',!!S.solov);
+}
+
+/* ---- conversor ---- */
+function unidades(id){
+  var p=PROD[id],lista;
+  if(id==='varilla'){var v=sel(),w=kgm(v),L=largo(),q=quintal();lista=[{n:'varilla',f:w*L,fijo:1},{n:'quintal',f:q,fijo:1},{n:'kg',f:1,fijo:1},{n:'metro',f:w,fijo:1},{n:'libra',f:LB,fijo:1}];}
+  else lista=p.u.map(function(u){var def=u[1]==='Q'?quintal():u[1],mio=num((S.fac[id]||{})[u[0]]);return {n:u[0],f:mio>0?mio:def,def:def};});
+  (S.extra[id]||[]).forEach(function(e,i){lista.push({n:String(e[0]),f:num(e[1]),propia:i});});
+  return lista;
+}
+function armarConv(){
+  var id=S.prod,u=unidades(id),p=PROD[id];
+  $('pnota').textContent=p.nota;$('base').textContent=p.base;
+  [['hacia',0],['desde',1]].forEach(function(a){
+    var s=$(a[0]),defecto=id==='arido'?(a[1]?'m3':'saco'):(u[a[1]]||u[0]).n;
+    if(id==='liquido'||id==='cemento'||id==='plancha'||id==='rollo'||id==='pulgada'||id==='otro')defecto=a[1]?(id==='liquido'?'caneca':id==='cemento'?'quintal':id==='otro'?'caja':id==='pulgada'?'metro':u[0].n):(id==='liquido'?'galón':id==='cemento'?'saco':id==='otro'?'unidad':id==='pulgada'?'pulgada':u[1].n);
+    s.innerHTML=u.map(function(x){return '<option>'+esc(x.n)+'</option>';}).join('');
+    var g0=S[a[0]][id];s.value=u.some(function(x){return x.n===g0;})?g0:defecto;
+  });
+  $('pdesde').value=S.pdesde[id]||'';
+  var tb=document.querySelector('#eq tbody');tb.innerHTML='';
+  u.forEach(function(x){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+esc(x.n)+'</td><td><input inputmode="decimal" aria-label="factor de '+esc(x.n)+'"></td><td>'+esc(p.base)+(x.propia!=null?' <button type="button" class="btn btn-secundario pequeno" style="padding:2px 10px">quitar</button>':'')+'</td>';
+    var i=tr.querySelector('input');i.value=g(x.f);
+    if(x.fijo)i.disabled=true;
+    i.addEventListener('input',function(){
+      if(x.propia!=null)S.extra[id][x.propia][1]=i.value;
+      else{S.fac[id]=S.fac[id]||{};S.fac[id][x.n]=i.value;}
+      $('eaviso').textContent=num(i.value)>0?'':'El factor de «'+x.n+'» debe ser un número mayor que cero; uso el anterior.';
+      conv();guardar();
+    });
+    var b=tr.querySelector('button');
+    if(b)b.addEventListener('click',function(){S.extra[id].splice(x.propia,1);armarConv();guardar();});
+    tb.appendChild(tr);
+  });
+  $('nueva').hidden=$('agregar').hidden=id==='varilla';
+  $('restaurar').hidden=id==='varilla';
+  conv();
+}
+function conv(){
+  var id=S.prod,u=unidades(id),n=num($('cant').value);
+  function de(nom){return u.filter(function(x){return x.n===nom;})[0];}
+  var a=de($('hacia').value),b=de($('desde').value);
+  if(!(n>=0)||!a||!b||!(a.f>0)||!(b.f>0)){$('c1').textContent='—';$('c2').textContent='Escribe una cantidad y revisa los factores.';return;}
+  var r=n*a.f/b.f;
+  $('c1').textContent=g(n)+' '+a.n+' = '+g(r)+' '+b.n;
+  var t='Equivalencia: 1 '+b.n+' = '+g(b.f/a.f)+' '+a.n+'.',P=num($('pdesde').value);
+  if(P>0){
+    var costo=P*a.f/b.f,br=venta(costo,num(S.margen),S.tipom),v=subir(br,num(S.red));
+    t+=' Cada '+a.n+' te cuesta '+din(costo)+(isFinite(v)?' y con '+f(num(S.margen),num(S.margen)%1?1:0)+' % de margen se vende a '+din(v)+'. Total a cobrar: '+din(v*n)+'.':'.');
+  }
+  $('c2').textContent=t;
+}
+
+/* ---- enlace de la interfaz ---- */
+var CAMPOS=['q','qotro','largo','lotro','dia','precio','margen','pide','tipom','red','mon','dec','filtro','prod','cant'];
+function volcar(){
+  $('dia').innerHTML=VAR.map(function(v){return '<option value="'+v[0]+'">'+esc(v[1])+'</option>';}).join('');
+  $('prod').innerHTML=Object.keys(PROD).map(function(k){return '<option value="'+k+'">'+esc(PROD[k].n)+'</option>';}).join('');
+  CAMPOS.forEach(function(k){$(k).value=S[k];});
+  $('solov').checked=S.solov;
+  $('cq').hidden=S.q!=='otro';$('cl').hidden=S.largo!=='otro';
+  CAMPOS.forEach(function(k){if($(k).tagName==='INPUT')lectura($(k));});
+  armarTabla();calc();armarConv();
+}
+CAMPOS.forEach(function(k){
+  var el=$(k);
+  el.addEventListener(el.tagName==='SELECT'?'change':'input',function(){
+    S[k]=el.value;lectura(el.tagName==='INPUT'?el:{parentNode:el.parentNode,value:''});
+    $('cq').hidden=S.q!=='otro';$('cl').hidden=S.largo!=='otro';
+    if(k==='filtro'||k==='dec')armarTabla();else pintarTabla();
+    calc();
+    if(k==='cant')conv();else armarConv();
+    guardar();
+  });
+});
+['hacia','desde'].forEach(function(k){$(k).addEventListener('change',function(){S[k][S.prod]=$(k).value;conv();guardar();});});
+$('pdesde').addEventListener('input',function(){S.pdesde[S.prod]=this.value;lectura(this);conv();guardar();});
+$('nf').addEventListener('input',function(){lectura(this);});
+document.querySelector('#tabla tbody').addEventListener('input',function(e){
+  var i=e.target,id=i.closest('tr').dataset.id;S[i.dataset.k][id]=i.value;pintarTabla();calc();if(S.prod==='varilla')armarConv();guardar();
+});
+$('solov').addEventListener('change',function(){S.solov=this.checked;pintarTabla();guardar();});
+$('ejemplo').addEventListener('click',function(){S.precio='42.50';S.margen='20';S.pide='8';S.dia='12';S.largo='12';S.q='45.36';volcar();guardar();});
+$('limpiar').addEventListener('click',function(){S.precio='';S.pide='';S.pq={};S.pdesde={};volcar();guardar();});
+$('pesos').addEventListener('click',function(){S.kgm={};volcar();guardar();});
+$('imprimir').addEventListener('click',function(){window.print();});
+$('agregar').addEventListener('click',function(){
+  var n=$('nu').value.trim(),v=num($('nf').value);
+  if(!n||!(v>0)){$('eaviso').textContent='Escribe el nombre y un número mayor que cero.';return;}
+  if(unidades(S.prod).some(function(x){return x.n.toLowerCase()===n.toLowerCase();})){$('eaviso').textContent='Ya existe una unidad con ese nombre.';return;}
+  (S.extra[S.prod]=S.extra[S.prod]||[]).push([n,$('nf').value]);$('nu').value=$('nf').value='';$('eaviso').textContent='';lectura($('nf'));armarConv();guardar();
+});
+$('restaurar').addEventListener('click',function(){delete S.fac[S.prod];delete S.extra[S.prod];$('eaviso').textContent='';armarConv();guardar();});
+$('respaldo').addEventListener('click',function(){
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:CLAVE,datos:S},null,1)],{type:'application/json'}));
+  a.download='respaldo-varillas.json';document.body.appendChild(a);a.click();a.remove();$('rmsg').textContent='Respaldo descargado.';
+});
+$('restau').addEventListener('click',function(){$('archivo').click();});
+$('archivo').addEventListener('change',function(){
+  var file=this.files[0],el=this;if(!file)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{var o=JSON.parse(r.result);if(o.app!==CLAVE||!o.datos)throw 0;cargar(o.datos);volcar();guardar();$('rmsg').textContent='Respaldo cargado.';}
+    catch(e){$('rmsg').textContent='Ese archivo no es un respaldo de esta herramienta. No cambié nada.';}
+    el.value='';
+  };
+  r.readAsText(file);
+});
+
+window.__autoprueba=function(){
+  var casos=[
+    ['12 mm x 12 m en 45,36 kg',porQuintal(45.36,0.888,12),4.2568],
+    ['8 mm x 9 m en 45,36 kg',porQuintal(45.36,0.395,9),12.7595],
+    ['12 mm x 12 m en 100 kg',porQuintal(100,0.888,12),9.3844],
+    ['costo por varilla con quintal a 42',42/porQuintal(45.36,0.888,12),9.8667],
+    ['margen 20 sobre costo',venta(10,20,'costo'),12],
+    ['margen 20 sobre venta',venta(10,20,'venta'),12.5],
+    ['redondeo a 0,05',subir(11.84,0.05),11.85],
+    ['redondeo exacto no sube',subir(12,0.05),12],
+    ['leer 1.234,5',num('1.234,5'),1234.5],
+    ['leer 42,50',num('42,50'),42.5]
+  ];
+  var mal=casos.filter(function(c){return !(Math.abs(c[1]-c[2])<0.0006);});
+  return {ok:!mal.length,detalle:mal.length?mal.map(function(c){return c[0]+': '+c[1];}).join('; '):casos.length+' casos correctos'};
+};
+
+try{cargar(JSON.parse(localStorage.getItem(CLAVE)));}catch(e){cargar(null);}
+volcar();
+})();
+</script>
+</body>
+</html>

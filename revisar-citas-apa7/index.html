@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisar citas y referencias APA 7 sin subir tu tesis</title>
+<meta name="description" content="Cruza las citas de tu tesis con la lista de referencias: faltantes, sin citar y años distintos. Nada sale de tu equipo.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 34px 0 6px; } h1 { margin: 0 0 .35em; }
+  textarea { font-size: .92rem; } main > section { padding: 22px 0; }
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px; }
+  .cifras span { display: block; }
+  .bloque { border: 1px solid var(--linea); border-radius: var(--radio); background: var(--papel); padding: 14px 16px; margin-top: 14px; }
+  .num-b { display: inline-block; min-width: 1.9em; text-align: center; border-radius: 999px; background: var(--naranja-suave); padding: 0 6px; }
+  .rojo .num-b { color: var(--rojo); }
+  .item { border-top: 1px solid var(--linea); padding: 10px 0; overflow-wrap: anywhere; }
+  .item p { margin: 4px 0 0; } .item .motivo { color: var(--tinta); } .item .frase { color: var(--gris); font-size: .9rem; }
+  mark { background: #ffe2b8; border-radius: 3px; }
+  .abrir input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .abrir { margin: 0; } .abrir:focus-within { outline: 3px solid var(--naranja); }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/revisar-citas-apa7/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Revisar citas y referencias APA 7 sin subir tu tesis">
+<meta property="og:description" content="Cruza las citas de tu tesis con la lista de referencias: faltantes, sin citar y años distintos. Nada sale de tu equipo.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/revisar-citas-apa7/">
+</head>
+<body>
+<main class="estrecho">
+  <header class="hero">
+    <h1>Revisar citas APA 7 sin subir tu tesis</h1>
+    <p class="bajada">Qué citas faltan en tu lista, qué referencias no citas y qué años no coinciden. Gratis, sin cuenta: nada sale de tu equipo.</p>
+  </header>
+
+  <section aria-label="Revisor" style="padding-top:6px">
+    <div class="acciones" style="margin:0 0 14px">
+      <label class="btn btn-secundario abrir">Abrir mi tesis (.docx)<input type="file" id="archivo" accept=".docx"></label>
+      <button type="button" class="btn btn-secundario" id="ejemplo">Probar con un ejemplo</button>
+    </div>
+    <div class="campo">
+      <label for="texto">1. Texto de tu tesis (sin la lista de referencias)</label>
+      <textarea id="texto" rows="6" placeholder="Pega aquí tus párrafos, con las citas: (Pérez y Mora, 2020)…"></textarea>
+    </div>
+    <div class="campo">
+      <label for="refs">2. Lista de referencias, una por línea</label>
+      <textarea id="refs" rows="6" placeholder="Pérez, A., y Mora, B. (2020). Título del libro. Editorial."></textarea>
+    </div>
+    <div class="acciones" style="margin-top:0">
+      <button type="button" class="btn" id="revisar">Revisar citas</button>
+      <button type="button" class="btn btn-secundario" id="limpiar">Borrar todo</button>
+    </div>
+    <p id="estado" class="pequeno tenue" role="status" style="margin-top:12px">Tu texto se procesa en este navegador. No se envía ni se guarda: si cierras la página, se borra.</p>
+    <div id="salida"></div>
+  </section>
+
+  <section>
+    <p><a data-par href="#">¿Prefieres que alguien ajuste el formato de toda tu tesis según la guía de tu universidad?</a></p>
+  </section>
+
+  <section>
+    <h2>Cómo revisa</h2>
+    <ul class="limpia">
+      <li>Lee cada referencia: autores (antes de la fecha) y año entre paréntesis.</li>
+      <li>Busca citas entre paréntesis y narrativas: «Pérez (2020)», varias separadas con punto y coma, dos años seguidos, «et al.», «como se citó en», «s. f.».</li>
+      <li>Cruza por primer autor y año. Con dos autores exige los dos; con tres o más espera «et al.».</li>
+      <li>Reconoce apellidos compuestos, «de la…», instituciones y siglas presentadas en el texto, como (OMS, 2022) después del nombre completo.</li>
+      <li>Lo que no es seguro (apellido parecido, sigla sin presentar, un lugar seguido de un año como «En Cuenca (2021)», cita textual sin página) va a «Para revisar a mano».</li>
+      <li>Forma: ciudad de editorial, «Recuperado de», DOI antiguo, punto tras el DOI, «et al.» mal escrito, orden alfabético, letras a y b.</li>
+    </ul>
+    <h2>Lo que no hace</h2>
+    <ul class="limpia no">
+      <li>No comprueba que la fuente exista ni que diga lo que le atribuyes.</li>
+      <li>No revisa cursivas, mayúsculas de los títulos ni sangría francesa.</li>
+      <li>No lee PDF ni .doc: copia y pega. No cruza citas numéricas [1] (IEEE o Vancouver).</li>
+      <li>Puede equivocarse con comunicaciones personales, leyes y nombres muy largos. Revisa siempre la frase.</li>
+    </ul>
+    <p class="nota">Herramienta independiente, sin relación con la APA. «y», «s. f.» y «como se citó en» son los usos habituales en guías universitarias en español. Verifica la norma vigente y la guía de tu universidad.</p>
+    <p class="pequeno">Fuentes oficiales, consultadas el 2026-12-25:
+      <a href="https://apastyle.apa.org/style-grammar-guidelines/citations/basic-principles/author-date" target="_blank" rel="noopener">sistema autor-fecha</a>,
+      <a href="https://apastyle.apa.org/style-grammar-guidelines/citations/basic-principles/same-year-author" target="_blank" rel="noopener">mismo autor y año</a>,
+      <a href="https://apastyle.apa.org/style-grammar-guidelines/paper-format/reference-list" target="_blank" rel="noopener">lista de referencias</a>,
+      <a href="https://apastyle.apa.org/style-grammar-guidelines/references/dois-urls" target="_blank" rel="noopener">DOI y URL</a>,
+      <a href="https://apastyle.apa.org/blog/publisher-locations-in-book-references" target="_blank" rel="noopener">ciudad de la editorial</a>.</p>
+  </section>
+
+  <section>
+    <h2>Preguntas frecuentes</h2>
+    <details><summary>¿Cómo revisar citas APA 7 antes de entregar la tesis?</summary><p>Abre tu .docx o pega el texto y las referencias. Corrige primero las citas que faltan y los años, después las referencias sin citar y al final la forma.</p></details>
+    <details><summary>¿Es un verificador de citas APA 7 o un generador?</summary><p>Es un verificador: cruza lo que ya escribiste. No redacta citas ni inventa datos de las fuentes.</p></details>
+    <details><summary>¿Sirve como verificador de referencias APA?</summary><p>Señala errores de forma frecuentes y referencias sin citar. No reemplaza leer cada referencia contra la fuente.</p></details>
+    <details><summary>¿Mi tesis se sube a algún servidor?</summary><p>No. El archivo y el texto se leen dentro de tu navegador. Puedes desconectar internet después de abrir la página y seguirá revisando.</p></details>
+    <details><summary>¿Las citas de entrevistas o correos van en la lista?</summary><p>En APA 7 las comunicaciones personales se citan solo en el texto. La herramienta puede marcarlas como faltantes: ignora ese aviso.</p></details>
+  </section>
+
+  
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuenca Apartment Comparison: Real Monthly Cost</title>
+<meta name="description" content="Compare up to 5 Cuenca apartments by real monthly cost, with Spanish questions to ask each landlord.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 10px}section{padding:22px 0}
+.apt{margin-bottom:16px}.apt h3{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:12px}
+.quitar{background:none;border:0;color:var(--gris);font:inherit;font-size:.85rem;text-decoration:underline;cursor:pointer}
+.marca-chk{display:flex;gap:9px;align-items:flex-start;font-weight:500;margin:6px 0}.marca-chk input{margin-top:5px}
+.sub{font-weight:650;margin:14px 0 8px}.q{border-bottom:1px solid var(--linea);padding:10px 0}.q p{margin:0}
+.es{font-weight:600}.pron{font-family:var(--mono);font-size:.8rem;color:var(--gris)}
+.mejor{background:var(--naranja-suave)}.aviso-campo{color:var(--rojo);font-size:.82rem;margin-top:3px}
+#res th,#res td{white-space:nowrap}#res td:first-child{white-space:normal;min-width:130px;font-weight:600}
+.btn.chico{padding:9px 16px;font-size:.9rem}
+@media print{#res{font-size:8pt}#res th,#res td{white-space:normal!important;min-width:0!important;padding:3px}#lista,#agregar,#preguntas select{display:none}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/cuenca-apartment-comparison/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Cuenca Apartment Comparison: Real Monthly Cost">
+<meta property="og:description" content="Compare up to 5 Cuenca apartments by real monthly cost, with Spanish questions to ask each landlord.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/cuenca-apartment-comparison/">
+</head>
+<body>
+<header class="hero contenedor">
+  <span class="etiqueta">Free tool · Cuenca, Ecuador</span>
+  <h1>Which apartment really costs less?</h1>
+  <p class="bajada">Rent is only part of it. Add the condo fee (<span lang="es">alícuota</span>), utilities, internet, transport and move-in costs for up to 5 places. Then get the questions to ask each landlord, in Spanish.</p>
+  <div class="acciones">
+    <button class="btn" type="button" id="ejemplo">Show me an example</button>
+    <button class="btn btn-secundario" type="button" id="limpiar">Start empty</button>
+  </div>
+</header>
+
+<main>
+<section class="contenedor">
+  <div class="tarjeta">
+    <div class="fila">
+      <div class="campo"><label for="stay">Months you expect to stay</label><input id="stay" inputmode="numeric" value="12"></div>
+    </div>
+    <label class="marca-chk"><input type="checkbox" id="incDep"> <span>Also spread the deposit over my stay (tick this if you doubt you will get it back)</span></label>
+    <p class="pequeno tenue" style="margin:8px 0 0">All amounts in US dollars. <strong>Empty means "I don't know yet"</strong>. Type <strong>0</strong> if it is included or does not apply.</p>
+  </div>
+</section>
+
+<section class="contenedor" aria-label="Apartments">
+  <div id="lista"></div>
+  <button class="btn btn-secundario" type="button" id="agregar">+ Add apartment</button>
+</section>
+
+<section class="contenedor" id="resultados">
+  <h2>Comparison by real monthly cost</h2>
+  <p id="veredicto" class="nota" aria-live="polite"></p>
+  <div class="tabla-scroll"><table id="res"></table></div>
+  <div class="acciones">
+    <button class="btn btn-secundario chico" type="button" id="imprimir">Print</button>
+    <button class="btn btn-secundario chico" type="button" id="respaldo">Download backup</button>
+    <label class="btn btn-secundario chico" style="margin:0">Restore backup<input type="file" id="restaurar" accept=".json,application/json" hidden></label>
+  </div>
+  <p class="pequeno tenue" id="guardado">Your entries are saved in this browser only. Nothing is uploaded.</p>
+</section>
+
+<section class="contenedor" id="preguntas">
+  <h2>Questions to ask, in Spanish</h2>
+  <p>The list changes with what you still don't know about each place.</p>
+  <div class="campo" style="max-width:420px"><label for="cual">Apartment</label><select id="cual"></select></div>
+  <div id="qs"></div>
+  <div class="acciones">
+    <button class="btn chico" type="button" id="copiar">Copy the Spanish message</button>
+    <a class="btn btn-secundario chico" id="wa" target="_blank" rel="noopener" href="https://wa.me/">Send by WhatsApp</a>
+  </div>
+  <p class="pequeno tenue" id="copiado" aria-live="polite">WhatsApp opens with the message ready. You choose the contact and press send.</p>
+  <details><summary>Preview the message</summary><pre id="msg" lang="es" style="white-space:pre-wrap"></pre></details>
+  <p class="pequeno tenue">Pronunciation is an approximate English respelling; CAPITALS mark the stressed syllable.</p>
+</section>
+
+<section class="estrecho">
+  <h2>Viewing checklist</h2>
+  <p class="tenue">Check these while you are inside. These ticks are not saved.</p>
+  <label class="marca-chk"><input type="checkbox"> <span>Run every tap and the shower: pressure, hot water, drainage.</span></label>
+  <label class="marca-chk"><input type="checkbox"> <span>Ask how water is heated (gas cylinder, piped gas or electric) and light it.</span></label>
+  <label class="marca-chk"><input type="checkbox"> <span>Look for damp, mold or peeling paint on ceilings, corners and inside closets.</span></label>
+  <label class="marca-chk"><input type="checkbox"> <span>Test sockets, lights, windows, locks and the intercom.</span></label>
+  <label class="marca-chk"><input type="checkbox"> <span>Run an internet speed test if there is a connection, and check your phone signal.</span></label>
+  <label class="marca-chk"><input type="checkbox"> <span>Stand still with the windows open: traffic, dogs, bars, construction.</span></label>
+  <label class="marca-chk"><input type="checkbox"> <span>Find the electricity and water meters and photograph the readings.</span></label>
+  <label class="marca-chk"><input type="checkbox"> <span>Come back at night: street lighting, the walk from the bus or tram.</span></label>
+</section>
+
+<section class="estrecho">
+  <h2>New rental rules in Ecuador (since December 21, 2026)</h2>
+  <p>A reform of the <span lang="es">Ley de Inquilinato</span> (tenancy law) was published in the Registro Oficial, Seventh Supplement No. 433. Points that matter when you compare places:</p>
+  <ul class="limpia">
+    <li><strong>Deposit:</strong> no more than two months of rent (art. 27.7).</li>
+    <li><strong>Term:</strong> the tenant has a right to at least two years. Exceptions include temporary housing when you keep your usual home elsewhere and the contract says so (art. 28).</li>
+    <li><strong>Leaving early:</strong> the agreed term binds both sides (art. 28). Ask what happens if you must leave.</li>
+    <li><strong>Increases:</strong> the landlord cannot raise the rent on their own during the contract (art. 18).</li>
+    <li><strong>In writing:</strong> contracts must be written, on paper or electronic (art. 27). Furnished places need a signed inventory with photos (art. 27.1).</li>
+    <li><strong>Rent certificate:</strong> the law requires a certificate that sets the maximum rent before a property is rented (art. 12).</li>
+  </ul>
+  <p class="nota" style="margin-top:14px">General information, not legal advice. Contracts signed before the reform keep their validity. <strong>Verify the current rule</strong> before you sign. Source: <a href="https://strapi.lexis.com.ec/uploads/Registro_Oficial_Ano_ll_Septimo_Suplemento_No_433_del_21_de_diciembre_de_2026_LEXIS_ECUADOR_8188fd1c4e.pdf" target="_blank" rel="noopener">official gazette text (copy hosted by Lexis, in Spanish)</a>; <a href="https://www.registroficial.gob.ec" target="_blank" rel="noopener">Registro Oficial</a>. Checked December 25, 2026.</p>
+</section>
+
+<section class="estrecho">
+  <h2>How it is calculated</h2>
+  <p><strong>Real monthly cost</strong> = rent + condo fee (only if you pay it on top) + electricity + water + gas + internet + transport + other monthly costs + (one-time costs ÷ months you expect to stay).</p>
+  <p>One-time costs are furniture, missing appliances, gas setup and other move-in fees. The deposit is left out unless you tick the box, because it should come back.</p>
+  <p><strong>Cash on day one</strong> = first month of rent + deposit + one-time costs.</p>
+  <h3>Limits</h3>
+  <ul class="limpia no">
+    <li>It has no price data for Cuenca. Every number is yours: from the listing, the landlord or past receipts.</li>
+    <li>Empty fields are not counted, so a total marked ≥ is a minimum.</li>
+    <li>If you do not know who pays the condo fee and you typed an amount, it is counted until the owner says it is included.</li>
+    <li>It does not judge safety, neighborhood quality or whether a contract is valid.</li>
+  </ul>
+  <h2>Questions people ask</h2>
+  <details><summary>What should I know about renting an apartment in Cuenca, Ecuador?</summary><p>Compare the full monthly cost, not only the advertised rent. Ask who pays the condo fee, ask to see recent bills, and get the contract and inventory in writing.</p></details>
+  <details><summary>What is the "alícuota" when you rent in Cuenca?</summary><p>It is the monthly condo fee of a building or gated community. Some landlords include it in the rent and others charge it on top. Ask, and ask for the last receipt.</p></details>
+  <details><summary>How do I estimate Cuenca apartment rental costs and cost of living?</summary><p>Do not rely on city averages for a decision between two places. Ask each landlord what the last electricity and water bills were, price your own internet plan, and count your rides per week.</p></details>
+  <details><summary>How do I estimate transport?</summary><p>Count your usual rides per week, multiply by the price of each ride, then by 4.33. A cheap apartment far from your daily places can end up costing more.</p></details>
+  <details><summary>Is there a renters guide to finding your home in Cuenca?</summary><p>This page covers the comparison, the questions and the viewing checklist. Expat blogs publish neighborhood guides, which help you choose where to look first.</p></details>
+  <p>Want someone to go to the viewing with you? <a data-par href="#">See the bilingual viewing service</a>.</p>
+</section>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var KEY = 'cuenca-compare-v1', MAX = 5;
+var MONTHLY = [['elec','Electricity / month'],['water','Water / month'],['gas','Gas / month'],['net','Internet / month'],['trans','Transport from here / month'],['otherM','Other monthly (parking, guard)']];
+var ONCE = [['deposit','Deposit (garantía)'],['furn','Furniture to buy'],['appl','Missing appliances'],['gasSet','Gas setup (cylinder, hose)'],['otherO','Other move-in fees']];
+var CHECKS = [['receipt','I saw the last condo fee receipt'],['bills','I saw recent electricity and water bills'],['written','Written contract offered'],['cert','Rent certificate shown (certificado de fijación del canon)'],['furnished','It is rented furnished'],['inventory','Signed inventory with photos offered']];
+
+function blank(n) { return { name: n || '', rent: '', condo: '', who: 'unknown' }; }
+function num(v) {
+  if (v === undefined || v === null || String(v).trim() === '') return null;
+  var n = Tabla.numero(v);
+  return (isNaN(n) || n < 0) ? NaN : n;
+}
+function calc(a, stay, incDep) {
+  var missing = [], bad = false;
+  function val(k, label) {
+    var n = num(a[k]);
+    if (n === null) { if (label) missing.push(label); return 0; }
+    if (isNaN(n)) { bad = true; return 0; }
+    return n;
+  }
+  var rent = val('rent', 'rent'), condo = 0;
+  if (a.who === 'tenant') condo = val('condo', 'condo fee');
+  else if (a.who !== 'included') { condo = val('condo'); missing.push('who pays the condo fee'); }
+  var rec = rent + condo;
+  MONTHLY.forEach(function (f) { rec += val(f[0], f[0] === 'otherM' ? null : f[1].replace(' / month', '').replace(' from here', '').toLowerCase()); });
+  var condoOpen = a.who !== 'included' && num(a.condo) === null;
+  var dep = val('deposit', 'deposit'), once = 0;
+  ONCE.slice(1).forEach(function (f) { once += val(f[0], f[0] === 'otherO' ? null : f[1].split(' (')[0].toLowerCase()); });
+  var months = Math.max(1, Math.round(num(stay) || 12));
+  var spread = (once + (incDep ? dep : 0)) / months;
+  var r2 = function (x) { return Math.round(x * 100) / 100; };
+  return { rent: r2(rent), condo: r2(condo), recurring: r2(rec), spread: r2(spread), real: r2(rec + spread), dayOne: r2(rent + dep + once), total: r2((rec + spread) * months), dep: dep, months: months, missing: missing, bad: bad,
+    minReal: missing.some(function (m) { return m === 'who pays the condo fee' ? condoOpen : (m !== 'deposit' || incDep); }),
+    minDay: num(a.rent) === null || ONCE.some(function (f) { return f[0] !== 'otherO' && num(a[f[0]]) === null; }), has: num(a.rent) !== null && !isNaN(num(a.rent)) };
+}
+
+var Q = {
+  avail: ['¿Todavía está disponible el departamento?', 'toh-dah-VEE-ah ehs-TAH dees-poh-NEE-bleh ehl deh-par-tah-MEN-toh', 'Is the apartment still available?'],
+  rent: ['¿Cuánto es el arriendo mensual?', 'KWAHN-toh ehs ehl ah-RRYEN-doh men-SWAHL', 'How much is the monthly rent?'],
+  who: ['¿La alícuota está incluida en el arriendo o se paga aparte? ¿Quién la paga?', 'lah ah-LEE-kwoh-tah ehs-TAH een-kloo-EE-dah ehn ehl ah-RRYEN-doh oh seh PAH-gah ah-PAR-teh. kyen lah PAH-gah', 'Is the condo fee included or paid separately? Who pays it?'],
+  condo: ['¿De cuánto es la alícuota al mes?', 'deh KWAHN-toh ehs lah ah-LEE-kwoh-tah ahl mehs', 'How much is the condo fee per month?'],
+  receipt: ['¿Me puede mostrar el último comprobante de la alícuota?', 'meh PWEH-deh mohs-TRAHR ehl OOL-tee-moh kohm-proh-BAHN-teh deh lah ah-LEE-kwoh-tah', 'Can you show me the last condo fee receipt?'],
+  bills: ['¿Me puede enviar las últimas planillas de luz y de agua?', 'meh PWEH-deh ehn-VYAHR lahs OOL-tee-mahs plah-NEE-yahs deh loos ee deh AH-gwah', 'Can you send me the latest electricity and water bills?'],
+  meters: ['¿El medidor de luz y el de agua son solo para este departamento?', 'ehl meh-dee-DOHR deh loos ee ehl deh AH-gwah sohn SOH-loh PAH-rah EHS-teh deh-par-tah-MEN-toh', 'Are the electricity and water meters only for this apartment?'],
+  gas: ['¿El agua caliente y la cocina funcionan con gas o con electricidad? ¿Cuánto se gasta al mes?', 'ehl AH-gwah kah-LYEN-teh ee lah koh-SEE-nah foon-SYOH-nahn kohn gahs oh kohn eh-lehk-tree-see-DAHD. KWAHN-toh seh GAHS-tah ahl mehs', 'Do hot water and the stove use gas or electricity? How much per month?'],
+  net: ['¿Qué internet llega al edificio? ¿Está incluido?', 'keh een-tehr-NEHT YEH-gah ahl eh-dee-FEE-syoh. ehs-TAH een-kloo-EE-doh', 'Which internet providers reach the building? Is it included?'],
+  trans: ['¿Qué líneas de bus pasan cerca?', 'keh LEE-neh-ahs deh boos PAH-sahn SEHR-kah', 'Which bus lines pass nearby?'],
+  deposit: ['¿Cuánto es la garantía y cómo se devuelve?', 'KWAHN-toh ehs lah gah-rahn-TEE-ah ee KOH-moh seh deh-VWEHL-veh', 'How much is the deposit and how is it returned?'],
+  furn: ['¿Qué muebles y electrodomésticos quedan en el departamento?', 'keh MWEH-blehs ee eh-lehk-troh-doh-MEHS-tee-kohs KEH-dahn ehn ehl deh-par-tah-MEN-toh', 'Which furniture and appliances stay in the apartment?'],
+  inventory: ['¿Podemos firmar un inventario con fotos de los muebles?', 'poh-DEH-mohs feer-MAHR oon een-vehn-TAH-ryoh kohn FOH-tohs deh lohs MWEH-blehs', 'Can we sign a furniture inventory with photos?'],
+  written: ['¿Podemos firmar un contrato por escrito? ¿Puedo leerlo antes?', 'poh-DEH-mohs feer-MAHR oon kohn-TRAH-toh pohr ehs-KREE-toh. PWEH-doh leh-EHR-loh AHN-tehs', 'Can we sign a written contract? May I read it first?'],
+  cert: ['¿Tiene el certificado de fijación del canon de arrendamiento?', 'TYEH-neh ehl sehr-tee-fee-KAH-doh deh fee-hah-SYOHN dehl KAH-nohn deh ah-rrehn-dah-MYEN-toh', 'Do you have the rent-fixing certificate?'],
+  term: ['¿De cuánto tiempo es el contrato? ¿Qué pasa si tengo que salir antes?', 'deh KWAHN-toh TYEM-poh ehs ehl kohn-TRAH-toh. keh PAH-sah see TEHN-goh keh sah-LEER AHN-tehs', 'How long is the contract? What happens if I have to leave early?']
+};
+function keys(a, stay) {
+  var k = ['avail'];
+  function empty(x) { return num(a[x]) === null; }
+  if (empty('rent')) k.push('rent');
+  if (a.who !== 'tenant' && a.who !== 'included') k.push('who');
+  if (a.who !== 'included' && empty('condo')) k.push('condo');
+  if (a.who !== 'included' && !a.receipt) k.push('receipt');
+  if (!a.bills) k.push('bills', 'meters');
+  if (empty('gas')) k.push('gas');
+  if (empty('net')) k.push('net');
+  if (empty('trans')) k.push('trans');
+  if (empty('deposit')) k.push('deposit');
+  if (empty('furn') || empty('appl')) k.push('furn');
+  if (a.furnished && !a.inventory) k.push('inventory');
+  if (!a.written) k.push('written');
+  if (!a.cert) k.push('cert');
+  k.push('term');
+  return k;
+}
+function message(a, stay) {
+  var n = (a.name || '').trim();
+  return 'Buenos días. Me interesa el departamento' + (n ? ' (' + n + ')' : '') + '. Tengo estas preguntas:\n' +
+    keys(a, stay).map(function (k, i) { return (i + 1) + '. ' + Q[k][0]; }).join('\n') + '\nMuchas gracias.';
+}
+
+var state = { stay: '12', incDep: false, apts: [blank()] };
+var $ = function (id) { return document.getElementById(id); };
+function el(tag, attrs, text) {
+  var e = document.createElement(tag);
+  for (var k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function money(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+function label(a, i) { return (a.name || '').trim() || 'Apartment ' + (i + 1); }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { $('guardado').textContent = 'This browser is not saving your entries. Use "Download backup".'; }
+}
+function hint(input, box) {
+  var v = input.value.trim(), n = num(v), t = '';
+  if (v && isNaN(n)) t = 'Not a valid amount. Type digits only, like 350 or 12.50.';
+  else if (/[.,]\d{3}$/.test(v)) t = 'Read as ' + money(n) + '. Retype without separators if that is wrong.';
+  box.textContent = t;
+}
+function field(a, i, key, text, numeric) {
+  var d = el('div', { 'class': 'campo' }), id = key + '-' + i;
+  d.appendChild(el('label', { 'for': id }, text));
+  var inp = el('input', { id: id });
+  if (numeric) { inp.setAttribute('inputmode', 'decimal'); inp.setAttribute('placeholder', "don't know"); }
+  inp.value = a[key] || '';
+  var warn = el('div', { 'class': 'aviso-campo' });
+  inp.addEventListener('input', function () { a[key] = inp.value; if (numeric) hint(inp, warn); update(); });
+  d.appendChild(inp); d.appendChild(warn);
+  if (numeric) hint(inp, warn);
+  return d;
+}
+function draw() {
+  var list = $('lista'); list.textContent = '';
+  state.apts.forEach(function (a, i) {
+    var card = el('div', { 'class': 'tarjeta apt' });
+    var h = el('h3'); h.appendChild(el('span', {}, 'Apartment ' + (i + 1)));
+    if (state.apts.length > 1) {
+      var rm = el('button', { type: 'button', 'class': 'quitar' }, 'Remove');
+      rm.addEventListener('click', function () { if (confirm('Remove this apartment?')) { state.apts.splice(i, 1); draw(); } });
+      h.appendChild(rm);
+    }
+    card.appendChild(h);
+    var r1 = el('div', { 'class': 'fila' });
+    r1.appendChild(field(a, i, 'name', 'Name or street (used in the message)'));
+    r1.appendChild(field(a, i, 'rent', 'Rent / month', true));
+    var dw = el('div', { 'class': 'campo' });
+    dw.appendChild(el('label', { 'for': 'who-' + i }, 'Who pays the condo fee?'));
+    var sel = el('select', { id: 'who-' + i });
+    [['unknown', "Don't know yet"], ['tenant', 'I pay it on top'], ['included', 'Owner pays / included / none']].forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, o[1])); });
+    sel.value = a.who || 'unknown';
+    sel.addEventListener('change', function () { a.who = sel.value; update(); });
+    dw.appendChild(sel); r1.appendChild(dw);
+    r1.appendChild(field(a, i, 'condo', 'Condo fee / month', true));
+    card.appendChild(r1);
+    card.appendChild(el('div', { 'class': 'sub' }, 'Monthly costs'));
+    var r2 = el('div', { 'class': 'fila' });
+    MONTHLY.forEach(function (f) { r2.appendChild(field(a, i, f[0], f[1], true)); });
+    card.appendChild(r2);
+    card.appendChild(el('div', { 'class': 'sub' }, 'One-time costs to move in'));
+    var r3 = el('div', { 'class': 'fila' });
+    ONCE.forEach(function (f) { r3.appendChild(field(a, i, f[0], f[1], true)); });
+    card.appendChild(r3);
+    card.appendChild(el('div', { 'class': 'sub' }, 'Proof you have seen'));
+    CHECKS.forEach(function (c) {
+      var lb = el('label', { 'class': 'marca-chk' }), cb = el('input', { type: 'checkbox', id: c[0] + '-' + i });
+      cb.checked = !!a[c[0]];
+      cb.addEventListener('change', function () { a[c[0]] = cb.checked; update(); });
+      lb.appendChild(cb); lb.appendChild(el('span', {}, c[1])); card.appendChild(lb);
+    });
+    list.appendChild(card);
+  });
+  $('agregar').disabled = state.apts.length >= MAX;
+  $('agregar').textContent = state.apts.length >= MAX ? 'Maximum of 5 apartments' : '+ Add apartment';
+  update();
+}
+function update() {
+  save();
+  var rows = state.apts.map(function (a, i) { return { a: a, i: i, r: calc(a, state.stay, state.incDep) }; });
+  var ok = rows.filter(function (x) { return x.r.has && !x.r.bad; }).sort(function (x, y) { return x.r.real - y.r.real; });
+  var t = $('res'); t.textContent = '';
+  var v = $('veredicto');
+  if (!ok.length) v.textContent = 'Type at least one rent (or press "Show me an example") to see the comparison.';
+  else {
+    var best = ok[0], txt = label(best.a, best.i) + ': ' + money(best.r.real) + ' a month is the lowest real cost';
+    if (ok.length > 1) {
+      var cheapRent = ok.slice().sort(function (x, y) { return x.r.rent - y.r.rent; })[0];
+      if (cheapRent.r.rent < best.r.rent) txt += '. ' + label(cheapRent.a, cheapRent.i) + ' has the lowest rent, but costs ' + money(Math.round((cheapRent.r.real - best.r.real) * 100) / 100) + ' more per month';
+    }
+    txt += '.';
+    if (ok.some(function (x) { return x.r.missing.length; })) txt += ' Careful: some amounts are still unknown, so the order can change.';
+    v.textContent = txt;
+    var head = el('tr');
+    ['Apartment', 'Real / month', 'vs. lowest', 'Rent', 'Condo fee', 'One-time, per month', 'Cash on day one', 'Total for stay', 'Condo: who pays', 'Receipt seen', 'Still unknown', 'Watch out'].forEach(function (h, k) { head.appendChild(el('th', k >= 1 && k <= 7 ? { 'class': 'num' } : {}, h)); });
+    t.appendChild(head);
+    ok.forEach(function (x, n) {
+      var a = x.a, r = x.r, tr = el('tr', n === 0 ? { 'class': 'mejor' } : {}), warn = [];
+      if (r.rent > 0 && r.dep > 2 * r.rent) warn.push('Deposit above 2 months of rent');
+      if (!a.written) warn.push('No written contract yet');
+      if (a.furnished && !a.inventory) warn.push('Furnished, no inventory');
+      if (!a.cert) warn.push('Rent certificate not seen');
+      var cells = [label(a, x.i), (r.minReal ? '≥ ' : '') + money(r.real), n === 0 ? '—' : '+' + money(Math.round((r.real - best.r.real) * 100) / 100), money(r.rent), money(r.condo), money(r.spread), (r.minDay ? '≥ ' : '') + money(r.dayOne), (r.minReal ? '≥ ' : '') + money(r.total),
+        { tenant: 'You', included: 'Owner / included', unknown: 'Not known' }[a.who || 'unknown'], a.who === 'included' ? 'n/a' : (a.receipt ? 'Yes' : 'No'), r.missing.length ? r.missing.join(', ') : 'Nothing', warn.join('; ') || '—'];
+      cells.forEach(function (c, k) {
+        var td = el('td', k >= 1 && k <= 7 ? { 'class': 'num' } : {}, c);
+        if (k >= 10) td.style.cssText = 'white-space:normal;min-width:170px';
+        tr.appendChild(td);
+      });
+      t.appendChild(tr);
+    });
+  }
+  var bad = rows.filter(function (x) { return x.r.bad; });
+  if (bad.length) v.textContent += ' Fix the invalid amount in ' + bad.map(function (x) { return label(x.a, x.i); }).join(', ') + ' to include it.';
+  var s = $('cual'), prev = s.value; s.textContent = '';
+  state.apts.forEach(function (a, i) { s.appendChild(el('option', { value: i }, label(a, i))); });
+  s.value = state.apts[prev] ? prev : '0';
+  drawQ();
+}
+function drawQ() {
+  var a = state.apts[+$('cual').value || 0], box = $('qs'); box.textContent = '';
+  keys(a, state.stay).forEach(function (k) {
+    var d = el('div', { 'class': 'q' });
+    d.appendChild(el('p', { 'class': 'es', lang: 'es' }, Q[k][0]));
+    d.appendChild(el('p', { 'class': 'pron' }, Q[k][1]));
+    d.appendChild(el('p', { 'class': 'tenue pequeno' }, Q[k][2]));
+    box.appendChild(d);
+  });
+  var m = message(a, state.stay);
+  $('msg').textContent = m;
+  $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(m);
+}
+function load(data) {
+  if (!data || !Array.isArray(data.apts) || !data.apts.length) return false;
+  state = { stay: String(data.stay || '12'), incDep: !!data.incDep, apts: data.apts.slice(0, MAX).map(function (a) { var b = blank(); for (var k in a) b[k] = typeof a[k] === 'boolean' ? a[k] : String(a[k]); return b; }) };
+  $('stay').value = state.stay; $('incDep').checked = state.incDep;
+  return true;
+}
+var EXAMPLE = { stay: '12', apts: [
+  { name: 'Example A · near the river', rent: '380', who: 'tenant', condo: '70', elec: '25', water: '9', gas: '4', net: '30', trans: '15', otherM: '0', deposit: '760', furn: '0', appl: '0', gasSet: '0', otherO: '0', receipt: true, bills: true, written: true, furnished: true },
+  { name: 'Example B · farther out', rent: '320', who: 'tenant', condo: '35', elec: '22', water: '8', gas: '4', net: '30', trans: '60', otherM: '0', deposit: '640', furn: '900', appl: '450', gasSet: '60', otherO: '0', written: true },
+  { name: 'Example C · fee included', rent: '450', who: 'included', elec: '22', water: '', gas: '4', net: '0', trans: '20', otherM: '0', deposit: '450', furn: '0', appl: '0', gasSet: '0', otherO: '0' }
+] };
+
+$('ejemplo').addEventListener('click', function () {
+  var own = state.apts.some(function (a) { return a.rent && !/^Example/.test(a.name); });
+  if (own && !confirm('Replace your apartments with the example?')) return;
+  load(EXAMPLE); draw(); $('resultados').scrollIntoView({ behavior: 'smooth' });
+});
+$('limpiar').addEventListener('click', function () { if (confirm('Delete everything you typed?')) { load({ apts: [blank()] }); draw(); } });
+$('agregar').addEventListener('click', function () { if (state.apts.length < MAX) { state.apts.push(blank()); draw(); } });
+$('stay').addEventListener('input', function () { state.stay = $('stay').value; update(); });
+$('incDep').addEventListener('change', function () { state.incDep = $('incDep').checked; update(); });
+$('cual').addEventListener('change', drawQ);
+$('copiar').addEventListener('click', function () {
+  var m = $('msg').textContent, out = $('copiado');
+  function fallback() { var t = el('textarea'); t.value = m; document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); out.textContent = ok ? 'Copied.' : 'Could not copy. Open "Preview the message" and copy it by hand.'; }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m).then(function () { out.textContent = 'Copied.'; }, fallback);
+  else fallback();
+});
+$('imprimir').addEventListener('click', function () { window.print(); });
+$('respaldo').addEventListener('click', function () {
+  var a = el('a', { download: 'cuenca-apartments-backup.json', href: URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' })) });
+  document.body.appendChild(a); a.click(); a.remove();
+});
+$('restaurar').addEventListener('change', function (ev) {
+  var f = ev.target.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function () {
+    var ok = false; try { ok = load(JSON.parse(rd.result)); } catch (e) {}
+    if (ok) draw();
+    $('guardado').textContent = ok ? 'Backup restored.' : 'That file is not a backup from this tool.';
+    ev.target.value = '';
+  };
+  rd.readAsText(f);
+});
+try { load(JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
+draw();
+
+window.__autoprueba = function () {
+  var a = calc({ rent: '400', who: 'tenant', condo: '50', elec: '20', water: '8', gas: '3', net: '30', trans: '25', deposit: '400', furn: '600', appl: '0', gasSet: '0' }, '12', false);
+  var b = calc({ rent: '500', who: 'included', condo: '60' }, '12', false);
+  var c = calc({ rent: '300', who: 'included', deposit: '600' }, '6', true);
+  var d = calc({ rent: '1,200', who: 'unknown', condo: '12,50', elec: 'abc' }, '12', false);
+  var t = [a.recurring === 536, a.spread === 50, a.real === 586, a.dayOne === 1400, a.missing.length === 0,
+    b.real === 500, b.condo === 0, b.missing.indexOf('internet') > -1, c.real === 400, c.total === 2400,
+    d.rent === 1200, d.condo === 12.5, d.bad === true,
+    a.minReal === false, b.minReal === true, calc({ rent: '400', who: 'unknown', condo: '50', elec: '1', water: '1', gas: '1', net: '1', trans: '1', furn: '0', appl: '0', gasSet: '0' }, '12', false).minReal === false,
+    keys({ who: 'included', bills: true, written: true, cert: true }, '12').indexOf('who') === -1];
+  var fails = []; t.forEach(function (x, i) { if (!x) fails.push(i); });
+  return { ok: !fails.length, detalle: fails.length ? 'failed: ' + fails.join(',') : t.length + ' checks' };
+};
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

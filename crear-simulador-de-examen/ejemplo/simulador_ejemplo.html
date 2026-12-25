@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Práctica de ingreso (ejemplo)</title><style>:root{--c:#b44f1e;--ct:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#faf6ef;color:#2b2a27;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--c);color:var(--ct);padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2}
+header .t{font-weight:700;display:flex;gap:10px;align-items:center;min-width:0;overflow-wrap:anywhere}
+header img{height:36px;width:auto;background:#fff;border-radius:6px;padding:2px}
+#reloj{font:700 1.3rem ui-monospace,Consolas,monospace;white-space:nowrap}
+#reloj.poco{background:#fff;color:#b3261e;border-radius:8px;padding:0 8px}
+main{width:min(720px,100% - 24px);margin:16px auto 48px}
+.caja{background:#fff;border:1px solid #e8e0d2;border-radius:14px;padding:18px;margin-bottom:14px;overflow-wrap:anywhere}
+h1{font-size:1.4rem;margin:0 0 10px}h2{font-size:1.1rem;margin:0 0 10px}
+.q{white-space:pre-wrap;font-weight:600;margin:6px 0 14px}
+.op{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #e8e0d2;border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;white-space:pre-wrap}
+.op input{margin-top:5px}
+.op.sel{border-color:var(--c);background:#faf6ef}
+button{font:inherit;font-weight:650;border:0;border-radius:999px;padding:11px 20px;background:var(--c);color:var(--ct);cursor:pointer}
+button.s{background:#fff;color:#2b2a27;border:1.5px solid #d8cfbe}
+.fila{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.nums{display:flex;flex-wrap:wrap;gap:6px}
+.nums button{width:42px;height:40px;padding:0;border-radius:8px;background:#fff;color:#2b2a27;border:1.5px solid #d8cfbe}
+.nums button.r{background:#e7ded0}
+.nums button.m{border-color:#d69e00;box-shadow:inset 0 -4px #f2c230}
+.nums button.a{outline:3px solid var(--c)}
+input[type=text],textarea{width:100%;font:inherit;padding:11px;border:1.5px solid #d8cfbe;border-radius:10px;background:#fff;color:inherit}
+textarea{font:13px ui-monospace,Consolas,monospace}
+.grande{font-size:2.6rem;font-weight:750}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e8e0d2;padding:7px 4px;text-align:left}
+.bien{border-left:6px solid #2f7d4f}.mal{border-left:6px solid #b3261e}
+.tenue{color:#6b665e;font-size:.9rem}
+.aviso{color:#b3261e;font-weight:600}
+</style><link rel="icon" type="image/svg+xml" href="../../comun/icono.svg">
+</head><body><header><div class="t"><div><span id="titulo">Práctica de ingreso (ejemplo)</span></div></div><div id="reloj" role="timer"></div></header><main id="app"><div class="caja"><p>Si este mensaje no desaparece, tu visor solo muestra una vista previa. Abre el archivo con un navegador (Chrome, Edge o Firefox).</p></div></main><script type="text/plain" id="datos">eyJ2IjoxLCJzaW1zIjpbeyJpZCI6IjExaml5dzMiLCJ0aXR1bG8iOiJQcsOhY3RpY2EgZGUgaW5ncmVzbyAoZWplbXBsbykiLCJtaW51dG9zIjoxNSwibiI6MCwiYmFyYWphclAiOnRydWUsImJhcmFqYXJPIjp0cnVlLCJwcmVndW50YXMiOlt7InMiOiJOdW3DqXJpY28iLCJxIjoiVW5hIGNhbWlzZXRhIGN1ZXN0YSAyMCBkw7NsYXJlcyB5IHRpZW5lIDE1ICUgZGUgZGVzY3VlbnRvLiDCv0N1w6FudG8gc2UgcGFnYT8iLCJvIjpbIjE1IiwiMTciLCIxOCw1MCIsIjIzIl0sImMiOjEsImUiOiJFbCAxNSAlIGRlIDIwIGVzIDMuIFNlIHBhZ2EgMjAgLSAzID0gMTcuIn0seyJzIjoiTnVtw6lyaWNvIiwicSI6IlNpIDN4ICsgNyA9IDI4LCDCv2N1w6FudG8gdmFsZSB4PyIsIm8iOlsiNSIsIjYiLCI3IiwiOSJdLCJjIjoyLCJlIjoiM3ggPSAyOCAtIDcgPSAyMSwgYXPDrSBxdWUgeCA9IDcuIn0seyJzIjoiTnVtw6lyaWNvIiwicSI6IsK/UXXDqSBuw7ptZXJvIHNpZ3VlPyAyLCA2LCAxMiwgMjAsIDMwLCDigKYiLCJvIjpbIjQyIiwiMzYiLCI0MCIsIjQ0Il0sImMiOjAsImUiOiJMYXMgZGlmZXJlbmNpYXMgc29uIDQsIDYsIDgsIDEwIHkgbGEgc2lndWllbnRlIGVzIDEyOiAzMCArIDEyID0gNDIuIn0seyJzIjoiTnVtw6lyaWNvIiwicSI6IkN1YXRybyBwZXJzb25hcyBwaW50YW4gdW4gYXVsYSBlbiA2IGhvcmFzLiBBbCBtaXNtbyByaXRtbywgwr9jdcOhbnRvIHRhcmRhbiAzIHBlcnNvbmFzPyIsIm8iOlsiNCw1IGhvcmFzIiwiNyBob3JhcyIsIjkgaG9yYXMiLCI4IGhvcmFzIl0sImMiOjMsImUiOiJFbCB0cmFiYWpvIGVzIDQgw5cgNiA9IDI0IGhvcmFzLXBlcnNvbmEuIDI0IC8gMyA9IDggaG9yYXMuIn0seyJzIjoiVmVyYmFsIiwicSI6IsK/Q3XDoWwgZXMgdW4gYW50w7NuaW1vIGRlIMKrZWbDrW1lcm/Cuz8iLCJvIjpbIkJyZXZlIiwiRHVyYWRlcm8iLCJGcsOhZ2lsIiwiTGlnZXJvIl0sImMiOjEsImUiOiJFZsOtbWVybyBlcyBsbyBxdWUgZHVyYSBwb2NvOyBsbyBjb250cmFyaW8gZXMgZHVyYWRlcm8uIn0seyJzIjoiVmVyYmFsIiwicSI6IkxpYnJvIGVzIGEgbGVlciBjb21vIGN1Y2hpbGxvIGVzIGHigKYiLCJvIjpbIk1ldGFsIiwiQ29jaW5hIiwiQ29ydGFyIiwiRmlsbyJdLCJjIjoyLCJlIjoiTGEgcmVsYWNpw7NuIGVzIG9iamV0byB5IGxhIGFjY2nDs24gcGFyYSBsYSBxdWUgc2UgdXNhLiJ9LHsicyI6IlZlcmJhbCIsInEiOiLCv1F1w6kgcGFsYWJyYSBlc3TDoSBiaWVuIGVzY3JpdGE/IiwibyI6WyJJbcOhZ2VuZXMiLCJFeMOhbWVuIiwiRXhhbcOpbiIsIkltYWdlbmVzIl0sImMiOjAsImUiOiLCq0ltw6FnZW5lc8K7IGVzIGVzZHLDump1bGEgeSBzaWVtcHJlIGxsZXZhIHRpbGRlLiDCq0V4YW1lbsK7IGVzIGxsYW5hIHRlcm1pbmFkYSBlbiBuIHkgbm8gbGEgbGxldmEuIn0seyJzIjoiVmVyYmFsIiwicSI6IsK/Q3XDoWwgZXMgdW4gc2luw7NuaW1vIGRlIMKrb2N1bHRhcsK7PyIsIm8iOlsiTW9zdHJhciIsIkJ1c2NhciIsIlBlcmRlciIsIkVzY29uZGVyIl0sImMiOjMsImUiOiJPY3VsdGFyIHkgZXNjb25kZXIgc2lnbmlmaWNhbiBwb25lciBhbGdvIGZ1ZXJhIGRlIGxhIHZpc3RhLiJ9LHsicyI6IkNpZW5jaWFzIiwicSI6IsK/UXXDqSBnYXMgdG9tYW4gbGFzIHBsYW50YXMgZGVsIGFpcmUgcGFyYSBoYWNlciBsYSBmb3Rvc8OtbnRlc2lzPyIsIm8iOlsiT3jDrWdlbm8iLCJEacOzeGlkbyBkZSBjYXJib25vIiwiTml0csOzZ2VubyIsIkhpZHLDs2dlbm8iXSwiYyI6MSwiZSI6IkxhIGZvdG9zw61udGVzaXMgdXNhIGRpw7N4aWRvIGRlIGNhcmJvbm8sIGFndWEgeSBsdXosIHkgbGliZXJhIG94w61nZW5vLiJ9LHsicyI6IkNpZW5jaWFzIiwicSI6IsK/Q3XDoWwgZXMgbGEgdW5pZGFkIGRlIGZ1ZXJ6YSBlbiBlbCBTaXN0ZW1hIEludGVybmFjaW9uYWw/IiwibyI6WyJKdWxpbyIsIlZhdGlvIiwiTmV3dG9uIiwiUGFzY2FsIl0sImMiOjIsImUiOiJMYSBmdWVyemEgc2UgbWlkZSBlbiBuZXd0b25zIChOKS4gRWwganVsaW8gZXMgZGUgZW5lcmfDrWEsIGVsIHZhdGlvIGRlIHBvdGVuY2lhIHkgZWwgcGFzY2FsIGRlIHByZXNpw7NuLiJ9LHsicyI6IkNpZW5jaWFzIiwicSI6IsK/UXXDqSBpbmRpY2EgZWwgbsO6bWVybyBhdMOzbWljbyBkZSB1biBlbGVtZW50bz8iLCJvIjpbIkN1w6FudG9zIHByb3RvbmVzIHRpZW5lIGVsIG7DumNsZW8iLCJDdcOhbnRvcyBuZXV0cm9uZXMgdGllbmUgZWwgbsO6Y2xlbyIsIkxhIG1hc2EgZGVsIMOhdG9tbyIsIkN1w6FudG9zIGlzw7N0b3BvcyB0aWVuZSJdLCJjIjowLCJlIjoiRWwgbsO6bWVybyBhdMOzbWljbyBlcyBsYSBjYW50aWRhZCBkZSBwcm90b25lcyB5IGRlZmluZSBhbCBlbGVtZW50by4ifSx7InMiOiJDaWVuY2lhcyIsInEiOiLCv0VuIHF1w6kgcGFydGUgZGUgbGEgY8OpbHVsYSBvY3VycmUgbGEgbWF5b3IgcGFydGUgZGUgbGEgcmVzcGlyYWNpw7NuIGNlbHVsYXIgYWVyb2JpYT8iLCJvIjpbIk7DumNsZW8iLCJSaWJvc29tYSIsIkFwYXJhdG8gZGUgR29sZ2kiLCJNaXRvY29uZHJpYSJdLCJjIjozLCJlIjoiRWwgY2ljbG8gZGUgS3JlYnMgeSBsYSBjYWRlbmEgcmVzcGlyYXRvcmlhIG9jdXJyZW4gZW4gbGEgbWl0b2NvbmRyaWEuIn0seyJzIjoiTMOzZ2ljbyIsInEiOiJUb2RvcyBsb3MgQSBzb24gQiB5IHRvZG9zIGxvcyBCIHNvbiBDLiBFbnRvbmNlczoiLCJvIjpbIlRvZG9zIGxvcyBDIHNvbiBBIiwiVG9kb3MgbG9zIEEgc29uIEMiLCJOaW5nw7puIEEgZXMgQyIsIkFsZ3Vub3MgQSBubyBzb24gQyJdLCJjIjoxLCJlIjoiTGEgcGVydGVuZW5jaWEgc2UgZW5jYWRlbmE6IEEgZXN0w6EgZGVudHJvIGRlIEIgeSBCIGRlbnRybyBkZSBDLiJ9LHsicyI6IkzDs2dpY28iLCJxIjoiSG95IGVzIG1pw6lyY29sZXMuIMK/UXXDqSBkw61hIHNlcsOhIGRlbnRybyBkZSAxMCBkw61hcz8iLCJvIjpbIlZpZXJuZXMiLCJEb21pbmdvIiwiU8OhYmFkbyIsIkx1bmVzIl0sImMiOjIsImUiOiIxMCA9IDcgKyAzLiBUcmVzIGTDrWFzIGRlc3B1w6lzIGRlbCBtacOpcmNvbGVzIGVzIHPDoWJhZG8uIn0seyJzIjoiTMOzZ2ljbyIsInEiOiJBbmEgZXMgbcOhcyBhbHRhIHF1ZSBMdWlzIHkgTHVpcyBlcyBtw6FzIGFsdG8gcXVlIE1hcnRhLiDCv1F1acOpbiBlcyBsYSBwZXJzb25hIG3DoXMgYmFqYT8iLCJvIjpbIk1hcnRhIiwiTHVpcyIsIkFuYSIsIk5vIHNlIHB1ZWRlIHNhYmVyIl0sImMiOjAsImUiOiJBbmEgPiBMdWlzID4gTWFydGEsIGFzw60gcXVlIE1hcnRhIGVzIGxhIG3DoXMgYmFqYS4ifSx7InMiOiJMw7NnaWNvIiwicSI6IsK/UXXDqSBsZXRyYSBzaWd1ZT8gQSwgQywgRiwgSiwg4oCmIChhbGZhYmV0byBkZSAyNyBsZXRyYXMsIGNvbiBsYSDDkSkiLCJvIjpbIk0iLCJOIiwiTyIsIsORIl0sImMiOjMsImUiOiJMb3Mgc2FsdG9zIHNvbiAyLCAzLCA0IHkgbHVlZ28gNTogZGVzZGUgbGEgSiBzZSBhdmFuemEgSywgTCwgTSwgTiwgw5EuIn1dfV19</script><script>/* Puntaje y línea de resultado. Lo usan el simulador del alumno y la autoprueba de la página. */
+var Puntaje = (function () {
+  'use strict';
+  function limpiar(s, max) {
+    return String(s == null ? '' : s).replace(/[\uD800-\uDFFF]/g, '').replace(/[|;*?~]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s=<>+\-]+/, '').slice(0, max).trim();
+  }
+  function seccion(s) { return limpiar(String(s || '').replace(/[:\/]/g, ' '), 30) || 'General'; }
+  // preguntas: [{s, c}] · respuestas: [índice elegido o null], en el mismo orden
+  function calificar(preguntas, respuestas) {
+    var r = { aciertos: 0, total: preguntas.length, sinResponder: 0, secciones: [] }, mapa = Object.create(null);
+    preguntas.forEach(function (p, i) {
+      var n = seccion(p.s), x = mapa[n.toLowerCase()];
+      if (!x) { x = mapa[n.toLowerCase()] = { nombre: n, aciertos: 0, total: 0 }; r.secciones.push(x); }
+      x.total++;
+      if (respuestas[i] == null) r.sinResponder++;
+      else if (respuestas[i] === p.c) { x.aciertos++; r.aciertos++; }
+    });
+    return r;
+  }
+  function control(sim, nombre, aciertos, total, segundos, secs) {
+    return (aciertos * 7919 + total * 611 + segundos * 31 + nombre.length * 1009 + sim.length * 337 + secs.length * 53) % 9973;
+  }
+  function linea(sim, nombre, fecha, r, segundos) {
+    sim = limpiar(sim, 60) || 'Simulador'; nombre = limpiar(nombre, 40) || 'Sin nombre';
+    var secs = r.secciones.map(function (x) { return x.nombre + ':' + x.aciertos + '/' + x.total; }).join(';');
+    return ['R1', sim, nombre, fecha, r.aciertos, r.total, segundos, secs, control(sim, nombre, r.aciertos, r.total, segundos, secs)].join('|');
+  }
+  return { limpiar: limpiar, seccion: seccion, calificar: calificar, control: control, linea: linea };
+})();
+(function () {
+  'use strict';
+  var bin = atob(document.getElementById('datos').textContent.trim()), by = new Uint8Array(bin.length), i;
+  for (i = 0; i < bin.length; i++) by[i] = bin.charCodeAt(i);
+  var D = JSON.parse(new TextDecoder().decode(by));
+  var app = document.getElementById('app'), titulo = document.getElementById('titulo'), reloj = document.getElementById('reloj');
+  var S = null, E = null, tic = null;
+
+  function h(tag, attrs, hijos) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'on') e.addEventListener('click', attrs[k]); else e.setAttribute(k, attrs[k]); });
+    (hijos || []).forEach(function (c) { if (c) e.appendChild(c); });
+    return e;
+  }
+  function boton(t, f, sec) { return h('button', { type: 'button', text: t, on: f, 'class': sec ? 's' : '' }); }
+  function pintar(nodos) { app.textContent = ''; nodos.forEach(function (n) { if (n) app.appendChild(n); }); }
+  function barajar(a) { var j, k, t; for (j = a.length - 1; j > 0; j--) { k = Math.floor(Math.random() * (j + 1)); t = a[j]; a[j] = a[k]; a[k] = t; } return a; }
+  function clave() { return 'simulador-' + S.id; }
+  function guardar() { try { localStorage.setItem(clave(), JSON.stringify(E)); } catch (e) { /* sin almacenamiento: se sigue en memoria */ } }
+  function leer() { try { return JSON.parse(localStorage.getItem(clave())); } catch (e) { return null; } }
+  function borrar() { try { localStorage.removeItem(clave()); } catch (e) { /* nada */ } }
+  function mmss(s) { var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; }
+  function cuantas() { return S.n > 0 && S.n < S.preguntas.length ? S.n : S.preguntas.length; }
+
+  // Saca N preguntas repartidas en partes parejas entre secciones.
+  function sortear() {
+    var todas = S.preguntas.map(function (_, k) { return k; }), n = cuantas(), elegidas = todas;
+    if (n < todas.length) {
+      var grupos = Object.create(null), orden = [];
+      todas.forEach(function (k) { var s = Puntaje.seccion(S.preguntas[k].s).toLowerCase(); if (!grupos[s]) { grupos[s] = []; orden.push(s); } grupos[s].push(k); });
+      orden.forEach(function (s) { barajar(grupos[s]); });
+      barajar(orden); elegidas = [];
+      while (elegidas.length < n) orden.forEach(function (s) { if (elegidas.length < n && grupos[s].length) elegidas.push(grupos[s].pop()); });
+      elegidas.sort(function (a, b) { return a - b; });
+    }
+    if (S.barajarP) barajar(elegidas);
+    return elegidas.map(function (k) {
+      var p = S.preguntas[k], ops = p.o.map(function (_, j) { return j; });
+      // Si las opciones o la explicación se refieren a letras o posiciones, no se mezclan.
+      var fijas = p.o.some(function (t) { return /anterior|ninguna de|todas las|ambas|^(todas|ninguna)\b|^(s[oó]lo )?[a-e] y [a-e]\b/i.test(t); }) ||
+        p.o.concat(p.q, p.e || '').some(function (t) { return /\b(?:[Oo]pci[oó]n(?:es)?|[Ll]iteral(?:es)?|[Aa]lternativas?|[Ii]ncisos?|[Rr]espuestas?)\s+[A-E]\b|\b[A-E]\s*(?:,|y|o|e|ni)\s+(?:la\s+)?[A-E]\b/.test(t); });
+      return { i: k, o: S.barajarO && !fijas ? barajar(ops) : ops };
+    });
+  }
+
+  function cabecera() { titulo.textContent = S ? S.titulo : 'Simuladores'; reloj.textContent = ''; reloj.className = ''; clearInterval(tic); }
+
+
+  function abrir(sim) {
+    S = sim; E = leer(); cabecera();
+    if (E && E.orden && E.fin) return resultado();
+    if (E && E.orden) return seguir();
+    var nombre = h('input', { type: 'text', id: 'nombre', maxlength: '40', autocomplete: 'name' }), falta = h('p', { 'class': 'aviso', role: 'alert' });
+    pintar([h('div', { 'class': 'caja' }, [
+      h('h1', { text: S.titulo }),
+      h('p', { text: cuantas() + ' preguntas · ' + (S.minutos ? S.minutos + ' minutos' : 'sin límite de tiempo') }),
+      h('label', { 'for': 'nombre', text: 'Tu nombre y apellido' }), nombre, falta,
+      h('div', { 'class': 'fila' }, [boton('Empezar', function () {
+        if (!Puntaje.limpiar(nombre.value, 40)) { falta.textContent = 'Escribe tu nombre para empezar.'; nombre.focus(); return; }
+        E = { nombre: Puntaje.limpiar(nombre.value, 40), orden: sortear(), resp: {}, marc: {}, inicio: Date.now(), idx: 0 };
+        guardar(); seguir();
+      })]),
+      h('p', { 'class': 'tenue', text: 'Funciona sin internet. Es para practicar: no sirve como examen calificado.' })
+    ])]);
+  }
+
+  function segundos() {
+    var s = Math.floor(((E.fin || Date.now()) - E.inicio) / 1000);
+    return Math.max(0, S.minutos ? Math.min(s, S.minutos * 60) : s);
+  }
+  function marcarReloj() {
+    var s = segundos();
+    if (S.minutos) {
+      var q = S.minutos * 60 - s;
+      reloj.textContent = mmss(q); reloj.className = q <= 60 ? 'poco' : '';
+      if (q <= 0) terminar(true);
+    } else reloj.textContent = mmss(s);
+  }
+  function seguir() {
+    cabecera(); tic = setInterval(marcarReloj, 500); pregunta(); marcarReloj();
+  }
+
+  function pregunta() {
+    if (E.fin) return;
+    var n = E.orden.length, k = E.idx, o = E.orden[k], p = S.preguntas[o.i], ops = [];
+    o.o.forEach(function (j, pos) {
+      var r = h('input', { type: 'radio', name: 'op' });
+      r.checked = E.resp[k] === j;
+      r.addEventListener('change', function () { E.resp[k] = j; guardar(); pregunta(); });
+      ops.push(h('label', { 'class': 'op' + (E.resp[k] === j ? ' sel' : '') }, [r, h('span', { text: 'ABCDE'[pos] + ') ' + p.o[j] })]));
+    });
+    var nums = E.orden.map(function (_, x) {
+      var b = boton(String(x + 1), function () { E.idx = x; guardar(); pregunta(); });
+      b.className = (E.resp[x] != null ? 'r ' : '') + (E.marc[x] ? 'm ' : '') + (x === k ? 'a' : '');
+      b.setAttribute('aria-label', 'Pregunta ' + (x + 1) + (E.resp[x] != null ? ', respondida' : ', sin responder') + (E.marc[x] ? ', marcada' : ''));
+      return b;
+    });
+    var confirmar = h('div', {});
+    var y = window.scrollY;
+    pintar([
+      h('div', { 'class': 'caja' }, [
+        h('div', { 'class': 'tenue', text: 'Pregunta ' + (k + 1) + ' de ' + n + (p.s ? ' · ' + p.s : '') + ' · ' + E.nombre }),
+        h('div', { 'class': 'q', text: p.q })
+      ].concat(ops).concat([h('div', { 'class': 'fila' }, [
+        k > 0 ? boton('Anterior', function () { E.idx--; guardar(); pregunta(); }, true) : null,
+        k < n - 1 ? boton('Siguiente', function () { E.idx++; guardar(); pregunta(); }) : null,
+        boton(E.marc[k] ? 'Quitar marca' : 'Marcar para revisar', function () { E.marc[k] = !E.marc[k]; guardar(); pregunta(); }, true)
+      ])])),
+      h('div', { 'class': 'caja' }, [h('div', { 'class': 'nums' }, nums),
+        h('div', { 'class': 'fila' }, [boton('Terminar y calificar', function () {
+          var faltan = n - Object.keys(E.resp).length;
+          confirmar.textContent = '';
+          confirmar.appendChild(h('p', { 'class': 'aviso', text: faltan ? 'Te faltan ' + faltan + ' sin responder. ¿Terminar igual?' : '¿Terminar y ver tu puntaje?' }));
+          confirmar.appendChild(h('div', { 'class': 'fila' }, [boton('Sí, calificar', function () { terminar(false); }), boton('Seguir respondiendo', function () { confirmar.textContent = ''; }, true)]));
+        }, k < n - 1)]), confirmar])
+    ]);
+    window.scrollTo(0, y);
+  }
+
+  function terminar(porTiempo) {
+    if (E.fin) return;
+    E.fin = porTiempo ? E.inicio + S.minutos * 60000 : Date.now();
+    E.porTiempo = porTiempo; guardar(); resultado();
+  }
+
+  function resultado() {
+    cabecera();
+    var lista = E.orden.map(function (o) { return S.preguntas[o.i]; });
+    var resp = E.orden.map(function (_, k) { return E.resp[k] == null ? null : E.resp[k]; });
+    var r = Puntaje.calificar(lista, resp), seg = segundos(), f = new Date(E.fin);
+    var banco = S.preguntas.map(function (p) { return Puntaje.seccion(p.s).toLowerCase(); });
+    r.secciones.sort(function (a, b) { return banco.indexOf(a.nombre.toLowerCase()) - banco.indexOf(b.nombre.toLowerCase()); });
+    function d(x) { return (x < 10 ? '0' : '') + x; }
+    var fecha = f.getFullYear() + '-' + d(f.getMonth() + 1) + '-' + d(f.getDate()) + ' ' + d(f.getHours()) + ':' + d(f.getMinutes());
+    var linea = Puntaje.linea(S.titulo, E.nombre, fecha, r, seg);
+    var codigo = h('textarea', { id: 'codigo', rows: '3', readonly: 'readonly', 'aria-label': 'Línea de resultado' }); codigo.value = linea;
+    var copiado = h('span', { 'class': 'tenue', role: 'status' });
+    function copiar() {
+      function aMano() { codigo.focus(); codigo.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* sin permiso */ } copiado.textContent = ok ? 'Copiada.' : 'Mantén presionado el texto y cópialo.'; }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(linea).then(function () { copiado.textContent = 'Copiada.'; }, aMano);
+      else aMano();
+    }
+    var repaso = h('div', {});
+    function ver(soloFallos) {
+      repaso.textContent = '';
+      var hay = 0;
+      E.orden.forEach(function (o, k) {
+        var p = S.preguntas[o.i], mio = resp[k], bien = mio === p.c;
+        if (soloFallos && bien) return;
+        hay++;
+        function con(j) { return 'ABCDE'[o.o.indexOf(j)] + ') ' + p.o[j]; }
+        repaso.appendChild(h('div', { 'class': 'caja ' + (bien ? 'bien' : 'mal') }, [
+          h('div', { 'class': 'tenue', text: 'Pregunta ' + (k + 1) + ' · ' + (bien ? 'Correcta' : mio == null ? 'Sin responder' : 'Incorrecta') }),
+          h('div', { 'class': 'q', text: p.q }),
+          bien || mio == null ? null : h('p', { text: 'Tu respuesta: ' + con(mio) }),
+          h('p', {}, [h('strong', { text: 'Correcta: ' + con(p.c) })]),
+          p.e ? h('p', { 'class': 'tenue', text: p.e }) : null
+        ]));
+      });
+      if (!hay) repaso.appendChild(h('div', { 'class': 'caja bien', text: 'No tienes errores en este intento.' }));
+    }
+    var tabla = h('table', {}, [h('tr', {}, [h('th', { text: 'Sección' }), h('th', { text: 'Aciertos' }), h('th', { text: '%' })])].concat(r.secciones.map(function (s) {
+      return h('tr', {}, [h('td', { text: s.nombre }), h('td', { text: s.aciertos + ' de ' + s.total }), h('td', { text: Math.round(100 * s.aciertos / s.total) + ' %' })]);
+    })));
+    pintar([
+      h('div', { 'class': 'caja' }, [
+        h('h1', { text: E.porTiempo ? 'Se acabó el tiempo' : 'Resultado de ' + E.nombre }),
+        h('div', { 'class': 'grande', text: r.aciertos + ' / ' + r.total }),
+        h('p', { text: Math.round(100 * r.aciertos / r.total) + ' % · tiempo usado ' + mmss(seg) + ' · sin responder: ' + r.sinResponder }),
+        tabla
+      ]),
+      h('div', { 'class': 'caja' }, [h('h2', { text: 'Envía tu resultado' }), h('p', { 'class': 'tenue', text: 'Copia esta línea completa y mándala a tu docente.' }), codigo, h('div', { 'class': 'fila' }, [boton('Copiar línea', copiar), copiado])]),
+      h('div', { 'class': 'fila' }, [
+        boton('Repasar mis errores', function () { ver(true); }), boton('Ver todas', function () { ver(false); }, true),
+        boton('Practicar otra vez', function () { borrar(); abrir(S); }, true)      ]),
+      repaso
+    ]);
+    window.scrollTo(0, 0);
+  }
+
+  abrir(D.sims[0]);
+})();
+</script></body></html>

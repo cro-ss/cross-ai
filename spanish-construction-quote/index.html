@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spanish Construction Quote Explained Line by Line</title>
+<meta name="description" content="Paste a contractor's quote in Spanish: see what each line means, what is missing and what to ask. Runs in your browser.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 30px 0 14px; } .hero h1 { font-size: clamp(1.7rem, 4.5vw, 2.6rem); }
+  section { padding: 24px 0; }
+  textarea#quote { min-height: 230px; font-family: var(--mono); font-size: 16px; }
+  .line { margin-bottom: 14px; } .line .es { font-family: var(--mono); font-size: .86rem; color: var(--gris); word-break: break-word; }
+  .line .read { font-weight: 650; margin: 6px 0; }
+  .nums { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; margin: 6px 0; font-variant-numeric: tabular-nums; }
+  .flag { border-left: 3px solid var(--naranja); padding: 4px 10px; margin: 6px 0; font-size: .92rem; }
+  .flag.bad { border-color: var(--rojo); color: var(--rojo); }
+  .chk { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--linea); }
+  .chk b.s { flex: 0 0 108px; font-size: .78rem; text-transform: uppercase; padding-top: 3px; }
+  .chk div { min-width: 0; word-break: break-word; }
+  .q { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea); font-weight: 400; }
+  .q input { margin-top: 5px; flex: 0 0 auto; }
+  .line details { border: 0; padding: 6px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/spanish-construction-quote/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Spanish Construction Quote Explained Line by Line">
+<meta property="og:description" content="Paste a contractor&#x27;s quote in Spanish: see what each line means, what is missing and what to ask. Runs in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/spanish-construction-quote/">
+</head>
+<body>
+<header class="hero">
+  <div class="contenedor">
+    <span class="etiqueta">Free tool · nothing is uploaded</span>
+    <h1>Your contractor's quote in Spanish, explained line by line</h1>
+    <p class="bajada">See what each line means, check the math, spot what is missing and get the questions to send back, in Spanish with English.</p>
+  </div>
+</header>
+
+<main>
+<section style="padding-top:0">
+  <div class="contenedor">
+    <div class="tarjeta">
+      <div class="campo">
+        <label for="quote">Paste the quote here (one item per line)</label>
+        <textarea id="quote" spellcheck="false" placeholder="1. Derrocamiento de pared  m2  8  9,50  76,00"></textarea>
+      </div>
+      <div class="fila">
+        <div class="campo"><label for="country">Where is the job?</label>
+          <select id="country"><option value="ec">Ecuador</option><option value="mx">Mexico</option><option value="es">Spain</option><option value="other">Elsewhere</option></select></div>
+        <div class="campo"><label for="format">Numbers are written</label>
+          <select id="format"><option value="auto">Detect automatically</option><option value="comma">1.234,50</option><option value="dot">1,234.50</option></select></div>
+        <div class="campo"><label for="rate">Tax rate % (if not in quote)</label><input id="rate" inputmode="decimal" value="15"></div>
+      </div>
+      <div class="acciones" style="margin-top:0">
+        <button class="btn" type="button" id="go">Explain my quote</button>
+        <button class="btn btn-secundario" type="button" id="example">Try an example</button>
+        <button class="btn btn-secundario" type="button" id="clear">Clear</button>
+      </div>
+      <p class="pequeno tenue" style="margin:12px 0 0">Your text stays in this browser tab and is not saved or sent. Photo or scanned PDF? Type or copy the text first: this tool does not read images.</p>
+    </div>
+  </div>
+</section>
+
+<section id="results" hidden>
+  <div class="contenedor">
+    <h2>Summary</h2>
+    <div class="rejilla" id="summary"></div>
+    <div id="mathbox"></div>
+    <h2 style="margin-top:28px">Line by line</h2>
+    <p class="pequeno tenue">The bold text is a word-for-word reading built from a construction glossary, not a polished translation. Words in ‹angle marks› are not in the glossary.</p>
+    <div id="lines"></div>
+    <div id="otherlines"></div>
+    <div class="acciones no-imprimir">
+      <button class="btn btn-secundario" type="button" id="csv">Download lines (CSV)</button>
+      <button class="btn btn-secundario" type="button" id="print">Print or save as PDF</button>
+    </div>
+
+    <h2 style="margin-top:34px">What is usually missing</h2>
+    <p class="pequeno tenue">A keyword check. "Mentioned" means the topic appears in the text, not that the terms are good: read the line shown.</p>
+    <div id="checks"></div>
+
+    <h2 style="margin-top:34px">Questions to send your contractor</h2>
+    <p class="pequeno tenue">Untick what you already know. Spanish words for construction differ between countries: ask the contractor to confirm if a word sounds odd to them.</p>
+    <div id="questions"></div>
+    <div class="acciones no-imprimir">
+      <button class="btn" type="button" id="copyEs">Copy message in Spanish</button>
+      <button class="btn btn-secundario" type="button" id="copyBoth">Copy Spanish + English</button>
+    </div>
+    <p id="copied" class="pequeno ok" role="status"></p>
+    <textarea id="copybox" hidden rows="8" aria-label="Message to copy"></textarea>
+  </div>
+</section>
+
+<section>
+  <div class="contenedor">
+    <h2>Spanish construction terms glossary</h2>
+    <p>Search <span id="count"></span> words and units in Spanish or English.</p>
+    <input id="search" type="search" placeholder="e.g. enlucido, drywall, pto, gl" aria-label="Search the glossary">
+    <div class="tabla-scroll" style="margin-top:12px"><table><thead><tr><th>Spanish</th><th>English</th><th>Notes</th></tr></thead><tbody id="gloss"></tbody></table></div>
+    <p class="pequeno tenue" id="more"></p>
+  </div>
+</section>
+
+<section>
+  <div class="estrecho">
+    <h2>How it works</h2>
+    <ul class="limpia">
+      <li><b>Reading a line:</b> the numbers at the end of the line are read as quantity, unit price and total.</li>
+      <li><b>Math check:</b> quantity × unit price must equal the line total (1-2 cent rounding allowed). The sum of lines is compared with the subtotal; tax and total are recalculated.</li>
+      <li><b>Missing items:</b> the text is searched for 17 topics, such as debris removal, permits, tax, deadline, warranty and payment terms.</li>
+      <li><b>Large deposit:</b> above 40% it adds a question. That threshold is a rule of thumb, not a law.</li>
+    </ul>
+    <h3 style="margin-top:22px">Limits</h3>
+    <ul class="limpia no">
+      <li>It does not judge whether a price is fair: prices vary by city, quality and season.</li>
+      <li>It does not inspect the house or check structural safety.</li>
+      <li>Items split over two lines, or columns copied out of order from a PDF, can be read wrongly. Check the figures it shows against your document.</li>
+      <li>It is not legal or tax advice. Verify the rules in force where you live.</li>
+    </ul>
+    <p class="nota" style="margin-top:18px">Ecuador: the tax rate box starts at 15%. The tax authority also lists a 5% rate for certain construction materials, so a supplier invoice may differ. Source: <a href="https://www.sri.gob.ec/impuesto-al-valor-agregado-iva" rel="noopener">SRI, IVA page</a>, checked 2026-12-25. Verify the current rule. For Mexico, Spain or elsewhere, type your own rate.</p>
+    <p><a data-par href="#">Rather have a civil engineer read the quote for you? See the second-look service.</a></p>
+
+    <h2 style="margin-top:30px">Questions people ask</h2>
+    <details><summary>What is "presupuesto de obra" in English?</summary><p>A construction quote or cost estimate. Ask whether the figure is fixed or only an estimate, because the Spanish word is used for both.</p></details>
+    <details><summary>How can I understand a contractor quote in Spanish?</summary><p>Look at four things on every line: the work, the unit (m2, ml, pto, gl), the quantity and the unit price. Then look for what is not written: debris, tax, deadline, warranty and payment stages.</p></details>
+    <details><summary>Remodeling in Ecuador: what should a contractor quote include?</summary><p>There is no single format. Useful points to request: quantities and unit prices per "rubro", whether it is "a todo costo" (labor and materials), "desalojo" of debris, IVA, days to finish, warranty and payments tied to progress.</p></details>
+    <details><summary>Why not just use a translator or a chat assistant?</summary><p>You can, and it helps with wording. This tool adds a repeatable check of the math and a fixed list of gaps, and your document does not leave your device.</p></details>
+    <details><summary>Is there a Spanish construction terms glossary I can download?</summary><p>You can search it above. For safety terms, the US agency OSHA also publishes a free list on its <a href="https://www.osha.gov/complianceassistance/spanish/osha-construction-terms-spen-freq" rel="noopener">website</a>.</p></details>
+  </div>
+</section>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script src="glosario.js"></script>
+<script src="app.js"></script>
+<script src="ejemplo.js"></script>
+<script src="ui.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

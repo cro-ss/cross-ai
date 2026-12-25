@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Armador de procedimientos de trabajo con checklist</title>
+<meta name="description" content="Responde preguntas sobre tu tarea y obtén un procedimiento de una página con lista de verificación, listo para imprimir.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 30px 0 6px; } .hero h1 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); }
+  section { padding: 16px 0; }
+  .btn.mini { padding: 7px 14px; font-size: .88rem; }
+  textarea { resize: vertical; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chip { font: inherit; font-weight: 650; min-width: 42px; height: 38px; border-radius: 10px; border: 1.5px solid var(--linea); background: var(--papel); cursor: pointer; color: inherit; }
+  .chip.falta { border-color: #e2a27f; background: var(--naranja-suave); }
+  .chip[aria-current="step"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+  .consejo { font-size: .86rem; color: var(--naranja-osc); margin: 5px 0 0; }
+  #revision button { font: inherit; background: none; border: 0; padding: 0; color: var(--naranja-osc); text-decoration: underline; cursor: pointer; text-align: left; }
+  #marcoVista { background: #e9e2d4; border-radius: var(--radio); padding: 8px; overflow: auto; }
+  #vista { background: #fff; margin: 0 auto; overflow: hidden; }
+  /* Hoja imprimible: medidas propias en px para que no dependa de la pantalla. */
+  #impresion { position: absolute; left: -10000px; top: 0; }
+  .hoja { width: 718px; background: #fff; color: #111; font-size: 12px; line-height: 1.35; padding: 1px; overflow-wrap: anywhere; }
+  .hoja table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11.5px; margin: 0 0 8px; max-width: none; }
+  .hoja th, .hoja td { border: 1px solid #777; padding: 4px 5px; vertical-align: top; text-align: left; white-space: pre-line; }
+  .hoja th { background: #f1ece2; color: #111; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+  .hoja .titulo { font-size: 16px; font-weight: 700; }
+  .hoja p { margin: 0 0 6px; }
+  .hoja .chico { font-size: 10px; color: #444; }
+  .hoja .firma { height: 46px; }
+  .hoja .corte { border-top: 2px dashed #777; margin: 12px 0 8px; text-align: center; font-size: 10px; color: #555; }
+  .hoja .caja { display: inline-block; width: 11px; height: 11px; border: 1.3px solid #222; }
+  .hoja .lv td, .hoja .lv th { padding: 3px 5px; }
+  .hoja tr { break-inside: avoid; }
+  .hoja.dos-hojas .lista { break-before: page; } .hoja.dos-hojas .corte { display: none; }
+  @page { size: A4; margin: 10mm; }
+  @media print {
+    body > :not(#impresion) { display: none !important; }
+    #impresion { position: static; }
+    .hoja { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/armador-de-procedimientos/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Armador de procedimientos de trabajo con checklist">
+<meta property="og:description" content="Responde preguntas sobre tu tarea y obtén un procedimiento de una página con lista de verificación, listo para imprimir.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/armador-de-procedimientos/">
+</head>
+<body>
+
+<header class="estrecho hero">
+  <h1>Armador de procedimientos de trabajo</h1>
+  <p class="bajada">Cuenta la tarea como la harías de palabra. Sale un procedimiento de una página con lista de verificación, listo para imprimir. Sin registro: lo que escribes no se envía a ningún servidor.</p>
+</header>
+
+<main>
+<section class="estrecho">
+  <div class="tarjeta">
+    <h2>1. Cuenta la tarea</h2>
+    <div class="campo">
+      <label for="relato">Escríbela como se la explicarías a alguien nuevo</label>
+      <textarea id="relato" rows="5" placeholder="Ejemplo: Recibo la factura y la comparo con el pedido. Luego cuento las cajas. Si todo cuadra, firmo la guía y después guardo la mercadería."></textarea>
+    </div>
+    <div class="acciones" style="margin-top:0">
+      <button class="btn" type="button" id="separar">Separar en pasos</button>
+      <button class="btn btn-secundario" type="button" id="ejemplo">Ver un ejemplo completo</button>
+    </div>
+    <p class="pequeno tenue" id="aviso1" role="status" style="margin:12px 0 0">La separación usa puntos, líneas y palabras como «luego» o «después». Luego puedes corregir cada paso.</p>
+  </div>
+</section>
+
+<section class="estrecho">
+  <div class="tarjeta">
+    <h2>2. Completa cada paso</h2>
+    <div class="chips" id="chips"></div>
+    <div id="editor"></div>
+  </div>
+</section>
+
+<section class="estrecho">
+  <div class="tarjeta">
+    <h2>3. Datos del procedimiento</h2>
+    <div class="campo"><label for="nombre">Nombre de la tarea</label><input id="nombre" data-d="nombre" placeholder="Recepción de mercadería"></div>
+    <div class="campo"><label for="objetivo">¿Para qué se hace?</label><textarea id="objetivo" data-d="objetivo" rows="2" placeholder="Que entre a bodega solo lo que se pidió, completo y sin daños."></textarea></div>
+    <div class="fila">
+      <div class="campo"><label for="inicio">¿Cuándo empieza?</label><input id="inicio" data-d="inicio" placeholder="Llega el proveedor"></div>
+      <div class="campo"><label for="fin">¿Cuándo termina?</label><input id="fin" data-d="fin" placeholder="Mercadería ubicada y registrada"></div>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="area">Área</label><input id="area" data-d="area" placeholder="Bodega"></div>
+      <div class="campo"><label for="codigo">Código</label><input id="codigo" data-d="codigo" placeholder="PR-BOD-001"></div>
+      <div class="campo"><label for="version">Versión</label><input id="version" data-d="version" value="1"></div>
+      <div class="campo"><label for="fecha">Fecha</label><input id="fecha" data-d="fecha" type="date"></div>
+    </div>
+    <div class="campo"><label for="registro">¿Qué queda como prueba de que se hizo?</label><input id="registro" data-d="registro" placeholder="Guía firmada y archivada en la carpeta de compras"></div>
+    <div class="fila">
+      <div class="campo"><label for="elaboro">Elaboró (cargo o nombre)</label><input id="elaboro" data-d="elaboro"></div>
+      <div class="campo"><label for="reviso">Revisó</label><input id="reviso" data-d="reviso"></div>
+      <div class="campo"><label for="aprobo">Aprobó</label><input id="aprobo" data-d="aprobo"></div>
+    </div>
+  </div>
+</section>
+
+<section class="estrecho">
+  <div class="tarjeta">
+    <h2>4. Revisa lo que falta</h2>
+    <div id="revision" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="estrecho">
+  <h2>5. Tu hoja</h2>
+  <label style="font-weight:500"><input type="checkbox" id="aparte"> Lista de verificación en una hoja aparte</label>
+  <p class="nota" id="ajuste" role="status"></p>
+  <div id="marcoVista"><div id="vista"></div></div>
+  <div class="acciones">
+    <button class="btn" type="button" id="imprimir">Imprimir o guardar en PDF</button>
+    <button class="btn btn-secundario" type="button" id="guardar">Guardar borrador</button>
+    <button class="btn btn-secundario" type="button" id="abrir">Abrir borrador</button>
+    <button class="btn btn-secundario" type="button" id="nuevo">Empezar de cero</button>
+  </div>
+  <input type="file" id="archivo" accept=".json,application/json" hidden>
+  <p class="pequeno tenue" style="margin-top:12px">El borrador también se conserva en este navegador. Si borras los datos del navegador se pierde: guarda el archivo. En el cuadro de impresión elige papel A4, escala 100 % y desactiva «encabezados y pies de página».</p>
+</section>
+
+<section class="estrecho">
+  <h2>Cómo redactar procedimientos: las reglas que aplica esta página</h2>
+  <ul class="limpia">
+    <li>Un paso es una acción. Si el paso dice «y luego», son dos pasos.</li>
+    <li>Cada paso empieza con un verbo en infinitivo: revisar, registrar, entregar.</li>
+    <li>Cada paso tiene un responsable, por cargo y no por nombre de persona, para que sirva cuando cambie el personal.</li>
+    <li>El control se puede comprobar: una cantidad, un documento, una firma o una señal visible. «Correctamente» no se puede comprobar.</li>
+    <li>Cada paso dice qué hacer si falla y a quién avisar.</li>
+    <li>El código y la versión permiten saber qué hoja es la vigente.</li>
+  </ul>
+  <h3>Cómo se calcula el ajuste a una página</h3>
+  <p>El área útil es una A4 con márgenes de 10 mm (190 × 277 mm). Si el contenido no cabe, la hoja se reduce poco a poco, hasta el 70 %. Si aun así no cabe, la página lo avisa: conviene partir la tarea en dos procedimientos.</p>
+  <h3>Límites</h3>
+  <ul class="limpia no">
+    <li>No usa inteligencia artificial: ordena lo que tú escribes y señala lo que falta. No inventa pasos.</li>
+    <li>No comprueba que el procedimiento sea seguro, correcto o que cumpla una norma o certificación. Eso lo revisa quien conoce la tarea.</li>
+    <li>No sirve como procedimiento de seguridad o salud sin la revisión de un profesional.</li>
+    <li>La impresión se probó en Microsoft Edge en computadora. No probado en teléfonos, Safari ni Firefox.</li>
+  </ul>
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Sirve como plantilla de procedimiento operativo estándar?</summary><p>Sí. La hoja trae objetivo, alcance, pasos con responsable, control y acción ante fallo, registro, firmas y lista de verificación. Puedes usarla como formato de procedimiento de trabajo y adaptar lo que tu empresa exija.</p></details>
+  <details><summary>¿Cómo redactar procedimientos si nunca lo he hecho?</summary><p>Haz la tarea una vez mientras anotas, o cuéntala en voz alta y escribe lo que dices. Sepárala en pasos y responde, para cada uno: quién, con qué, cómo sé que quedó bien y qué hago si no. Después pide a otra persona que la siga sin tu ayuda.</p></details>
+  <details><summary>¿Cuál es la diferencia entre procedimiento e instrucción de trabajo?</summary><p>En el uso habitual, el procedimiento describe quién hace qué en una tarea con varios momentos o responsables. La instrucción de trabajo detalla cómo ejecutar una sola operación. Si buscas una plantilla de instrucciones de trabajo, usa un solo responsable y pasos cortos.</p></details>
+  <details><summary>¿Puedo armar un manual de procedimientos de mi empresa?</summary><p>Sí: un manual es el conjunto de procedimientos, ordenados por área y con un índice de códigos y versiones. Aquí haces uno por uno. Guarda cada borrador como archivo.</p></details>
+  <details><summary>¿Se puede editar en Word?</summary><p>Esta página imprime o guarda en PDF, no genera Word.</p></details>
+  <p style="margin-top:18px"><a data-par href="#">¿Prefieres enviar audios y notas y recibir el manual redactado? Mira ese servicio.</a></p>
+</section>
+
+
+</main>
+
+<div id="impresion" aria-hidden="true"><div class="hoja" id="hoja"></div></div>
+
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'armador091';
+  var ALTO = 1030, ANCHO = 718, MINIMO = 0.7;
+  var $ = function (id) { return document.getElementById(id); };
+  var CAMPOS = ['nombre', 'objetivo', 'inicio', 'fin', 'area', 'codigo', 'version', 'fecha', 'registro', 'elaboro', 'reviso', 'aprobo'];
+  var PREGUNTAS = [
+    ['accion', '¿Qué se hace en este paso?', 'Contar las cajas y compararlas con la factura'],
+    ['responsable', '¿Quién lo hace? (cargo)', 'Bodeguero'],
+    ['insumos', '¿Con qué? (documentos, equipos, materiales)', 'Factura, pedido, lápiz'],
+    ['control', '¿Cómo se sabe que quedó bien?', 'La cantidad contada es igual a la facturada'],
+    ['fallo', '¿Qué se hace si falla? ¿A quién se avisa?', 'Anotar la diferencia en la guía y avisar a Compras antes de firmar']
+  ];
+
+  function hoy() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function pasoVacio() { return { accion: '', responsable: '', insumos: '', control: '', fallo: '' }; }
+  function limpiar(o) {
+    var d = {};
+    CAMPOS.forEach(function (c) { d[c] = o && typeof o[c] === 'string' ? o[c] : ''; });
+    d.relato = o && typeof o.relato === 'string' ? o.relato : '';
+    d.aparte = !!(o && o.aparte);
+    if (!d.version) d.version = '1';
+    if (!d.fecha) d.fecha = hoy();
+    d.pasos = (o && Array.isArray(o.pasos) ? o.pasos : []).slice(0, 40).map(function (p) {
+      var n = pasoVacio();
+      Object.keys(n).forEach(function (k) { if (p && typeof p[k] === 'string') n[k] = p[k]; });
+      return n;
+    });
+    if (!d.pasos.length) d.pasos = [pasoVacio()];
+    return d;
+  }
+
+  /* Reglas de separación: líneas, puntos, punto y coma y conectores de secuencia.
+     «Después de…» y «luego de…» no cortan. */
+  function separarPasos(texto) {
+    var t = String(texto || '').replace(/\r/g, '');
+    // Numeración en la misma línea: «2) Contar 3) Firmar» (si no hay paréntesis de apertura).
+    if (t.indexOf('(') < 0) t = t.replace(/[ \t]+(?=\d{1,2}\)\s)/g, '\n');
+    t = t.replace(/^\s*(?:\d{1,2}[.)]|[-*•])\s+/gm, '');
+    // El punto de una abreviatura no corta («Sr. Pérez», «30 min. aprox.»).
+    t = t.replace(/([.;!?])(\s+|$)/g, function (todo, signo, espacio, pos, completo) {
+      if (signo === '.') {
+        var antes = completo.slice(0, pos), sigue = completo.charAt(pos + todo.length);
+        if (/(^|[\s(])(sra?|srta|dra?|ing|lic|núm|nro|av|p|ej)$/i.test(antes)) return todo;
+        if (/(^|[\s(\d])(aprox|min|máx|mín|hrs?|etc|kg|cm|mm|cant)$/i.test(antes) && /[a-záéíóúñ0-9]/.test(sigue)) return todo;
+      }
+      return signo + '\n';
+    });
+    t = t.replace(/(?:,\s*|\s+)(?:y\s+)?(?:luego|después|despues|posteriormente|a continuación|por último|finalmente|y entonces)(?![a-záéíóúñ])(?:\s+de eso(?![a-záéíóúñ]))?(?!\s*(?:de|del|que)\s)\s*,?\s*/gi, '\n');
+    return t.split('\n').map(function (s) {
+      s = s.trim().replace(/^(?:primero|segundo|tercero|luego|después(?: de eso)?|despues(?: de eso)?|entonces|posteriormente|a continuación|por último|finalmente|al final|y)(?![a-záéíóúñ])(?!\s+(?:de|del|que)\s)\s*,?\s*/i, '');
+      s = s.replace(/[.;,]+$/, '').trim();
+      return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+    }).filter(function (s) { return s.length > 2; });
+  }
+
+  var VAGO = /(^|[^a-záéíóúñ])(correct[oa]s?|correctamente|bien|adecuad\w*|apropiad\w*|a tiempo|pronto|rápid\w*|rapid\w*|óptim\w*|optim\w*|como corresponde|debidamente)(?![a-záéíóúñ])/i;
+  function consejos(p) {
+    var c = {};
+    var primera = p.accion.trim().split(/\s+/)[0].toLowerCase().replace(/[^a-záéíóúñü]/g, '');
+    if (primera && !/(ar|er|ir|ír)(se)?(l[oae]s?)?$/.test(primera)) c.accion = 'Empieza con un verbo en infinitivo (Revisar, Registrar, Entregar).';
+    if (/(^|\s)(y luego|y después|y despues)\s/i.test(p.accion)) c.accion = 'Parece que hay dos acciones: conviene partirlo en dos pasos.';
+    var m = p.control.match(VAGO);
+    if (m) c.control = '«' + m[2] + '» no se puede comprobar. Pon una cantidad, un documento o una señal visible.';
+    return c;
+  }
+  function faltantes(d) {
+    var f = [];
+    if (!d.nombre.trim()) f.push({ campo: 'nombre', texto: 'Falta el nombre de la tarea' });
+    if (!d.objetivo.trim()) f.push({ campo: 'objetivo', texto: 'Falta decir para qué se hace' });
+    if (!d.inicio.trim() || !d.fin.trim()) f.push({ campo: d.inicio.trim() ? 'fin' : 'inicio', texto: 'Falta cuándo empieza o cuándo termina' });
+    if (!d.codigo.trim()) f.push({ campo: 'codigo', texto: 'Falta el código (sugerido: ' + codigoSugerido(d.area) + ')' });
+    d.pasos.forEach(function (p, i) {
+      var n = 'Paso ' + (i + 1) + ': ';
+      if (!p.accion.trim()) f.push({ paso: i, campo: 'accion', texto: n + 'falta la acción' });
+      if (!p.responsable.trim()) f.push({ paso: i, campo: 'responsable', texto: n + 'falta el responsable' });
+      if (!p.control.trim()) f.push({ paso: i, campo: 'control', texto: n + 'falta el criterio de control' });
+      if (!p.fallo.trim()) f.push({ paso: i, campo: 'fallo', texto: n + 'falta qué hacer si falla' });
+    });
+    return f;
+  }
+  function codigoSugerido(area) {
+    var a = String(area || '').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3);
+    return 'PR-' + (a ? a + '-' : '') + '001';
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function v(s, raya) { return String(s).trim() ? esc(String(s).trim()) : (raya || ''); }
+  function fechaBonita(f) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f); return m ? m[3] + '/' + m[2] + '/' + m[1] : esc(f); }
+
+  function hojaHTML(d) {
+    var id = '<b>Código:</b> ' + v(d.codigo, '______') + '\n<b>Versión:</b> ' + v(d.version) + '\n<b>Fecha:</b> ' + fechaBonita(d.fecha);
+    var h = '<table><colgroup><col style="width:74%"><col style="width:26%"></colgroup><tr><td><span class="chico">PROCEDIMIENTO DE TRABAJO' + (d.area.trim() ? ' · ' + v(d.area) : '') + '</span>\n<span class="titulo">' + v(d.nombre, 'Sin nombre') + '</span></td><td>' + id + '</td></tr></table>';
+    h += '<p><b>Objetivo:</b> ' + v(d.objetivo, '____________') + '</p>';
+    h += '<p><b>Alcance:</b> empieza cuando ' + v(d.inicio, '____________') + ' · termina cuando ' + v(d.fin, '____________') + '</p>';
+    h += '<table><colgroup><col style="width:4.5%"><col style="width:29.5%"><col style="width:14%"><col style="width:26%"><col style="width:26%"></colgroup><thead><tr><th>N.º</th><th>Qué se hace</th><th>Responsable</th><th>Control</th><th>Si falla</th></tr></thead><tbody>';
+    d.pasos.forEach(function (p, i) {
+      h += '<tr><td>' + (i + 1) + '</td><td>' + v(p.accion) + (p.insumos.trim() ? '\n<span class="chico">Con: ' + v(p.insumos) + '</span>' : '') + '</td><td>' + v(p.responsable) + '</td><td>' + v(p.control) + '</td><td>' + v(p.fallo) + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    h += '<p><b>Registro que queda:</b> ' + v(d.registro, '____________') + '</p>';
+    h += '<table><tr><th>Elaboró</th><th>Revisó</th><th>Aprobó</th></tr><tr>' + ['elaboro', 'reviso', 'aprobo'].map(function (c) { return '<td class="firma">' + v(d[c]) + '\n\n<span class="chico">Firma y fecha:</span></td>'; }).join('') + '</tr></table>';
+    h += '<div class="lista"><div class="corte">✂ cortar aquí</div>';
+    h += '<p><b>LISTA DE VERIFICACIÓN · ' + v(d.nombre, 'Sin nombre') + '</b> <span class="chico">' + v(d.codigo) + ' · versión ' + v(d.version) + '</span></p>';
+    h += '<p>Fecha: ____________  Referencia: ______________  Hecho por: __________________</p>';
+    h += '<table class="lv"><colgroup><col style="width:5%"><col style="width:6%"><col style="width:59%"><col style="width:30%"></colgroup><thead><tr><th>N.º</th><th>Ok</th><th>Verificar</th><th>Observación</th></tr></thead><tbody>';
+    d.pasos.forEach(function (p, i) {
+      h += '<tr><td>' + (i + 1) + '</td><td><span class="caja"></span></td><td>' + v(p.accion) + (p.control.trim() ? ' <span class="chico">→ ' + v(p.control) + '</span>' : '') + '</td><td></td></tr>';
+    });
+    h += '</tbody></table><p>Firma de quien verifica: ______________________</p></div>';
+    return h;
+  }
+
+  /* Reduce la hoja hasta que quepa en el alto útil. medir(ancho) devuelve el alto a ese ancho. */
+  function escalaPara(medir) {
+    for (var k = 100; k >= MINIMO * 100; k -= 2) {
+      var z = k / 100;
+      if (medir(ANCHO / z) * z <= ALTO) return { z: z, cabe: true };
+    }
+    return { z: 1, cabe: false };
+  }
+
+  var datos, actual = 0;
+  function guardarLocal() { try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* sin almacenamiento */ } }
+
+  function pintarHoja() {
+    var hoja = $('hoja');
+    hoja.style.zoom = 1;
+    hoja.className = 'hoja';
+    hoja.innerHTML = hojaHTML(datos);
+    var lista = hoja.querySelector('.lista');
+    var medir = function (w) { hoja.style.width = w + 'px'; return hoja.offsetHeight; };
+    var r, dosHojas = datos.aparte;
+    if (dosHojas) {
+      // Cada parte debe caber sola en una página.
+      r = escalaPara(function (w) { var t = medir(w), l = lista.offsetHeight; return Math.max(t - l, l); });
+      hoja.className = 'hoja dos-hojas';
+    } else {
+      r = escalaPara(medir);
+    }
+    hoja.style.width = (ANCHO / r.z) + 'px';
+    var alto = hoja.offsetHeight;
+    hoja.style.zoom = r.z;
+    $('ajuste').textContent = !r.cabe
+      ? 'No cabe en una página ni reducida al 70 %. Acorta los textos, parte la tarea en dos procedimientos. ' + (dosHojas ? 'Saldrá en más de dos páginas.' : 'También puedes marcar la lista en hoja aparte.')
+      : (dosHojas ? 'Saldrán dos páginas A4: procedimiento y lista' : 'Cabe en una página A4') + (r.z < 1 ? ', reducida al ' + Math.round(r.z * 100) + ' %.' : '.');
+    var vista = $('vista'), copia = hoja.cloneNode(true);
+    copia.removeAttribute('id');
+    if (dosHojas) copia.querySelector('.corte').style.display = 'block';
+    var disponible = $('marcoVista').clientWidth - 16;
+    var zv = Math.min(1, disponible / (ANCHO + 24));
+    copia.style.zoom = 1;
+    copia.style.width = (ANCHO / r.z) + 'px';
+    vista.innerHTML = '';
+    var caja = document.createElement('div');
+    caja.style.zoom = r.z * zv;
+    caja.style.padding = (12 / r.z) + 'px';
+    caja.style.width = ((ANCHO + 24) / r.z) + 'px';
+    caja.appendChild(copia);
+    vista.appendChild(caja);
+    vista.style.width = Math.floor((ANCHO + 24) * zv) + 'px';
+    return { z: r.z, cabe: r.cabe, alto: alto };
+  }
+
+  function pintarRevision() {
+    var f = faltantes(datos), c = $('revision');
+    c.innerHTML = '';
+    if (!f.length) { c.innerHTML = '<p class="ok"><b>Completo.</b> Todos los pasos tienen responsable, control y acción ante fallo. Pide a otra persona que lo siga sin tu ayuda antes de aprobarlo.</p>'; }
+    else {
+      var p = document.createElement('p');
+      p.innerHTML = '<b class="mal">Faltan ' + f.length + (f.length === 1 ? ' dato' : ' datos') + '.</b> Toca uno para completarlo. Puedes imprimir igual: saldrán en blanco.';
+      c.appendChild(p);
+      var ul = document.createElement('ul');
+      f.slice(0, 12).forEach(function (x) {
+        var li = document.createElement('li'), b = document.createElement('button');
+        b.type = 'button'; b.textContent = x.texto;
+        b.addEventListener('click', function () {
+          if (x.paso != null) { actual = x.paso; pintarEditor(); $('p-' + x.campo).focus(); } else $(x.campo).focus();
+        });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      if (f.length > 12) { var li = document.createElement('li'); li.textContent = 'y ' + (f.length - 12) + ' más'; ul.appendChild(li); }
+      c.appendChild(ul);
+    }
+    var tips = [];
+    datos.pasos.forEach(function (paso, i) { var k = consejos(paso); Object.keys(k).forEach(function (n) { tips.push('Paso ' + (i + 1) + ': ' + k[n]); }); });
+    if (tips.length) {
+      var d = document.createElement('p'); d.className = 'nota';
+      d.textContent = 'Para mejorar la redacción (' + tips.length + '): ' + tips.slice(0, 4).join(' ');
+      c.appendChild(d);
+    }
+  }
+
+  function pintarChips() {
+    var c = $('chips'); c.innerHTML = '';
+    datos.pasos.forEach(function (p, i) {
+      var b = document.createElement('button');
+      var falta = !(p.accion.trim() && p.responsable.trim() && p.control.trim() && p.fallo.trim());
+      b.type = 'button'; b.className = 'chip' + (falta ? ' falta' : ''); b.textContent = i + 1;
+      b.setAttribute('aria-label', 'Paso ' + (i + 1) + (falta ? ' (incompleto)' : ''));
+      if (i === actual) b.setAttribute('aria-current', 'step');
+      b.addEventListener('click', function () { actual = i; pintarEditor(); });
+      c.appendChild(b);
+    });
+  }
+
+  function pintarEditor() {
+    if (actual >= datos.pasos.length) actual = datos.pasos.length - 1;
+    var p = datos.pasos[actual], e = $('editor');
+    pintarChips();
+    e.innerHTML = '<h3>Paso ' + (actual + 1) + ' de ' + datos.pasos.length + '</h3>' + PREGUNTAS.map(function (q) {
+      var area = q[0] === 'accion' || q[0] === 'control' || q[0] === 'fallo';
+      return '<div class="campo"><label for="p-' + q[0] + '">' + q[1] + '</label>' + (area ? '<textarea rows="2" ' : '<input ') + 'id="p-' + q[0] + '" data-p="' + q[0] + '" placeholder="' + esc(q[2]) + '"' + (q[0] === 'responsable' ? ' list="cargos"' : '') + '>' + (area ? '</textarea>' : '') + '<p class="consejo" id="c-' + q[0] + '"></p></div>';
+    }).join('') + '<datalist id="cargos"></datalist>' +
+      '<div class="acciones" style="margin-top:0"><button type="button" class="btn mini btn-secundario" data-a="ant">← Anterior</button><button type="button" class="btn mini" data-a="sig">' + (actual === datos.pasos.length - 1 ? '+ Agregar paso' : 'Siguiente →') + '</button></div>' +
+      '<div class="acciones" style="margin-top:12px"><button type="button" class="btn mini btn-secundario" data-a="subir">Subir</button><button type="button" class="btn mini btn-secundario" data-a="bajar">Bajar</button><button type="button" class="btn mini btn-secundario" data-a="insertar">Insertar después</button><button type="button" class="btn mini btn-secundario" data-a="quitar">Quitar paso</button><button type="button" class="btn mini btn-secundario" data-a="todos">Este responsable en los vacíos</button></div>';
+    PREGUNTAS.forEach(function (q) { $('p-' + q[0]).value = p[q[0]]; });
+    pintarCargos(); pintarConsejos();
+  }
+  function pintarCargos() {
+    var vistos = {};
+    $('cargos').innerHTML = datos.pasos.map(function (p) { var r = p.responsable.trim(); if (!r || vistos[r]) return ''; vistos[r] = 1; return '<option value="' + esc(r) + '">'; }).join('');
+  }
+  function pintarConsejos() {
+    var k = consejos(datos.pasos[actual]);
+    PREGUNTAS.forEach(function (q) { $('c-' + q[0]).textContent = k[q[0]] || ''; });
+  }
+
+  var espera = null;
+  function cambio() { guardarLocal(); clearTimeout(espera); espera = setTimeout(function () { pintarRevision(); pintarHoja(); }, 200); }
+  function refrescar() {
+    CAMPOS.forEach(function (c) { $(c).value = datos[c]; });
+    $('relato').value = datos.relato; $('aparte').checked = datos.aparte;
+    pintarEditor(); pintarRevision(); pintarHoja();
+  }
+  function cargar(o) { datos = limpiar(o); actual = 0; guardarLocal(); refrescar(); }
+  function conTrabajo() { return datos.nombre.trim() || datos.pasos.some(function (p) { return p.accion.trim(); }); }
+
+  var EJEMPLO = {
+    nombre: 'Recepción de mercadería', area: 'Bodega', codigo: 'PR-BOD-001', version: '1',
+    objetivo: 'Que entre a bodega solo lo pedido, completo y sin daños, y quede registrado el mismo día.',
+    inicio: 'llega el proveedor con la mercadería', fin: 'la mercadería está ubicada y registrada en el inventario',
+    registro: 'Guía de entrega firmada, archivada junto a la factura y el pedido.',
+    elaboro: 'Encargado de bodega', reviso: 'Jefe de compras', aprobo: 'Gerencia',
+    relato: 'Recibo la guía y la comparo con el pedido. Luego cuento los bultos. Después reviso que no haya cajas rotas, y luego firmo la guía. Finalmente guardo y registro en el inventario.',
+    pasos: [
+      { accion: 'Comparar la guía de entrega con el pedido', responsable: 'Bodeguero', insumos: 'Guía, copia del pedido', control: 'Productos y cantidades de la guía coinciden con el pedido', fallo: 'No descargar lo que no se pidió y avisar a Compras' },
+      { accion: 'Contar los bultos al descargar', responsable: 'Bodeguero', insumos: 'Guía, lápiz', control: 'El número contado es igual al de la guía', fallo: 'Anotar la diferencia en la guía y pedir la firma del transportista' },
+      { accion: 'Revisar el estado de cada caja', responsable: 'Bodeguero', insumos: '', control: 'Ninguna caja rota, abierta o mojada', fallo: 'Separar la caja, fotografiarla y anotar el daño en la guía' },
+      { accion: 'Firmar la guía con las novedades anotadas', responsable: 'Encargado de bodega', insumos: 'Guía', control: 'La guía tiene firma, fecha, hora y novedades', fallo: 'Si el encargado no está, firma su suplente y le avisa' },
+      { accion: 'Ubicar la mercadería en su percha', responsable: 'Bodeguero', insumos: 'Mapa de bodega', control: 'Cada producto queda en su lugar rotulado, lo antiguo adelante', fallo: 'Si no hay espacio, usar la zona de espera y avisar al encargado' },
+      { accion: 'Registrar el ingreso en el inventario', responsable: 'Auxiliar administrativo', insumos: 'Guía firmada, sistema o cuaderno', control: 'El saldo sube en la cantidad recibida el mismo día', fallo: 'Dejar la guía en la bandeja de pendientes y avisar al encargado antes del cierre' }
+    ]
+  };
+
+  $('editor').addEventListener('input', function (ev) {
+    var k = ev.target.getAttribute('data-p');
+    if (!k) return;
+    datos.pasos[actual][k] = ev.target.value;
+    pintarChips(); pintarConsejos(); cambio();
+  });
+  $('editor').addEventListener('click', function (ev) {
+    var a = ev.target.getAttribute('data-a');
+    if (!a) return;
+    var ps = datos.pasos, p = ps[actual];
+    if (a === 'ant' && actual > 0) actual--;
+    if (a === 'sig') { if (actual === ps.length - 1) ps.push(pasoVacio()); actual++; }
+    if (a === 'subir' && actual > 0) { ps.splice(actual, 1); ps.splice(--actual, 0, p); }
+    if (a === 'bajar' && actual < ps.length - 1) { ps.splice(actual, 1); ps.splice(++actual, 0, p); }
+    if (a === 'insertar') ps.splice(++actual, 0, pasoVacio());
+    if (a === 'quitar') {
+      if (p.accion.trim() && !confirm('¿Quitar el paso ' + (actual + 1) + '?')) return;
+      ps.splice(actual, 1);
+      if (!ps.length) ps.push(pasoVacio());
+    }
+    if (a === 'todos') ps.forEach(function (x) { if (!x.responsable.trim()) x.responsable = p.responsable; });
+    pintarEditor(); cambio();
+  });
+  CAMPOS.forEach(function (c) { $(c).addEventListener('input', function () { datos[c] = $(c).value; cambio(); }); });
+  $('relato').addEventListener('input', function () { datos.relato = $('relato').value; guardarLocal(); });
+  $('aparte').addEventListener('change', function () { datos.aparte = $('aparte').checked; cambio(); });
+  $('separar').addEventListener('click', function () {
+    var s = separarPasos($('relato').value);
+    if (!s.length) { $('aviso1').textContent = 'Escribe primero cómo se hace la tarea.'; $('relato').focus(); return; }
+    if (datos.pasos.some(function (p) { return p.accion.trim(); }) && !confirm('Esto reemplaza los pasos que ya tienes. ¿Continuar?')) return;
+    datos.pasos = s.slice(0, 40).map(function (t) { var p = pasoVacio(); p.accion = t; return p; });
+    actual = 0; pintarEditor(); cambio();
+    $('aviso1').textContent = 'Salieron ' + datos.pasos.length + ' pasos. Revísalos abajo y completa responsable, control y qué hacer si falla.';
+    $('chips').scrollIntoView({ block: 'center' });
+  });
+  $('ejemplo').addEventListener('click', function () {
+    if (conTrabajo() && !confirm('El ejemplo reemplaza lo que tienes escrito. Guarda el borrador antes si lo necesitas. ¿Continuar?')) return;
+    cargar(EJEMPLO);
+    $('aviso1').textContent = 'Ejemplo cargado (datos inventados). Abajo están los pasos y, al final, la hoja lista.';
+    $('marcoVista').scrollIntoView();
+  });
+  $('nuevo').addEventListener('click', function () { if (!conTrabajo() || confirm('¿Borrar este borrador y empezar de cero?')) { cargar({}); $('relato').focus(); } });
+  $('imprimir').addEventListener('click', function () { pintarHoja(); window.print(); });
+  $('guardar').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 1)], { type: 'application/json' }));
+    a.download = 'borrador-' + ((datos.codigo || 'procedimiento').replace(/[^\w-]+/g, '_')) + '-v' + datos.version.replace(/[^\w-]+/g, '_') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  $('abrir').addEventListener('click', function () { $('archivo').click(); });
+  $('archivo').addEventListener('change', function () {
+    var f = this.files[0]; this.value = '';
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var o = null;
+      try { o = JSON.parse(r.result); } catch (e) { /* no es JSON */ }
+      if (!o || !Array.isArray(o.pasos)) { alert('Ese archivo no es un borrador de esta herramienta.'); return; }
+      if (conTrabajo() && !confirm('Se reemplaza el borrador actual. ¿Continuar?')) return;
+      cargar(o);
+    };
+    r.readAsText(f);
+  });
+  window.addEventListener('resize', function () { pintarHoja(); });
+
+  var previo = null;
+  try { previo = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { /* borrador ilegible */ }
+  datos = limpiar(previo);
+  refrescar();
+
+  window.__autoprueba = function () {
+    var fallos = [];
+    function igual(n, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fallos.push(n + ': ' + JSON.stringify(a)); }
+    igual('separar', separarPasos('Recibo la guía y la comparo. Luego cuento las cajas, y después firmo.'), ['Recibo la guía y la comparo', 'Cuento las cajas', 'Firmo']);
+    igual('después de', separarPasos('1. Cerrar la caja después de contar el efectivo\n2) Sumar 3.5 kg'), ['Cerrar la caja después de contar el efectivo', 'Sumar 3.5 kg']);
+    igual('abreviaturas', separarPasos('Esperar 30 min. aprox. Llamar al Sr. Pérez.'), ['Esperar 30 min. aprox', 'Llamar al Sr. Pérez']);
+    igual('numeración en línea', separarPasos('1) Abrir el local. 2) Contar caja 3) Encender equipos'), ['Abrir el local', 'Contar caja', 'Encender equipos']);
+    igual('luego de eso', separarPasos('Apago las luces y luego de eso activo la alarma'), ['Apago las luces', 'Activo la alarma']);
+    igual('faltantes', faltantes(limpiar({ nombre: 'a', objetivo: 'b', inicio: 'c', fin: 'd', codigo: 'e', pasos: [{ accion: 'Contar', responsable: 'Cajero' }] })).map(function (x) { return x.campo; }), ['control', 'fallo']);
+    igual('vago', Object.keys(consejos({ accion: 'Reviso', control: 'Que quede bien' })), ['accion', 'control']);
+    igual('sin consejo', consejos({ accion: 'Entregarlo al cliente', control: 'El cliente firma también' }), {});
+    igual('código', [codigoSugerido('Atención'), codigoSugerido('')], ['PR-ATE-001', 'PR-001']);
+    igual('escala', [escalaPara(function () { return 1000; }), escalaPara(function () { return 1200; }), escalaPara(function () { return 2000; })], [{ z: 1, cabe: true }, { z: 0.84, cabe: true }, { z: 1, cabe: false }]);
+    igual('html seguro', hojaHTML(limpiar({ nombre: '<img src=x>' })).indexOf('<img'), -1);
+    return { ok: !fallos.length, detalle: fallos.join(' | ') || '11 casos correctos' };
+  };
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

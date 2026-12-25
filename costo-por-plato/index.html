@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costo por plato con merma: precio y margen de tu carta</title>
+<meta name="description" content="Calcula el costo de tu plato con merma, ve el precio para tu margen y cuánto cambia si sube un ingrediente.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:30px 0 6px}.hero h1{font-size:clamp(1.7rem,4.5vw,2.6rem)}
+section{padding:18px 0}
+input,select{min-width:0}
+.mini{padding:8px 14px;font-size:.9rem}
+.lin{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) minmax(70px,.9fr) 42px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linea)}
+.lin .c{text-align:right;font-variant-numeric:tabular-nums}
+.quitar{border:1.5px solid var(--linea);background:var(--papel);border-radius:10px;height:42px;cursor:pointer;color:var(--gris)}
+@media(max-width:600px){.lin{grid-template-columns:1fr 1fr 42px}.lin select.li{grid-column:1/-1}.lin .c{grid-column:1/-1;text-align:left}.lin .quitar{grid-row:2;grid-column:3}}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.cifras div{background:var(--crema);border-radius:10px;padding:10px 12px}
+.cifras span{display:block;font-size:.82rem;color:var(--gris)}
+.cifras b{font-size:1.45rem;font-variant-numeric:tabular-nums}
+td.num,th.num{white-space:nowrap}
+button.enlace{background:none;border:0;color:var(--naranja-osc);text-decoration:underline;cursor:pointer;font:inherit;padding:2px 4px}
+#ficha{display:none}
+@media print{body.imprimiendo>*{display:none!important}body.imprimiendo>#ficha{display:block!important;padding:0}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/costo-por-plato/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Costo por plato con merma: precio y margen de tu carta">
+<meta property="og:description" content="Calcula el costo de tu plato con merma, ve el precio para tu margen y cuánto cambia si sube un ingrediente.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/costo-por-plato/">
+</head>
+<body>
+<main>
+<section class="hero"><div class="contenedor">
+  <h1>¿Cuánto te cuesta cada plato, con merma?</h1>
+  <p class="bajada">Anota tus ingredientes una sola vez. Ve el costo, el precio para tu margen y qué platos se afectan cuando algo sube.</p>
+  <div class="acciones">
+    <button type="button" class="btn" id="bEjemplo">Cargar ejemplo</button>
+    <button type="button" class="btn btn-secundario" id="bVaciar">Empezar en blanco</button>
+  </div>
+  <p class="pequeno tenue" id="estado" role="status" aria-live="polite">Sin registro. Tus datos se guardan solo en este navegador.</p>
+</div></section>
+
+<section><div class="contenedor"><div class="tarjeta">
+  <details id="dAjustes"><summary>Ajustes: moneda, impuesto, margen y redondeo</summary>
+  <div class="fila" style="margin-top:14px">
+    <div class="campo"><label for="aMoneda">Moneda (símbolo)</label><input id="aMoneda" maxlength="6"></div>
+    <div class="campo"><label for="aImp">Impuesto de venta %</label><input id="aImp" inputmode="decimal"></div>
+    <div class="campo"><label for="aMargen">Margen que buscas %</label><input id="aMargen" inputmode="decimal"></div>
+    <div class="campo"><label for="aPaso">Redondear precio hacia arriba a</label><select id="aPaso"></select></div>
+    <div class="campo"><label for="aDec">Tus decimales van con</label><select id="aDec"><option value=".">punto (1,250.50)</option><option value=",">coma (1.250,50)</option></select></div>
+  </div>
+  <p class="pequeno tenue">Escribe el impuesto que corresponda a tu país y negocio. Con 0 no se aplica.</p>
+  </details>
+</div></div></section>
+
+<section id="sIng"><div class="contenedor"><div class="tarjeta">
+  <h2>1. Tus ingredientes (lista única)</h2>
+  <form id="fIng" autocomplete="off">
+    <div class="campo"><label for="iNombre">Ingrediente</label><input id="iNombre" placeholder="Pechuga de pollo" required></div>
+    <div class="fila">
+      <div class="campo"><label for="iQc">Compras (cantidad)</label><input id="iQc" inputmode="decimal" placeholder="1000"></div>
+      <div class="campo"><label for="iUc">Unidad</label><select id="iUc"></select></div>
+      <div class="campo"><label for="iPrecio">Pagas en total</label><input id="iPrecio" inputmode="decimal" placeholder="5"></div>
+      <div class="campo"><label for="iQu">Queda útil (vacío = todo)</label><input id="iQu" inputmode="decimal" placeholder="650"></div>
+      <div class="campo"><label for="iUu">Unidad útil</label><select id="iUu"></select></div>
+    </div>
+    <p class="pequeno tenue" id="iLeido"></p>
+    <div class="acciones" style="margin-top:0">
+      <button class="btn mini" id="bGuardarIng">Añadir ingrediente</button>
+      <button type="button" class="btn btn-secundario mini" id="bCancelar" hidden>Cancelar edición</button>
+    </div>
+  </form>
+  <div class="tabla-scroll" style="margin-top:14px"><table id="tIng"></table></div>
+  <details><summary>Pegar muchos ingredientes desde Excel</summary>
+    <p class="pequeno tenue" style="margin-top:8px">Columnas en este orden: Ingrediente, Cantidad comprada, Unidad, Precio pagado, Cantidad útil (opcional), Unidad útil (opcional). Unidades: g, kg, lb, oz, ml, l, unidad, docena. Un nombre repetido actualiza el precio.</p>
+    <textarea id="pegar" rows="5" aria-label="Lista de ingredientes pegada"></textarea>
+    <div class="acciones"><button type="button" class="btn btn-secundario mini" id="bPegar">Leer lista</button></div>
+    <p class="pequeno" id="pegarRes"></p>
+  </details>
+</div></div></section>
+
+<section id="sPlato"><div class="contenedor"><div class="tarjeta">
+  <h2>2. Tu plato</h2>
+  <div class="fila">
+    <div class="campo"><label for="pSel">Plato</label><select id="pSel"></select></div>
+    <div class="campo" style="align-self:end"><button type="button" class="btn btn-secundario mini" id="bNuevo">Nuevo plato</button></div>
+  </div>
+  <div id="editor">
+    <div class="fila">
+      <div class="campo"><label for="pNombre">Nombre</label><input id="pNombre"></div>
+      <div class="campo"><label for="pPorc">La receta rinde (porciones)</label><input id="pPorc" inputmode="decimal"></div>
+      <div class="campo"><label for="pMargen">Margen % (vacío = general)</label><input id="pMargen" inputmode="decimal"></div>
+      <div class="campo"><label for="pCarta">Precio que cobras hoy (con impuesto)</label><input id="pCarta" inputmode="decimal"></div>
+    </div>
+    <h3>Cantidades de la receta</h3>
+    <div id="lineas"></div>
+    <div class="acciones" style="margin-top:12px"><button type="button" class="btn btn-secundario mini" id="bLinea">+ Añadir ingrediente al plato</button></div>
+    <div id="resultado" style="margin-top:18px" aria-live="polite"></div>
+    <div class="acciones">
+      <button type="button" class="btn mini" id="bImprimir">Imprimir ficha del plato</button>
+      <button type="button" class="btn btn-secundario mini" id="bBorrar">Borrar plato</button>
+    </div>
+  </div>
+</div></div></section>
+
+<section id="sSube"><div class="contenedor"><div class="tarjeta">
+  <h2>3. ¿Subió un ingrediente?</h2>
+  <div class="fila">
+    <div class="campo"><label for="sIngSel">Ingrediente</label><select id="sIngSel"></select></div>
+    <div class="campo"><label for="sPct">Subida % (negativo si bajó)</label><input id="sPct" inputmode="decimal" placeholder="20"></div>
+    <div class="campo"><label for="sPrecio">o precio nuevo</label><input id="sPrecio" inputmode="decimal"></div>
+  </div>
+  <div id="sube" aria-live="polite"></div>
+  <div class="acciones"><button type="button" class="btn mini" id="bAplicar">Guardar como precio nuevo</button></div>
+</div></div></section>
+
+<section id="sCarta"><div class="contenedor"><div class="tarjeta">
+  <h2>Tu carta completa</h2>
+  <div id="carta"></div>
+  <div class="acciones">
+    <button type="button" class="btn btn-secundario mini" id="bXlsx">Exportar a Excel</button>
+    <button type="button" class="btn btn-secundario mini" id="bRespaldo">Descargar respaldo</button>
+    <button type="button" class="btn btn-secundario mini" id="bRestaurar">Restaurar respaldo</button>
+    <input type="file" id="archivo" accept=".json,application/json" hidden>
+  </div>
+  <p class="pequeno tenue">Si borras los datos del navegador se pierde la lista. Descarga un respaldo cada vez que actualices precios.</p>
+</div></div></section>
+
+<section><div class="estrecho">
+  <h2>Cómo se calcula</h2>
+  <ul class="limpia">
+    <li><b>Costo por unidad útil</b> = precio pagado ÷ cantidad útil. Si pagas 5 por 1.000 g y quedan 650 g, cada gramo útil cuesta 5 ÷ 650.</li>
+    <li><b>Merma %</b> = (comprado − útil) ÷ comprado. En el ejemplo anterior, 35 %.</li>
+    <li><b>Costo por porción</b> = suma de (cantidad usada × costo por unidad útil) ÷ porciones. La cantidad usada es la ya limpia.</li>
+    <li><b>Precio sin impuesto</b> = costo ÷ (1 − margen). Un margen de 65 % equivale a que el ingrediente sea el 35 % del precio.</li>
+    <li><b>Precio con impuesto</b> = precio sin impuesto × (1 + impuesto), redondeado hacia arriba al paso que elijas.</li>
+    <li><b>Margen de hoy</b> = (precio de carta sin impuesto − costo) ÷ precio de carta sin impuesto.</li>
+    <li><b>Conversiones:</b> 1 kg = 1.000 g; 1 lb = 453,59237 g; 1 oz = 28,3495 g; 1 l = 1.000 ml; 1 docena = 12 unidades. No se convierte peso a volumen.</li>
+    <li><b>Miles:</b> en gramos y mililitros, «1.000» o «1,000» se lee como mil.</li>
+  </ul>
+  <h2 style="margin-top:28px">Límites</h2>
+  <ul class="limpia no">
+    <li>El margen es sobre ingredientes. No incluye sueldos, arriendo, gas, comisiones de reparto ni tu ganancia neta.</li>
+    <li>La web no tiene sub-recetas (una salsa usada en varios platos). Puedes anotar la salsa como un ingrediente con su costo ya calculado.</li>
+    <li>Los datos no se sincronizan entre equipos. Se pasan con el respaldo.</li>
+    <li>No es asesoría contable ni tributaria.</li>
+  </ul>
+  <h2 style="margin-top:28px">Preguntas frecuentes</h2>
+  <details><summary>¿Cómo calcular el costo de un plato?</summary><p>Anota cada ingrediente con lo que pagas y lo que queda útil. Luego escribe cuánto usa el plato. La suma, dividida entre las porciones, es el costo por porción.</p></details>
+  <details><summary>¿Esta calculadora de escandallo tiene en cuenta la merma?</summary><p>Sí. El escandallo usa el peso útil: el que queda después de pelar, limpiar o deshuesar. Pésalo una vez y anótalo.</p></details>
+  <details><summary>¿Sirve para el costeo de recetas en Excel?</summary><p>El botón «Exportar a Excel» baja un archivo con tres hojas: ingredientes, platos y recetas. Lleva tus datos, sin fórmulas.</p></details>
+  <details><summary>¿Cómo sacar el precio por porción de una receta que rinde varias?</summary><p>Escribe las cantidades de toda la receta y pon cuántas porciones rinde. El cálculo divide solo.</p></details>
+  <details><summary>¿Vale como plantilla de costeo de recetas para restaurantes o cafeterías?</summary><p>Sí para platos, bebidas y repostería que puedas medir en gramos, mililitros o unidades.</p></details>
+  <p style="margin-top:18px"><a data-par>¿Prefieres que alguien revise tu carta y te diga qué platos dejaron de dar ganancia?</a></p>
+</div></section>
+
+
+</main>
+
+<div id="ficha"></div>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var U = { g: ['peso', 1], kg: ['peso', 1000], lb: ['peso', 453.59237], oz: ['peso', 28.349523125], ml: ['volumen', 1], l: ['volumen', 1000], unidad: ['unidad', 1], docena: ['unidad', 12] };
+var CLAVE = 'costeo-plato-v1';
+function $(id) { return document.getElementById(id); }
+function nuevo() { return { v: 1, aj: { moneda: '$', imp: 0, margen: 65, paso: 0.05, dec: '.' }, ing: [], platos: [], sel: null, n: 1 }; }
+
+// ---------- cálculo puro ----------
+function base(q, u) { return q * U[u][1]; }
+function mismaFam(a, b) { return U[a] && U[b] && U[a][0] === U[b][0]; }
+function utilBase(i) { return (i.qu > 0) ? base(i.qu, i.uu) : base(i.qc, i.uc); }
+function merma(i) { return 1 - utilBase(i) / base(i.qc, i.uc); }
+function costoBase(i, precio) { return (precio == null ? i.precio : precio) / utilBase(i); }
+function costoLinea(i, l, precio) { return base(l.q || 0, l.u) * costoBase(i, precio); }
+// precios: { idIngrediente: precio } para calcular con otro precio
+function costoPlato(p, ings, precios) {
+  var t = 0;
+  p.lineas.forEach(function (l) {
+    var i = ings.filter(function (x) { return x.id === l.ing; })[0];
+    if (i) t += costoLinea(i, l, precios && precios[i.id] != null ? precios[i.id] : null);
+  });
+  return t / (p.porciones > 0 ? p.porciones : 1);
+}
+function subir(x, paso) { return paso > 0 ? Math.round(Math.ceil(x / paso - 1e-7) * paso * 10000) / 10000 : x; }
+function precioSugerido(costo, margen, imp, paso) {
+  if (!(costo > 0) || !(margen >= 0 && margen < 100)) return null;
+  var conImp = subir(costo / (1 - margen / 100) * (1 + imp / 100), paso);
+  return { conImp: conImp, sinImp: conImp / (1 + imp / 100) };
+}
+function margenReal(costo, carta, imp) { return carta > 0 ? (carta / (1 + imp / 100) - costo) / (carta / (1 + imp / 100)) * 100 : null; }
+// «1.250» y «1,250» son ambiguos: los decide el ajuste de decimales
+function leer(v, dec) {
+  var s = String(v == null ? '' : v).trim();
+  var m = s.match(/^-?[1-9]\d{0,2}([.,])\d{3}$/);
+  if (m) return Number(s.replace(m[1], m[1] === dec ? '.' : ''));
+  if (/^-?0[.,]\d+$/.test(s)) return Number(s.replace(',', '.'));
+  return Tabla.numero(s);
+}
+
+// en gramos y mililitros nadie usa milésimas: «1.000» es mil
+function leerCantidad(v, u, dec) {
+  var s = String(v == null ? '' : v).trim();
+  return (u === 'g' || u === 'ml') && /^[1-9]\d{0,2}[.,]\d{3}$/.test(s) ? Number(s.replace(/[.,]/, '')) : leer(s, dec);
+}
+
+// ---------- estado ----------
+var E = nuevo(), editando = null;
+try {
+  var g = JSON.parse(localStorage.getItem(CLAVE));
+  if (valido(g)) E = g;
+} catch (e) { /* sin almacenamiento */ }
+function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (e) { avisar('Este navegador no deja guardar. Descarga un respaldo antes de cerrar.'); } }
+function valido(d) {
+  return !!(d && d.v === 1 && d.aj && Array.isArray(d.ing) && Array.isArray(d.platos) &&
+    d.ing.every(function (i) { return i && typeof i.nombre === 'string' && U[i.uc] && i.qc > 0 && i.precio >= 0 && (!(i.qu > 0) || mismaFam(i.uc, i.uu)); }) &&
+    d.platos.every(function (p) { return p && typeof p.nombre === 'string' && Array.isArray(p.lineas) && p.lineas.every(function (l) { return U[l.u]; }); }));
+}
+function ing(id) { return E.ing.filter(function (i) { return i.id === id; })[0]; }
+function plato() { return E.platos.filter(function (p) { return p.id === E.sel; })[0] || E.platos[0]; }
+function num(v) { return leer(v, E.aj.dec); }
+function cant(v, u) { return leerCantidad(v, u, E.aj.dec); }
+function fmt(n, d) { return Number(n).toLocaleString(E.aj.dec === ',' ? 'de-DE' : 'en-US', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
+function dinero(n) { return E.aj.moneda + ' ' + fmt(n); }
+function suelto(n) { return n == null || n === '' || isNaN(n) ? '' : String(n).replace('.', E.aj.dec); }
+function pct(n) { return n == null ? '—' : fmt(n, 1) + ' %'; }
+function margenDe(p) { return p.margen == null ? E.aj.margen : p.margen; }
+function avisar(t) { $('estado').textContent = t; }
+function el(tag, attrs, hijos) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); });
+  (hijos || []).forEach(function (h) { e.appendChild(h); });
+  return e;
+}
+function opciones(sel, lista, valor) {
+  sel.textContent = '';
+  lista.forEach(function (o) { sel.appendChild(el('option', { value: o[0], text: o[1] })); });
+  if (valor != null) sel.value = valor;
+}
+function unidades(fam) { return Object.keys(U).filter(function (u) { return !fam || U[u][0] === fam; }).map(function (u) { return [u, u]; }); }
+function tabla(filas, numDesde) {
+  var t = el('table');
+  filas.forEach(function (f, r) {
+    t.appendChild(el('tr', {}, f.map(function (c, k) {
+      var celda = el(r ? 'td' : 'th', k >= numDesde.de && k <= numDesde.a ? { 'class': 'num' } : {});
+      if (c && c.nodeType) celda.appendChild(c); else if (c && typeof c === 'object') { celda.textContent = c.t; celda.className += ' ' + c.c; } else celda.textContent = c;
+      return celda;
+    })));
+  });
+  return el('div', { 'class': 'tabla-scroll' }, [t]);
+}
+function boton(texto, fn) { var b = el('button', { type: 'button', 'class': 'enlace', text: texto }); b.addEventListener('click', fn); return b; }
+
+// ---------- ingredientes ----------
+function formIng(i) {
+  editando = i ? i.id : null;
+  $('iNombre').value = i ? i.nombre : '';
+  $('iQc').value = i ? suelto(i.qc) : '';
+  $('iUc').value = i ? i.uc : 'g';
+  $('iPrecio').value = i ? suelto(i.precio) : '';
+  $('iQu').value = i && i.qu > 0 ? suelto(i.qu) : '';
+  famUtil(i && i.qu > 0 ? i.uu : null);
+  $('bGuardarIng').textContent = i ? 'Guardar cambios' : 'Añadir ingrediente';
+  $('bCancelar').hidden = !i;
+  leido();
+}
+function famUtil(valor) { var u = $('iUc').value; opciones($('iUu'), unidades(U[u][0]), valor && mismaFam(u, valor) ? valor : u); }
+function datosForm() {
+  return { nombre: $('iNombre').value.trim(), qc: cant($('iQc').value, $('iUc').value), uc: $('iUc').value, precio: num($('iPrecio').value), qu: $('iQu').value.trim() ? cant($('iQu').value, $('iUu').value) : null, uu: $('iUu').value };
+}
+function error(d) {
+  if (!d.nombre) return 'Falta el nombre.';
+  if (!(d.qc > 0)) return 'La cantidad comprada debe ser un número mayor que 0.';
+  if (!(d.precio >= 0)) return 'El precio debe ser un número.';
+  if (d.qu !== null && !(d.qu > 0)) return 'La cantidad útil debe ser mayor que 0, o queda vacía.';
+  return '';
+}
+function leido() {
+  var d = datosForm();
+  if (!(d.qc > 0) || !(d.precio >= 0) || (d.qu !== null && !(d.qu > 0))) { $('iLeido').textContent = ''; return; }
+  var m = merma(d) * 100;
+  $('iLeido').textContent = 'Se leyó: ' + fmt(d.qc, d.qc % 1 ? 3 : 0) + ' ' + d.uc + ' por ' + dinero(d.precio) +
+    (d.qu ? ', útiles ' + fmt(d.qu, d.qu % 1 ? 3 : 0) + ' ' + d.uu + (m >= 0 ? ' (merma ' + pct(m) + ')' : ' (rinde ' + pct(-m) + ' más de lo comprado)') : ', sin merma') + '.';
+}
+// añade o actualiza; devuelve el ingrediente
+function ponerIng(d, id) {
+  var i = id != null ? ing(id) : E.ing.filter(function (x) { return Tabla.norm(x.nombre) === Tabla.norm(d.nombre); })[0];
+  if (!i) { i = { id: E.n++, ant: null }; E.ing.push(i); }
+  else if (i.precio !== d.precio) i.ant = i.precio;
+  if (i.uc && !mismaFam(i.uc, d.uc)) {
+    i.ant = null;
+    E.platos.forEach(function (p) { p.lineas.forEach(function (l) { if (l.ing === i.id) { l.u = d.uc; l.q = 0; } }); });
+    avisar('Cambiaste el tipo de unidad de «' + d.nombre + '»: vuelve a escribir su cantidad en los platos.');
+  }
+  i.nombre = d.nombre; i.qc = d.qc; i.uc = d.uc; i.precio = d.precio; i.qu = d.qu; i.uu = d.uu;
+  return i;
+}
+function pintarIng() {
+  var t = $('tIng'); t.textContent = '';
+  if (!E.ing.length) { t.appendChild(el('tr', {}, [el('td', { 'class': 'tenue', text: 'Aún no hay ingredientes. Añade uno o carga el ejemplo.' })])); return; }
+  var filas = [['Ingrediente', 'Compra', 'Precio', 'Merma', 'Costo útil', '']];
+  E.ing.forEach(function (i) {
+    var fam = U[i.uc][0], ref = fam === 'peso' ? ['kg', 1000] : fam === 'volumen' ? ['l', 1000] : ['unidad', 1];
+    var acc = el('span', {}, [boton('Editar', function () { formIng(i); $('iPrecio').focus(); }), boton('Borrar', function () { borrarIng(i); })]);
+    filas.push([i.nombre, suelto(i.qc) + ' ' + i.uc, dinero(i.precio), pct(merma(i) * 100), dinero(costoBase(i) * ref[1]) + ' / ' + ref[0], acc]);
+  });
+  var nueva = tabla(filas, { de: 1, a: 4 }).firstChild;
+  while (nueva.firstChild) t.appendChild(nueva.firstChild);
+}
+function borrarIng(i) {
+  var usan = E.platos.filter(function (p) { return p.lineas.some(function (l) { return l.ing === i.id; }); });
+  if (!confirm('¿Borrar «' + i.nombre + '»?' + (usan.length ? ' Se quitará de ' + usan.length + ' plato(s) y su costo bajará.' : ''))) return;
+  E.ing = E.ing.filter(function (x) { return x !== i; });
+  E.platos.forEach(function (p) { p.lineas = p.lineas.filter(function (l) { return l.ing !== i.id; }); });
+  if (editando === i.id) formIng(null);
+  todo();
+}
+
+// ---------- plato ----------
+function pintarPlato() {
+  var p = plato();
+  opciones($('pSel'), E.platos.map(function (x) { return [x.id, x.nombre || '(sin nombre)']; }), p ? p.id : null);
+  $('editor').hidden = !p;
+  if (!p) return;
+  E.sel = p.id;
+  $('pNombre').value = p.nombre;
+  $('pPorc').value = suelto(p.porciones);
+  $('pMargen').value = suelto(p.margen);
+  $('pCarta').value = suelto(p.carta);
+  var caja = $('lineas'); caja.textContent = '';
+  p.lineas.forEach(function (l, k) {
+    var i = ing(l.ing);
+    var si = el('select', { 'class': 'li', 'aria-label': 'Ingrediente' }), q = el('input', { inputmode: 'decimal', 'aria-label': 'Cantidad usada', placeholder: 'Cantidad' }),
+      u = el('select', { 'aria-label': 'Unidad' }), c = el('div', { 'class': 'c' }), x = el('button', { type: 'button', 'class': 'quitar', 'aria-label': 'Quitar', text: '✕' });
+    opciones(si, E.ing.map(function (z) { return [z.id, z.nombre]; }), l.ing);
+    opciones(u, unidades(U[i.uc][0]), l.u);
+    q.value = l.q ? suelto(l.q) : '';
+    si.addEventListener('change', function () { var n = ing(+si.value); l.ing = n.id; if (!mismaFam(n.uc, l.u)) { l.u = U[n.uc][0] === 'peso' ? 'g' : U[n.uc][0] === 'volumen' ? 'ml' : 'unidad'; } todo(); });
+    q.addEventListener('input', function () { var v = cant(q.value, l.u); l.q = v > 0 ? v : 0; guardar(); resultados(); });
+    u.addEventListener('change', function () { l.u = u.value; guardar(); resultados(); });
+    x.addEventListener('click', function () { p.lineas.splice(k, 1); todo(); });
+    caja.appendChild(el('div', { 'class': 'lin' }, [si, q, u, c, x]));
+  });
+  if (!p.lineas.length) caja.appendChild(el('p', { 'class': 'tenue', text: E.ing.length ? 'Este plato aún no tiene ingredientes.' : 'Primero añade ingredientes en el paso 1.' }));
+}
+function cifra(titulo, valor, clase) { return el('div', {}, [el('span', { text: titulo }), el('b', { text: valor, 'class': clase || '' })]); }
+function pintarResultado() {
+  var p = plato(), r = $('resultado'); r.textContent = '';
+  if (!p) return;
+  Array.prototype.forEach.call($('lineas').querySelectorAll('.lin .c'), function (c, k) {
+    var l = p.lineas[k]; if (l) c.textContent = dinero(costoLinea(ing(l.ing), l));
+  });
+  var costo = costoPlato(p, E.ing), m = margenDe(p), s = precioSugerido(costo, m, E.aj.imp, E.aj.paso);
+  if (!(costo > 0)) { r.appendChild(el('p', { 'class': 'tenue', text: 'Escribe las cantidades para ver el costo.' })); return; }
+  var c = [cifra('Costo por porción', dinero(costo))];
+  if (s) {
+    c.push(cifra('Precio sin impuesto (' + fmt(m, 0) + ' % de margen)', dinero(s.sinImp)));
+    c.push(cifra('Precio con impuesto (' + suelto(E.aj.imp) + ' %)', dinero(s.conImp)));
+  }
+  var real = margenReal(costo, p.carta, E.aj.imp);
+  if (real != null) c.push(cifra('Margen con tu precio de hoy', pct(real), real < m - 0.05 ? 'mal' : 'ok'));
+  r.appendChild(el('div', { 'class': 'cifras' }, c));
+  if (!s) r.appendChild(el('p', { 'class': 'mal', text: 'El margen debe estar entre 0 y 99 %.' }));
+  if (s && real != null && real < m - 0.05) r.appendChild(el('p', { 'class': 'nota', text: 'Tu precio de ' + dinero(p.carta) + ' quedó bajo el margen. Para lograr ' + fmt(m, 0) + ' % necesitas cobrar ' + dinero(s.conImp) + ' con impuesto.' }));
+}
+
+// ---------- subida de precios y carta ----------
+function simulacion() {
+  var i = ing(+$('sIngSel').value); if (!i) return null;
+  var nuevoP = null, tp = $('sPrecio').value.trim(), tc = $('sPct').value.trim();
+  if (tp) nuevoP = num(tp); else if (tc) nuevoP = Math.round(i.precio * (1 + num(tc) / 100) * 10000) / 10000;
+  return nuevoP != null && nuevoP >= 0 ? { i: i, precio: nuevoP } : null;
+}
+// filas de platos afectados al cambiar el precio de un ingrediente
+function afectados(platos, ings, i, precioAntes, precioNuevo, aj) {
+  var antes = {}, despues = {}; antes[i.id] = precioAntes; despues[i.id] = precioNuevo;
+  return platos.filter(function (p) { return p.lineas.some(function (l) { return l.ing === i.id && l.q > 0; }); }).map(function (p) {
+    var c0 = costoPlato(p, ings, antes), c1 = costoPlato(p, ings, despues), m = p.margen == null ? aj.margen : p.margen;
+    var s0 = precioSugerido(c0, m, aj.imp, aj.paso), s1 = precioSugerido(c1, m, aj.imp, aj.paso);
+    var carta = p.carta > 0 ? p.carta : (s0 ? s0.conImp : null);
+    return { nombre: p.nombre, c0: c0, c1: c1, m0: margenReal(c0, carta, aj.imp), m1: margenReal(c1, carta, aj.imp), meta: m, sugerido: s1 ? s1.conImp : null, sinCarta: !(p.carta > 0) };
+  });
+}
+function pintarSube() {
+  var caja = $('sube'); caja.textContent = '';
+  var s = simulacion(), mostrado = s;
+  var i = ing(+$('sIngSel').value);
+  $('bAplicar').hidden = !s;
+  if (!i) { caja.appendChild(el('p', { 'class': 'tenue', text: 'Añade ingredientes y platos para probar una subida.' })); return; }
+  var a, b;
+  if (s) { a = i.precio; b = s.precio; caja.appendChild(el('p', { text: i.nombre + ': de ' + dinero(a) + ' a ' + dinero(b) + ' (' + suelto(i.qc) + ' ' + i.uc + '). Aún no se guarda.' })); }
+  else if (i.ant != null && i.ant !== i.precio) { a = i.ant; b = i.precio; mostrado = true; caja.appendChild(el('p', { text: 'Último cambio guardado de ' + i.nombre + ': de ' + dinero(a) + ' a ' + dinero(b) + '.' })); }
+  if (!mostrado) { caja.appendChild(el('p', { 'class': 'tenue', text: 'Precio actual: ' + dinero(i.precio) + '. Escribe la subida o el precio nuevo.' })); return; }
+  var f = afectados(E.platos, E.ing, i, a, b, E.aj);
+  if (!f.length) { caja.appendChild(el('p', { 'class': 'tenue', text: 'Ningún plato usa este ingrediente todavía.' })); return; }
+  var filas = [['Plato', 'Costo anterior', 'Costo nuevo', 'Margen antes', 'Margen nuevo', 'Precio para tu margen']];
+  f.forEach(function (x) {
+    filas.push([x.nombre, dinero(x.c0), dinero(x.c1), pct(x.m0) + (x.sinCarta ? ' *' : ''), { t: pct(x.m1), c: x.m1 < x.meta - 0.05 ? 'mal' : 'ok' }, x.sugerido == null ? '—' : dinero(x.sugerido)]);
+  });
+  caja.appendChild(tabla(filas, { de: 1, a: 5 }));
+  if (f.some(function (x) { return x.sinCarta; })) caja.appendChild(el('p', { 'class': 'pequeno tenue', text: '* Sin precio de carta: se compara con el precio sugerido de antes.' }));
+}
+function pintarCarta() {
+  var caja = $('carta'); caja.textContent = '';
+  if (!E.platos.length) { caja.appendChild(el('p', { 'class': 'tenue', text: 'Aquí verás todos tus platos.' })); return; }
+  var bajo = 0, filas = [['Plato', 'Costo', 'Precio de hoy', 'Margen', 'Precio para tu margen', 'Estado']];
+  E.platos.forEach(function (p) {
+    var c = costoPlato(p, E.ing), m = margenDe(p), s = precioSugerido(c, m, E.aj.imp, E.aj.paso), real = margenReal(c, p.carta, E.aj.imp);
+    var est = !(c > 0) ? { t: 'Sin costo', c: 'tenue' } : real == null ? { t: 'Falta precio', c: 'tenue' } : real < m - 0.05 ? { t: 'Bajo el margen', c: 'mal' } : { t: 'Bien', c: 'ok' };
+    if (est.t === 'Bajo el margen') bajo++;
+    filas.push([boton(p.nombre || '(sin nombre)', function () { E.sel = p.id; todo(); $('sPlato').scrollIntoView(); }), dinero(c), p.carta > 0 ? dinero(p.carta) : '—', pct(real), s ? dinero(s.conImp) : '—', est]);
+  });
+  caja.appendChild(el('p', { text: bajo ? bajo + ' de ' + E.platos.length + ' platos están bajo su margen.' : 'Ningún plato con precio está bajo su margen.' }));
+  caja.appendChild(tabla(filas, { de: 1, a: 4 }));
+}
+function resultados() { pintarResultado(); pintarSube(); pintarCarta(); }
+function todo() {
+  guardar();
+  $('aMoneda').value = E.aj.moneda; $('aImp').value = suelto(E.aj.imp); $('aMargen').value = suelto(E.aj.margen);
+  opciones($('aPaso'), [0, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 10, 50, 100, 500].map(function (v) { return [v, v ? suelto(v) : 'sin redondear']; }), E.aj.paso);
+  $('aDec').value = E.aj.dec;
+  var sel = $('sIngSel').value;
+  opciones($('sIngSel'), E.ing.map(function (i) { return [i.id, i.nombre]; }), ing(+sel) ? sel : (E.ing[0] && E.ing[0].id));
+  pintarIng(); pintarPlato(); resultados();
+}
+
+// ---------- ejemplo, ficha, exportación ----------
+function ejemplo() {
+  var d = nuevo(); d.aj.imp = 10; d.aj.margen = 65; d.aj.paso = 0.05;
+  [['Pechuga de pollo', 1000, 'g', 5, 650, 'g'], ['Arroz', 5, 'lb', 3, null, 'lb'], ['Cebolla', 1, 'kg', 1.2, 0.85, 'kg'], ['Aceite', 1, 'l', 2.8, null, 'l'], ['Lechuga', 1, 'unidad', 0.75, null, 'unidad'], ['Tomate', 1, 'kg', 1.6, 900, 'g']].forEach(function (x) {
+    d.ing.push({ id: d.n++, nombre: x[0], qc: x[1], uc: x[2], precio: x[3], qu: x[4], uu: x[5], ant: null });
+  });
+  function L(a, q, u) { return { ing: a, q: q, u: u }; }
+  d.platos.push({ id: d.n++, nombre: 'Arroz con pollo', porciones: 4, margen: null, carta: 5.5, lineas: [L(1, 600, 'g'), L(2, 1, 'lb'), L(3, 200, 'g'), L(4, 60, 'ml')] });
+  d.platos.push({ id: d.n++, nombre: 'Ensalada con pollo', porciones: 1, margen: null, carta: 5, lineas: [L(1, 150, 'g'), L(5, 0.5, 'unidad'), L(6, 120, 'g'), L(4, 15, 'ml')] });
+  d.sel = d.platos[0].id;
+  return d;
+}
+function ficha() {
+  var p = plato(), f = $('ficha'); f.textContent = '';
+  var costo = costoPlato(p, E.ing), m = margenDe(p), s = precioSugerido(costo, m, E.aj.imp, E.aj.paso);
+  var filas = [['Ingrediente', 'Cantidad', 'Merma', 'Costo']];
+  p.lineas.forEach(function (l) { var i = ing(l.ing); filas.push([i.nombre, suelto(l.q) + ' ' + l.u, pct(merma(i) * 100), dinero(costoLinea(i, l))]); });
+  f.appendChild(el('h2', { text: 'Ficha del plato: ' + p.nombre }));
+  f.appendChild(el('p', { text: 'Fecha: ' + new Date().toLocaleDateString('es') + ' · Rinde ' + suelto(p.porciones) + ' porción(es)' }));
+  f.appendChild(tabla(filas, { de: 1, a: 3 }));
+  var t = 'Costo por porción: ' + dinero(costo);
+  f.appendChild(el('p', {}, [el('b', { text: t })]));
+  if (s) f.appendChild(el('p', { text: 'Precio para ' + fmt(m, 0) + ' % de margen: ' + dinero(s.sinImp) + ' sin impuesto, ' + dinero(s.conImp) + ' con ' + suelto(E.aj.imp) + ' % de impuesto.' }));
+  if (p.carta > 0) f.appendChild(el('p', { text: 'Precio de hoy: ' + dinero(p.carta) + ' · margen ' + pct(margenReal(costo, p.carta, E.aj.imp)) }));
+}
+function hojas() {
+  var I = [['Ingrediente', 'Cantidad comprada', 'Unidad de compra', 'Precio pagado', 'Cantidad útil', 'Unidad útil', 'Precio anterior']];
+  E.ing.forEach(function (i) { I.push([i.nombre, i.qc, i.uc, i.precio, i.qu > 0 ? i.qu : '', i.qu > 0 ? i.uu : '', i.ant != null ? i.ant : '']); });
+  var P = [['Plato', 'Porciones', 'Margen objetivo %', 'Precio de carta']], R = [['Plato', 'Ingrediente', 'Cantidad', 'Unidad']];
+  E.platos.forEach(function (p) {
+    P.push([p.nombre, p.porciones, p.margen == null ? '' : p.margen, p.carta > 0 ? p.carta : '']);
+    p.lineas.forEach(function (l) { R.push([p.nombre, ing(l.ing).nombre, l.q, l.u]); });
+  });
+  return [{ nombre: 'Ingredientes', filas: I }, { nombre: 'Platos', filas: P }, { nombre: 'Recetas', filas: R }];
+}
+function nombreLibre(n) {
+  var k = 1, x = n;
+  while (E.platos.some(function (p) { return Tabla.norm(p.nombre) === Tabla.norm(x); })) x = n + ' ' + (++k);
+  return x;
+}
+function importar(texto) {
+  var filas = Tabla.leerTexto(texto), ok = 0, mal = [];
+  filas.forEach(function (f, k) {
+    var alias = { gr: 'g', gramos: 'g', kilo: 'kg', kilos: 'kg', libra: 'lb', libras: 'lb', onza: 'oz', onzas: 'oz', litro: 'l', litros: 'l', u: 'unidad', und: 'unidad', unidades: 'unidad', docenas: 'docena' };
+    function un(v) { var n = Tabla.norm(v); return alias[n] || n; }
+    if (k === 0 && /ingrediente|producto|nombre/.test(Tabla.norm(f[0]))) return;
+    var uc = un(f[2]), qu = f[4] ? cant(f[4], f[5] ? un(f[5]) : uc) : null, uu = f[5] ? un(f[5]) : uc;
+    var d = { nombre: String(f[0] || '').trim(), qc: cant(f[1], uc), uc: uc, precio: num(f[3]), qu: qu, uu: uu };
+    if (!U[uc] || error(d) || (qu !== null && !mismaFam(uc, uu))) { mal.push(k + 1); return; }
+    ponerIng(d); ok++;
+  });
+  return { ok: ok, mal: mal };
+}
+
+// ---------- eventos ----------
+opciones($('iUc'), unidades(), 'g'); famUtil();
+$('iUc').addEventListener('change', function () { famUtil($('iUu').value); leido(); });
+['iQc', 'iPrecio', 'iQu', 'iUu'].forEach(function (id) { $(id).addEventListener('input', leido); });
+$('fIng').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var d = datosForm(), e = error(d);
+  if (!e && E.ing.some(function (i) { return i.id !== editando && Tabla.norm(i.nombre) === Tabla.norm(d.nombre); })) e = 'Ya existe «' + d.nombre + '». Usa «Editar» en la tabla.';
+  if (e) { $('iLeido').textContent = e; return; }
+  var i = ponerIng(d, editando), cambio = editando != null && i.ant != null;
+  formIng(null); todo();
+  if (cambio) { $('sIngSel').value = i.id; pintarSube(); }
+  $('iLeido').textContent = 'Guardado: ' + d.nombre + '.' + (cambio ? ' Mira en el paso 3 qué platos cambian.' : '');
+});
+$('bCancelar').addEventListener('click', function () { formIng(null); });
+$('bPegar').addEventListener('click', function () {
+  var r = importar($('pegar').value); todo();
+  $('pegarRes').textContent = r.ok + ' ingrediente(s) leído(s).' + (r.mal.length ? ' Sin leer, revisa las filas: ' + r.mal.join(', ') + '.' : '') + ' Revisa la tabla de arriba.';
+});
+$('aMoneda').addEventListener('change', function () { E.aj.moneda = this.value.trim(); todo(); });
+$('aImp').addEventListener('change', function () { var v = num(this.value); if (v >= 0) E.aj.imp = v; todo(); });
+$('aMargen').addEventListener('change', function () { var v = num(this.value); if (v >= 0 && v < 100) E.aj.margen = v; else avisar('El margen debe estar entre 0 y 99 %.'); todo(); });
+$('aPaso').addEventListener('change', function () { E.aj.paso = Number(this.value); todo(); });
+$('aDec').addEventListener('change', function () { E.aj.dec = this.value; formIng(null); todo(); });
+$('pSel').addEventListener('change', function () { E.sel = +this.value; todo(); });
+$('bNuevo').addEventListener('click', function () {
+  var p = { id: E.n++, nombre: nombreLibre('Plato nuevo'), porciones: 1, margen: null, carta: null, lineas: [] };
+  E.platos.push(p); E.sel = p.id; todo(); $('pNombre').select();
+});
+$('pNombre').addEventListener('change', function () {
+  var p = plato(), v = this.value.trim(); if (!v || v === p.nombre) { this.value = p.nombre; return; }
+  p.nombre = ''; p.nombre = nombreLibre(v); todo();
+});
+$('pPorc').addEventListener('input', function () { var v = num(this.value); plato().porciones = v > 0 ? v : 1; guardar(); resultados(); });
+$('pMargen').addEventListener('input', function () { var v = num(this.value); plato().margen = v >= 0 && v < 100 ? v : null; guardar(); resultados(); });
+$('pCarta').addEventListener('input', function () { var v = num(this.value); plato().carta = v > 0 ? v : null; guardar(); resultados(); });
+$('bLinea').addEventListener('click', function () {
+  var p = plato();
+  if (!E.ing.length) { avisar('Primero añade ingredientes.'); $('iNombre').focus(); return; }
+  var i = E.ing.filter(function (x) { return !p.lineas.some(function (l) { return l.ing === x.id; }); })[0] || E.ing[0];
+  var fam = U[i.uc][0];
+  p.lineas.push({ ing: i.id, q: 0, u: fam === 'peso' ? 'g' : fam === 'volumen' ? 'ml' : 'unidad' }); todo();
+});
+$('bBorrar').addEventListener('click', function () {
+  var p = plato(); if (!confirm('¿Borrar el plato «' + p.nombre + '»?')) return;
+  E.platos = E.platos.filter(function (x) { return x !== p; }); E.sel = E.platos[0] ? E.platos[0].id : null; todo();
+});
+$('bImprimir').addEventListener('click', function () { ficha(); document.body.classList.add('imprimiendo'); window.print(); });
+window.addEventListener('afterprint', function () { document.body.classList.remove('imprimiendo'); });
+$('sIngSel').addEventListener('change', function () { $('sPct').value = ''; $('sPrecio').value = ''; pintarSube(); });
+$('sPct').addEventListener('input', function () { $('sPrecio').value = ''; pintarSube(); });
+$('sPrecio').addEventListener('input', function () { $('sPct').value = ''; pintarSube(); });
+$('bAplicar').addEventListener('click', function () {
+  var s = simulacion(); if (!s) return;
+  if (s.precio !== s.i.precio) { s.i.ant = s.i.precio; s.i.precio = s.precio; }
+  $('sPct').value = ''; $('sPrecio').value = ''; todo(); avisar('Precio nuevo guardado.');
+});
+function conDatos() { return E.ing.length || E.platos.length; }
+$('bEjemplo').addEventListener('click', function () {
+  if (conDatos() && !confirm('El ejemplo reemplaza tu lista actual. ¿Seguir?')) return;
+  E = ejemplo(); formIng(null); $('sPct').value = '20'; $('sPrecio').value = ''; todo();
+  avisar('Ejemplo cargado, con datos inventados. Baja para ver el costo y qué pasa si el pollo sube 20 %.');
+  $('sPlato').scrollIntoView();
+});
+$('bVaciar').addEventListener('click', function () {
+  if (conDatos() && !confirm('Se borran tus ingredientes y platos de este navegador. ¿Seguir?')) return;
+  var aj = E.aj; E = nuevo(); E.aj = aj; formIng(null); $('sPct').value = ''; todo(); $('sIng').scrollIntoView(); $('iNombre').focus();
+});
+$('bXlsx').addEventListener('click', function () {
+  if (!conDatos()) { avisar('No hay datos para exportar.'); $('estado').scrollIntoView(); return; }
+  Tabla.descargarXLSX('costeo-carta.xlsx', hojas());
+});
+$('bRespaldo').addEventListener('click', function () {
+  var a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(E)], { type: 'application/json' })), download: 'respaldo-costeo-' + new Date().toISOString().slice(0, 10) + '.json' });
+  document.body.appendChild(a); a.click(); a.remove();
+});
+$('bRestaurar').addEventListener('click', function () { $('archivo').click(); });
+$('archivo').addEventListener('change', function () {
+  var f = this.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () {
+    var d; try { d = JSON.parse(r.result); } catch (e) { d = null; }
+    if (!valido(d)) { alert('Ese archivo no es un respaldo de esta calculadora.'); return; }
+    if (conDatos() && !confirm('El respaldo reemplaza tu lista actual. ¿Seguir?')) return;
+    E = d; formIng(null); todo(); alert('Respaldo restaurado.');
+  };
+  r.readAsText(f); this.value = '';
+});
+
+window.__autoprueba = function () {
+  var fallos = [], n = 0;
+  function igual(nombre, a, b) { n++; if (!(Math.abs(a - b) < 0.0005)) fallos.push(nombre + ': ' + a + ' ≠ ' + b); }
+  var pollo = { id: 1, qc: 1000, uc: 'g', precio: 5, qu: 650, uu: 'g' }, arroz = { id: 2, qc: 1, uc: 'lb', precio: 0.6, qu: null, uu: 'lb' };
+  var p = { nombre: 'x', porciones: 1, margen: null, carta: 5.75, lineas: [{ ing: 1, q: 200, u: 'g' }] };
+  igual('mil gramos con punto', leerCantidad('1.000', 'g', '.'), 1000);
+  igual('kilos con decimales', leerCantidad('1.250', 'kg', '.'), 1.25);
+  igual('costo con merma', costoPlato(p, [pollo]), 1.538462);          // 5 / 650 * 200
+  igual('merma', merma(pollo), 0.35);
+  igual('libra a gramos', costoLinea(arroz, { q: 100, u: 'g' }), 0.132277); // 0,60 / 453,59237 * 100
+  var s = precioSugerido(5 / 650 * 200, 65, 15, 0);
+  igual('precio sin impuesto', s.sinImp, 4.395604);
+  igual('precio con impuesto', s.conImp, 5.054945);
+  igual('redondeo a 0,25', precioSugerido(5 / 650 * 200, 65, 15, 0.25).conImp, 5.25);
+  igual('redondeo exacto', subir(5.25, 0.05), 5.25);
+  var f = afectados([p], [pollo], pollo, 5, 6, { margen: 65, imp: 15, paso: 0 })[0];
+  igual('costo nuevo', f.c1, 1.846154);
+  igual('margen antes', f.m0, 69.230769);
+  igual('margen nuevo', f.m1, 63.076923);
+  igual('porciones', costoPlato({ porciones: 4, lineas: [{ ing: 1, q: 800, u: 'g' }] }, [pollo]), 1.538462);
+  igual('1.250 con coma decimal', leer('1.250', ','), 1250);
+  igual('1.250 con punto decimal', leer('1.250', '.'), 1.25);
+  igual('0,65', leer('0,65', '.'), 0.65);
+  var e = ejemplo();
+  igual('ejemplo: arroz con pollo', costoPlato(e.platos[0], e.ing), 1.416434); // (4,615385 + 0,6 + 0,282353 + 0,168) / 4
+  return { ok: !fallos.length, detalle: fallos.length ? fallos.join('; ') : n + ' casos correctos' };
+};
+
+todo();
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

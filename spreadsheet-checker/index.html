@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreadsheet Checker: find why your Excel total is wrong</title>
+<meta name="description" content="See which total is wrong, by how much and which cells cause it. Download a marked copy. Your file stays in your browser.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 30px 0 10px; }
+.hero h1 { font-size: clamp(1.7rem, 4.5vw, 2.6rem); }
+.total { margin-bottom: 16px; border-left: 6px solid var(--verde); min-width: 0; }
+.total.wrong { border-left-color: var(--rojo); }
+.total.warn { border-left-color: #d9a21a; }
+.cifras { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 8px 0 12px; }
+.cifras div { font-variant-numeric: tabular-nums; } .cifras b { display: block; font-size: 1.45rem; }
+.total code { overflow-wrap: anywhere; }
+td.problem { background: #f8d0d0; } td.check { background: #ffefb8; }
+tr.oculta td { opacity: .55; }
+#grid table { font-size: .82rem; } #grid td, #grid th { padding: 5px 7px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+#results h2 { margin-top: 26px; }
+.opcion { font-weight: 500; font-size: .9rem; display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/spreadsheet-checker/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Spreadsheet Checker: find why your Excel total is wrong">
+<meta property="og:description" content="See which total is wrong, by how much and which cells cause it. Download a marked copy. Your file stays in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/spreadsheet-checker/">
+</head>
+<body>
+<main>
+<section class="hero">
+<div class="estrecho">
+<span class="etiqueta">Free · runs in your browser</span>
+<h1>Why is my Excel total wrong?</h1>
+<p class="bajada">Open your file. See which total is off, by how much, and which cells cause it.</p>
+<div class="acciones">
+<label class="btn" style="margin:0">Open my file (.xlsx, .csv)<input type="file" id="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<button type="button" class="btn btn-secundario" id="example">Try a broken example</button>
+</div>
+<details id="pasteBox"><summary>Or paste cells from your spreadsheet</summary>
+<div class="campo" style="margin-top:10px"><label for="paste">Copy the table with its headers and total row, then paste it here</label>
+<textarea id="paste" rows="6" spellcheck="false" style="font-family:var(--mono);font-size:.85rem;white-space:pre"></textarea></div>
+<button type="button" class="btn" id="check">Check pasted cells</button>
+<p class="pequeno tenue" style="margin-top:8px">Pasting loses formulas, hidden rows and cell types. Open the .xlsx file for the full check.</p>
+</details>
+<label class="opcion"><input type="checkbox" id="comma"> My numbers use a decimal comma (1.234,56)</label>
+<p class="pequeno tenue" id="status" role="status" style="margin-top:10px">Nothing is uploaded. Your file never leaves this device.</p>
+</div>
+</section>
+
+<section id="results" hidden>
+<div class="contenedor">
+<div class="tarjeta" id="summary"></div>
+<div class="acciones" style="margin-bottom:8px"><button type="button" class="btn" id="download">Download marked copy (.xlsx)</button></div>
+<p class="pequeno tenue">A new file: problem cells in red, cells to check in yellow, corrected columns on the right and a report sheet. Your original is not changed.</p>
+<div id="sheets"></div>
+</div>
+</section>
+
+<section>
+<div class="estrecho">
+<h2>How the check works</h2>
+<ul class="limpia">
+<li><b>Finds your totals:</b> rows labelled Total or Subtotal (rows with a date are read as entries), SUM and SUBTOTAL formulas, and total columns.</li>
+<li><b>Adds the rows again:</b> every number in the block above, including numbers typed as text and rows that are hidden.</li>
+<li><b>Explains the difference:</b> Difference = written total − recalculated sum. Each cause is listed with its cell and amount.</li>
+<li><b>Looks for other traps:</b> mixed or text dates, empty amounts, repeated rows, typed values over formulas, unusual values and error values.</li>
+</ul>
+<h3 style="margin-top:22px">Rules it uses</h3>
+<div class="tabla-scroll"><table>
+<tr><th>Finding</th><th>Rule</th></tr>
+<tr><td>Number stored as text</td><td>A text cell, in a mostly numeric column, that reads as a number. Codes with a leading zero are ignored.</td></tr>
+<tr><td>Short range</td><td>A row above the total, with a number, that the formula does not reach.</td></tr>
+<tr><td>Unusual value</td><td>At least 8 numbers, far from the median (5 robust deviations) and more than 10 times its size.</td></tr>
+<tr><td>Duplicate</td><td>Two rows with the same values in every column (total columns aside).</td></tr>
+<tr><td>Swapped digits</td><td>A hint only, when the gap divides exactly by 9.</td></tr>
+</table></div>
+<h2 style="margin-top:30px">What it does not do</h2>
+<ul class="limpia no">
+<li>It does not judge formulas such as VLOOKUP, IF, averages, products or links to other sheets. Totals written that way are skipped.</li>
+<li>It cannot know a figure is wrong if nothing in the file contradicts it. Compare with your bank, invoices or ledger.</li>
+<li>No .xls (old format) or password-protected files. Hidden sheets are not checked.</li>
+<li>Unusual layouts (several tables side by side, totals above the rows) may be read wrong. Confirm each finding in your file.</li>
+<li>The marked copy was tested in Excel for Windows. It has not been tested in Google Sheets, Numbers or LibreOffice.</li>
+</ul>
+<p data-fixed style="margin-top:20px"><a data-par href="#">Prefer someone to repair the report for you, with a list of every change? See the report repair service.</a></p>
+</div>
+</section>
+
+<section>
+<div class="estrecho">
+<h2>Common questions</h2>
+<details><summary>Why is my Excel total wrong when every number looks right?</summary><p>Usually one of five things: a number stored as text, a formula range that stops short, hidden or filtered rows, a total typed by hand, or calculation set to Manual. The checker tests the first four from the file, and warns when a saved result is out of date.</p></details>
+<details><summary>Excel SUM not adding up: what do I check first?</summary><p>Click the total and look at the range in the formula bar. Then look for left-aligned "numbers" inside that range: SUM skips text.</p></details>
+<details><summary>How do I fix numbers stored as text in Excel?</summary><p>Select the cells, open the warning icon and choose Convert to Number. Or use =VALUE() in a helper column. Source: <a href="https://support.microsoft.com/en-us/office/convert-numbers-stored-as-text-to-numbers-in-excel-40105f2a-fe79-4477-a171-c5bad0f0a885" rel="noopener">Microsoft Support</a> (checked 25 December 2026).</p></details>
+<details><summary>Why are my Excel cells not summing properly after a filter?</summary><p>SUM adds hidden and filtered rows. SUBTOTAL(9, …) leaves out filtered rows, and SUBTOTAL(109, …) also leaves out rows you hid by hand. Source: <a href="https://support.microsoft.com/en-us/office/subtotal-function-7b027003-f060-4ade-9040-e478765b9939" rel="noopener">Microsoft Support</a> (checked 25 December 2026).</p></details>
+<details><summary>Impossible to sum numbers in Excel: the result is 0</summary><p>The whole column is text, often after importing from a bank or another system. Stray spaces and non-breaking spaces are frequent. Open the file above: each text cell is listed with its address.</p></details>
+<details><summary>Is my file uploaded anywhere?</summary><p>No. The check is JavaScript running in your browser. You can disconnect from the internet after the page loads and it still works.</p></details>
+</div>
+</section>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="engine.js"></script>
+<script src="example.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var C = window.Checker, current = null, source = null;
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function fmt(n) { return C.money(n); }
+  function signed(n) { return (n > 0 ? '+' : '') + fmt(n); }
+  function say(text, bad) { $('status').textContent = text; $('status').className = 'pequeno ' + (bad ? 'mal' : 'tenue'); }
+  function table(head, rows) {
+    var box = el('div', 'tabla-scroll'), t = el('table'), tr = el('tr');
+    head.forEach(function (h) { tr.appendChild(el('th', '', h)); });
+    t.appendChild(tr);
+    rows.forEach(function (r) { var x = el('tr'); r.forEach(function (v) { x.appendChild(el('td', typeof v === 'number' ? 'num' : '', typeof v === 'number' ? fmt(v) : v)); }); t.appendChild(x); });
+    box.appendChild(t);
+    return box;
+  }
+
+  function totalCard(t, res) {
+    var card = el('div', 'tarjeta total ' + (t.status === 'wrong' ? 'wrong' : t.warn ? 'warn' : ''));
+    card.appendChild(el('h3', '', (t.status === 'wrong' ? 'Wrong total in ' : t.warn ? 'Check total in ' : 'Total adds up in ') + t.cell + ' · ' + t.label));
+    var f = el('div', 'cifras');
+    [['Written', fmt(t.written)], ['Recalculated', fmt(t.should)], ['Difference', signed(t.diff)]].forEach(function (p) {
+      var d = el('div', '', p[0]); d.appendChild(el('b', p[0] === 'Difference' && t.status === 'wrong' ? 'mal' : '', p[1])); f.appendChild(d);
+    });
+    card.appendChild(f);
+    var p = el('p', 'pequeno tenue', t.formula ? 'Formula: ' : 'No formula: this total is typed by hand.');
+    if (t.formula) p.appendChild(el('code', '', t.formula));
+    card.appendChild(p);
+    if (t.causes.length) card.appendChild(table(['Cell', 'Effect on total', 'Why'], t.causes.map(function (c) { return [c.cell, signed(c.effect), c.why]; })));
+    if (t.status === 'wrong' && Math.abs(t.rest) > 0.005) {
+      card.appendChild(el('p', '', (t.causes.length ? 'Still unexplained: ' : 'No single cell rule explains the gap of ') + signed(t.rest) + '.'));
+      t.hints.forEach(function (h) { card.appendChild(el('p', 'pequeno', '• ' + h)); });
+    }
+    if (t.warn) card.appendChild(el('p', 'nota', t.warn + (t.hidden.length ? ' Hidden: ' + t.hidden.map(function (h) { return h.cell + ' (' + fmt(h.v) + ')'; }).join(', ') + '.' : '')));
+    var det = el('details'), sum = el('summary', 'pequeno', 'Expected a different number?'), input = el('input'), out = el('div');
+    input.inputMode = 'decimal'; input.placeholder = 'Type the total you expected'; input.setAttribute('aria-label', 'Expected total for ' + t.cell);
+    input.style.maxWidth = '280px'; input.style.marginTop = '10px';
+    input.addEventListener('input', function () {
+      out.textContent = '';
+      var n = C.textNumber(input.value, $('comma').checked);
+      if (isNaN(n)) return;
+      var gap = Math.round((t.written - n) * 100) / 100;
+      out.appendChild(el('p', '', 'Written minus expected: ' + signed(gap)));
+      var items = t.expected.map(function (e) { var c = res.sheet.cells[e.r + ':' + e.c]; return { a: C.addr(e.r, e.c), v: c ? (c.kind === 'num' ? c.v : C.textNumber(c.v, $('comma').checked)) : NaN }; });
+      var hints = C.gapHints(gap, items);
+      if (Math.abs(gap) > 0.005 && !hints.length) hints = ['No single row matches this gap. A row may be missing from the sheet, or several errors add up.'];
+      hints.forEach(function (h) { out.appendChild(el('p', 'pequeno', '• ' + h)); });
+    });
+    det.appendChild(sum); det.appendChild(input); det.appendChild(out); card.appendChild(det);
+    return card;
+  }
+
+  function grid(res) {
+    var sh = res.sheet, box = el('div', 'tabla-scroll'), t = el('table'), tr = el('tr'), maxC = Math.min(sh.maxC, 14), r, c;
+    var rows = [];
+    for (r = 1; r <= sh.maxR && rows.length < 80; r++) rows.push(r);
+    Object.keys(res.marks).forEach(function (a) { var n = +a.replace(/^[A-Z]+/, ''); if (rows.indexOf(n) < 0 && rows.length < 140) rows.push(n); });
+    rows.sort(function (a, b) { return a - b; });
+    tr.appendChild(el('th', '', ''));
+    for (c = 1; c <= maxC; c++) tr.appendChild(el('th', '', C.colName(c)));
+    t.appendChild(tr);
+    rows.forEach(function (r) {
+      var line = el('tr', sh.hiddenRows[r] ? 'oculta' : '');
+      line.appendChild(el('th', '', r + (sh.hiddenRows[r] ? ' (hidden)' : '')));
+      for (var c = 1; c <= maxC; c++) {
+        var x = sh.cells[r + ':' + c], v = '';
+        if (x) {
+          if (x.date && x.kind === 'num') v = new Date(Math.round((x.v - 25569) * 864e5)).toISOString().slice(0, 10);
+          else if (x.kind === 'num') v = fmt(x.v);
+          else if (x.kind === 'empty') v = x.f ? '=' + x.f : '';
+          else v = x.v;
+        }
+        var td = el('td', res.marks[C.addr(r, c)] || '', v);
+        if (x && x.kind === 'num') td.style.textAlign = 'right';
+        line.appendChild(td);
+      }
+      t.appendChild(line);
+    });
+    box.appendChild(t);
+    return box;
+  }
+
+  function render() {
+    var results = current.results, totals = 0, wrong = 0, warn = 0, issues = 0, box = $('sheets');
+    box.textContent = '';
+    results.forEach(function (r) {
+      totals += r.totals.length;
+      r.totals.forEach(function (t) { if (t.status === 'wrong') wrong++; else if (t.warn) warn++; });
+      issues += r.issues.length;
+    });
+    var s = $('summary');
+    s.textContent = '';
+    s.appendChild(el('p', 'resultado ' + (wrong ? 'mal' : ''), wrong && totals === 1 ? 'The total is wrong' : wrong ? wrong + ' of ' + totals + ' totals ' + (wrong === 1 ? 'is' : 'are') + ' wrong' : totals > 1 ? 'All ' + totals + ' totals add up' : totals ? 'The total adds up' : 'No total found'));
+    s.appendChild(el('p', '', (warn ? warn + ' more ' + (warn === 1 ? 'total needs' : 'totals need') + ' a look. ' : '') + issues + ' other finding' + (issues === 1 ? '' : 's') + (totals ? '.' : '. Compare the column sums below with the figure you expected.')));
+
+    results.forEach(function (res) {
+      if (results.length > 1) box.appendChild(el('h2', '', 'Sheet: ' + res.name));
+      if (res.totals.length) {
+        box.appendChild(el('h2', '', 'Your totals'));
+        res.totals.slice(0, 40).forEach(function (t) { box.appendChild(totalCard(t, res)); });
+        if (res.totals.length > 40) box.appendChild(el('p', 'pequeno tenue', 'Showing 40 of ' + res.totals.length + '. All are in the marked copy.'));
+      }
+      if (res.columns.length) {
+        box.appendChild(el('h2', '', 'What SUM sees, column by column'));
+        box.appendChild(table(['Column', 'SUM of number cells', 'Including numbers stored as text', 'Text cells'],
+          res.columns.map(function (c) { return [c.name, c.excel, c.all, String(c.text)]; })));
+      }
+      if (res.issues.length) {
+        box.appendChild(el('h2', '', 'Other findings'));
+        box.appendChild(table(['Cell', 'Finding', 'What happens', 'What to do'], res.issues.slice(0, 150).map(function (i) { return [i.cell, i.type, i.msg, i.fix]; })));
+        if (res.issues.length > 150) box.appendChild(el('p', 'pequeno tenue', 'Showing 150 of ' + res.issues.length + '. All are in the marked copy.'));
+      }
+      box.appendChild(el('h2', '', 'Your sheet, marked'));
+      var g = grid(res); g.id = 'grid'; box.appendChild(g);
+    });
+    $('results').hidden = false;
+    $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // source: {kind: 'xlsx', buffer, name} or {kind: 'text', text, name}
+  async function run() {
+    var comma = $('comma').checked;
+    $('results').hidden = true;
+    say('Checking…');
+    try {
+      var book = source.kind === 'xlsx' ? await C.readBook(source.buffer) : await C.bookFromText(source.text, comma);
+      var results = C.analyze(book, { decimalComma: comma });
+      if (!results.length) throw new Error('empty');
+      current = { book: book, results: results, name: source.name };
+      render();
+      say('Checked: ' + source.name + '. Nothing was uploaded.');
+    } catch (e) {
+      current = null;
+      say(e.message === 'empty' ? 'There is nothing to check. Include a header row and at least one row of data.'
+        : e.message === 'big' ? 'This sheet is too large for the browser check (limit: 20,000 rows and 200 columns). Copy the block with the wrong total into a new file.'
+        : 'I could not read that file. It must be .xlsx or .csv without a password.', true);
+    }
+  }
+
+  $('file').addEventListener('change', async function () {
+    var f = this.files[0];
+    this.value = '';
+    if (!f) return;
+    if (f.size > 8e6) { say('That file is over 8 MB. Copy the sheet with the wrong total into a new file.', true); return; }
+    var buf = await f.arrayBuffer(), u = new Uint8Array(buf);
+    if (u[0] === 0xd0 && u[1] === 0xcf) { say('This is an old .xls file or it has a password. Save it in Excel as .xlsx without a password.', true); $('results').hidden = true; return; }
+    if (u[0] === 0x50 && u[1] === 0x4b) source = { kind: 'xlsx', buffer: buf, name: f.name };
+    else {
+      var text = new TextDecoder('utf-8').decode(u);
+      if (text.indexOf('\uFFFD') > -1) text = new TextDecoder('windows-1252').decode(u);
+      source = { kind: 'text', text: text, name: f.name };
+    }
+    run();
+  });
+  function exampleBuffer() { return Uint8Array.from(atob(window.EXAMPLE_B64), function (c) { return c.charCodeAt(0); }).buffer; }
+  $('example').addEventListener('click', function () { source = { kind: 'xlsx', buffer: exampleBuffer(), name: 'broken-example.xlsx' }; $('comma').checked = false; run(); });
+  $('check').addEventListener('click', function () { source = { kind: 'text', text: $('paste').value, name: 'pasted-cells.xlsx' }; run(); });
+  $('comma').addEventListener('change', function () { if (source) run(); });
+  $('download').addEventListener('click', async function () {
+    if (!current) return;
+    try {
+      var blob = await C.markedCopy(current.book, current.results, { decimalComma: $('comma').checked });
+      var m = current.name.match(/^(.*?)(\.xlsm)?(\.[A-Za-z0-9]+)?$/);
+      window.Tabla.descargar(((m && m[1]) || 'spreadsheet') + '-checked' + (m && m[2] ? '.xlsm' : '.xlsx'), blob);
+    } catch (e) { say('The marked copy could not be built for this file. The findings on screen are still valid.', true); }
+  });
+
+  window.__autoprueba = async function () {
+    async function check(rows) {
+      var book = await C.readBook(await window.Tabla.crearXLSX([{ nombre: 'T', filas: rows }]).arrayBuffer());
+      return { book: book, res: C.analyze(book)[0] };
+    }
+    var fails = [], a, t;
+    function expect(name, cond) { if (!cond) fails.push(name); }
+    // 100 + "200" + 300: SUM gives 400, the real sum is 600
+    a = await check([['Item', 'Amount'], ['a', 100], ['b', '200'], ['c', 300], ['Total', { f: 'SUM(B2:B4)', v: 400 }]]);
+    t = a.res.totals[0];
+    expect('text number', t && t.should === 600 && t.diff === -200 && t.causes.length === 1 && t.causes[0].cell === 'B3' && t.rest === 0);
+    // range stops one row short: 60 instead of 100
+    a = await check([['Item', 'Amount'], ['a', 10], ['b', 20], ['c', 30], ['d', 40], ['Total', { f: 'SUM(B2:B4)', v: 60 }]]);
+    t = a.res.totals[0];
+    expect('short range', t && t.should === 100 && t.diff === -40 && t.causes[0].cell === 'B5');
+    // typed total: 500 written, rows add to 550
+    a = await check([['Item', 'Amount'], ['a', 100], ['b', 200], ['c', 250], ['Total', 500]]);
+    t = a.res.totals[0];
+    expect('typed total', t && t.should === 550 && t.diff === -50 && t.status === 'wrong');
+    // subtotals plus grand total, all correct: nothing to report
+    a = await check([['Item', 'Amount'], ['a', 5], ['b', 7], ['Subtotal', { f: 'SUM(B2:B3)', v: 12 }], ['c', 8], ['d', 2], ['Subtotal', { f: 'SUM(B5:B6)', v: 10 }], ['Grand total', { f: 'B4+B7', v: 22 }]]);
+    expect('grand total', a.res.totals.length === 3 && a.res.totals.every(function (x) { return x.status === 'ok'; }));
+    // the bundled example: hand-added figures
+    var book = await C.readBook(exampleBuffer()), res = C.analyze(book);
+    var by = {}; res.forEach(function (r) { r.totals.forEach(function (x) { by[r.name + '!' + x.cell] = x; }); });
+    expect('example budget', by['Expenses!D18'] && by['Expenses!D18'].diff === -545);
+    expect('example actual', by['Expenses!E18'] && by['Expenses!E18'].should === 5357.85 && by['Expenses!E18'].diff === -1250);
+    expect('example travel', by['Travel!C12'] && by['Travel!C12'].diff === -45);
+    var copy = await C.readBook(await (await C.markedCopy(book, res)).arrayBuffer());
+    expect('marked copy', copy.sheets.length === 3 && copy.sheets[2].name === 'Checker report' && copy.sheets[0].cells['1:1'].v === book.sheets[0].cells['1:1'].v);
+    // pasted text with a number typed with an apostrophe
+    var p = C.analyze(await C.bookFromText("Item\tAmount\nx\t1,000\ny\t'50\nTotal\t1,000", false))[0];
+    expect('pasted', p.totals[0] && p.totals[0].should === 1050 && p.totals[0].diff === -50);
+    // year headings are not amounts
+    a = await check([['Category', 2025, 2026], ['a', 100, 120], ['b', 200, 180], ['Total', 300, 300]]);
+    expect('year headers', a.res.totals.length === 2 && a.res.totals.every(function (x) { return x.status === 'ok'; }));
+    // Excel converts text to a number with "+", so =B2+C2 is right even if B2 is text
+    a = await check([['Item', 'Net', 'Tax', 'Total'], ['a', '850.50', 100, { f: 'B2+C2', v: 950.5 }], ['b', 10, 1, { f: 'B3+C3', v: 11 }]]);
+    expect('plus coerces', a.res.totals.every(function (x) { return x.status === 'ok'; }) && a.res.issues.length === 1);
+    // a dated row whose vendor contains "Total" is not a total row
+    a = await check([['Date', 'Item', 'Amount'], ['2026-03-01', 'a', 10], ['2026-03-02', 'Total station rental', 300], ['2026-03-03', 'c', 5], ['', 'Total', { f: 'SUM(C2:C4)', v: 315 }]]);
+    expect('dated total word', a.res.totals.length === 1 && a.res.totals[0].status === 'ok');
+    return { ok: !fails.length, detalle: fails.length ? 'failed: ' + fails.join(', ') : '12 cases with hand-calculated values' };
+  };
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

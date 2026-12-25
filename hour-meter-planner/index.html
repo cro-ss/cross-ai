@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hour-Meter Service Planner: next PM date per machine</title>
+<meta name="description" content="Enter hour readings and see each machine's next service, hours left and estimated date. No sign-up.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 8px}.hero h1{font-size:clamp(1.7rem,4.5vw,2.5rem)}
+section{padding:22px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px}.bar .btn{padding:9px 16px;font-size:.93rem}
+.mini{padding:7px 14px!important;font-size:.86rem}
+.machine{background:var(--papel);border:1px solid var(--linea);border-left:6px solid var(--verde);border-radius:var(--radio);padding:14px 16px;margin-bottom:12px}
+.machine.s0,.machine.s1{border-left-color:var(--rojo)}.machine.s2{border-left-color:#e0a100}.machine.s4{border-left-color:#999}
+.machine header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
+.machine h3{margin:0;overflow-wrap:anywhere}
+.badge{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:3px 10px;background:#e4f2e8;color:var(--verde)}
+.s0 .badge,.s1 .badge{background:#fbe3e1;color:var(--rojo)}.s2 .badge{background:#fff0c2;color:#7a5800}.s4 .badge{background:#eee;color:#555}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.facts div{font-size:.8rem;color:var(--gris)}.facts b{display:block;font-size:1.15rem;color:var(--tinta);font-variant-numeric:tabular-nums}
+.warn{color:var(--rojo);font-size:.88rem;margin:4px 0}
+#panel:empty{display:none}#panel{margin:14px 0}
+.irow{display:grid;grid-template-columns:1fr 1.6fr 1fr auto;gap:8px;margin-bottom:8px}
+.irow input{padding:8px;min-width:0}.irow button{border:1px solid var(--linea);background:none;border-radius:10px;cursor:pointer}
+.check{display:flex;gap:8px;font-weight:500;align-items:flex-start;margin-bottom:8px}
+#printsheet{display:none}
+@media (max-width:480px){.irow{grid-template-columns:1fr 1fr auto}.irow .iname{grid-column:1/-1}}
+@media print{@page{size:landscape;margin:12mm}body>*:not(#printsheet){display:none!important}#printsheet{display:block}#printsheet table{font-size:9.5pt}#printsheet th,#printsheet td{border:1px solid #999;padding:5px 6px}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/hour-meter-planner/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Hour-Meter Service Planner: next PM date per machine">
+<meta property="og:description" content="Enter hour readings and see each machine&#x27;s next service, hours left and estimated date. No sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/hour-meter-planner/">
+</head>
+<body>
+<main>
+<div class="contenedor hero">
+  <h1>Which machine goes to the shop first?</h1>
+  <p class="bajada">Enter hour readings. See each machine's next service, hours left and estimated date, sorted by urgency. No sign-up.</p>
+  <div class="acciones">
+    <button type="button" class="btn" id="bExample">Try an example fleet</button>
+    <button type="button" class="btn btn-secundario" id="bAddTop">Add my first machine</button>
+  </div>
+</div>
+
+<section class="contenedor" id="tool">
+  <div class="bar">
+    <button type="button" class="btn btn-secundario" id="bAdd">+ Add machine</button>
+    <button type="button" class="btn btn-secundario" id="bReadings">Update readings</button>
+    <button type="button" class="btn btn-secundario" id="bPrint">Print workshop list</button>
+    <button type="button" class="btn btn-secundario" id="bExport">Back up to Excel</button>
+    <button type="button" class="btn btn-secundario" id="bImport">Import</button>
+  </div>
+  <p class="nota" id="msg" role="status" hidden></p>
+  <div id="panel"></div>
+  <h2 style="margin-top:18px">Fleet view</h2>
+  <p class="tenue pequeno" id="summary"></p>
+  <div id="fleet"></div>
+  <p class="pequeno tenue">Saved only in this browser. Clearing browser data erases it, so back up to Excel after each update.</p>
+</section>
+
+<section class="estrecho">
+  <h2>How the next PM date is calculated</h2>
+  <ul class="limpia">
+    <li><b>Usage</b> = (latest reading − previous reading) ÷ days between them, shown as hours per week. You can type your own figure instead.</li>
+    <li><b>Due at</b> = hours at the last service + interval. A bigger service counts for the smaller ones that divide into it (a 500 h service also resets the 250 h).</li>
+    <li><b>Hours left</b> = due at − latest reading.</li>
+    <li><b>Estimated date</b> = date of the latest reading + hours left ÷ daily usage, rounded down to the earlier day.</li>
+    <li><b>Overdue</b>: the reading already passed the due hours. <b>Probably overdue</b>: the estimated date has passed but no newer reading confirms it. <b>Due soon</b>: 14 days or 50 hours or less.</li>
+    <li>If you leave "last done at" empty, the planner assumes the last one was done on schedule (the previous multiple of the interval) and marks it as assumed. Replace it with the real figure from your records.</li>
+  </ul>
+  <p class="pequeno tenue"><b>Example:</b> 4,620 h on Nov 1 and 4,870 h on Dec 1 is 250 h in 30 days. A service due at 5,000 h has 130 h left, which is 15.6 days: Dec 16.</p>
+
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>It does not know your manufacturer's schedule. The 250 / 500 / 1,000 h intervals are only starting values: use the ones in each operator's manual.</li>
+    <li>It does not handle calendar-based services (every 6 months, yearly), which some manuals require even on idle machines.</li>
+    <li>The date is an estimate. A rain week or a double shift changes it, so update readings often.</li>
+    <li>If an hour meter is replaced, keep entering total machine hours (new meter + hours on the old one).</li>
+    <li>No reminders by email or phone, and no sync between devices.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <details><summary>How do I keep an equipment maintenance log by hours?</summary><p>Record the meter and the date on a fixed day each week, and write down the hours every time a service is done. This planner keeps the latest and previous reading and the last service per interval. It does not keep a full history of past jobs, so keep your work orders.</p></details>
+  <details><summary>What should a heavy equipment maintenance schedule include?</summary><p>For each machine: an ID, current hours and date, the intervals from the manual, the hours at which each was last done, and the next due hours. Sorting by estimated date tells the shop what comes first.</p></details>
+  <details><summary>Is there a way to use this with an Excel maintenance schedule template?</summary><p>Yes. Copy your rows, press Import and paste them with headers. The minimum is <code>Machine</code> and <code>Hours</code>. Optional: <code>Reading date</code>, <code>Previous hours</code>, <code>Previous date</code>, <code>Hours per week</code>, <code>Interval</code>, <code>Service</code>, <code>Last done at</code>, <code>Assumed</code> ("yes" when that figure was not on record). "Back up to Excel" writes exactly these columns. Dates like 03/04/2026 are read month first.</p></details>
+  <details><summary>How does an equipment service interval calculator handle 250, 500 and 1,000 hours?</summary><p>Each interval is tracked from its own last service. When several fall due at the same hours, the largest is shown with the ones it includes. If another one falls within 25 h after the next, it is flagged so you can do both in one stop.</p></details>
+  <details><summary>Does my data leave this device?</summary><p>No. The page makes the calculations in your browser and stores them there.</p></details>
+  <p><a data-par>Want it set up for you? See the done-for-you hour-meter and fuel spreadsheet service (offered in Spanish).</a></p>
+</section>
+
+
+</main>
+<div id="printsheet"></div>
+<script src="../comun/tabla.js"></script>
+<script>
+(function(){
+'use strict';
+var KEY='hourMeterPlanner.v1', DAY=86400000;
+var DEF=[{every:250,name:'250 h service'},{every:500,name:'500 h service'},{every:1000,name:'1000 h service'}];
+var $=function(id){return document.getElementById(id);};
+function el(tag,attrs,kids){var e=document.createElement(tag);for(var k in attrs||{}){if(k==='text')e.textContent=attrs[k];else if(k==='onclick')e.addEventListener('click',attrs[k]);else e.setAttribute(k,attrs[k]);}(kids||[]).forEach(function(c){if(c)e.appendChild(typeof c==='string'?document.createTextNode(c):c);});return e;}
+function dnum(s){var m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?Date.UTC(+m[1],+m[2]-1,+m[3])/DAY:NaN;}
+function iso(n){return new Date(n*DAY).toISOString().slice(0,10);}
+function todayISO(){var d=new Date();return iso(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY);}
+function nice(n){return new Date(n*DAY).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});}
+function num(n,d){return n.toLocaleString('en-US',{maximumFractionDigits:d==null?1:d});}
+function has(v){return v!==null&&v!==undefined&&v!==''&&isFinite(v);}
+
+/* ---------- calculation ---------- */
+function usage(m){
+  var r={week:null,source:'',warn:''};
+  if(has(m.prevHours)){
+    var days=dnum(m.date)-dnum(m.prevDate);
+    if(m.hours<m.prevHours) r.warn='Latest reading ('+num(m.hours)+' h) is lower than the previous one ('+num(m.prevHours)+' h). Check for a typo or a replaced meter.';
+    else if(days>0){
+      var perDay=(m.hours-m.prevHours)/days;
+      if(perDay>24) r.warn='The two readings mean more than 24 h per day. Check the hours and dates.';
+      else {r.week=perDay*7;r.source='from two readings';}
+    } else if(!isNaN(days)) r.warn='The previous reading must be dated before the latest one to work out usage.';
+  }
+  if(has(m.manual)){ if(m.manual>=0&&m.manual<=168){r.week=+m.manual;r.source='typed by you';} else r.warn='Hours per week must be between 0 and 168.'; }
+  return r;
+}
+function lastFor(m,iv){
+  var best=has(iv.last)?+iv.last:null, assumed=!has(iv.last)||!!iv.assumed;
+  m.intervals.forEach(function(o){
+    if(o.every>iv.every&&o.every%iv.every===0&&has(o.last)&&!o.assumed&&(best===null||+o.last>best||(assumed&&+o.last>=best))){best=+o.last;assumed=false;}
+  });
+  if(best===null){best=Math.floor(m.hours/iv.every)*iv.every;assumed=true;}
+  return {last:best,assumed:assumed};
+}
+function plan(m,today){
+  var u=usage(m), dues=m.intervals.map(function(iv){var l=lastFor(m,iv);return {iv:iv,due:l.last+iv.every,assumed:l.assumed};});
+  dues.sort(function(a,b){return a.due-b.due||b.iv.every-a.iv.every;});
+  var n=dues[0], same=dues.filter(function(d){return Math.abs(d.due-n.due)<1;}), soon=dues.filter(function(d){return d.due-n.due>=1&&d.due-n.due<=25;});
+  /* when the reading is past several dues, the largest overdue service is the one to do */
+  var over=dues.filter(function(d){return d.due<=m.hours;});
+  var main=over.length>1?over.slice().sort(function(a,b){return b.iv.every-a.iv.every;})[0]:same[0];
+  var left=n.due-m.hours, p={m:m,u:u,due:n.due,left:left,main:main.iv,assumed:dues.some(function(d){return (d.due===n.due||d===main)&&d.assumed;}),
+    also:(over.length>1?over:same).filter(function(d){return d!==main;}).map(function(d){return d.iv.name;}),
+    combine:soon.map(function(d){return d.iv.name+' at '+num(d.due)+' h';}),date:null,days:null,today:dnum(today)};
+  if(left<=0) p.group=0;
+  else {
+    if(u.week>0){p.date=dnum(m.date)+Math.floor(left/(u.week/7)+1e-9);p.days=p.date-p.today;}
+    if(p.days!==null&&p.days<0)p.group=1;
+    else if(left<=50||(p.days!==null&&p.days<=14))p.group=2;
+    else p.group=p.date===null?4:3;
+  }
+  return p;
+}
+function sortPlans(a){return a.sort(function(x,y){
+  if(x.group!==y.group)return x.group-y.group;
+  if(x.group===0)return x.left-y.left;
+  var dx=x.date===null?-1:x.date, dy=y.date===null?-1:y.date;
+  return dx-dy||x.left-y.left;
+});}
+var LABEL=['Overdue','Probably overdue','Due soon','OK','No date yet'];
+function whenText(p){
+  if(p.group===0)return 'Now';
+  if(p.date===null)return p.u.week===0?'Idle (0 h/week)':'Add usage';
+  return nice(p.date);
+}
+function leftText(p){return p.left<=0?num(-p.left)+' h over':num(p.left)+' h';}
+
+/* ---------- state ---------- */
+var S={machines:[],example:false};
+try{var raw=JSON.parse(localStorage.getItem(KEY));if(raw&&Array.isArray(raw.machines))S=raw;}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){say('This browser is not saving data. Use "Back up to Excel" before closing.');}}
+function say(t){$('msg').textContent=t;$('msg').hidden=!t;}
+function uid(){return Math.random().toString(36).slice(2,9);}
+function fill(m){ /* fix assumed baselines once, so they do not move when readings change */
+  m.intervals.forEach(function(iv){if(!has(iv.last)){iv.last=Math.floor(m.hours/iv.every)*iv.every;iv.assumed=true;}});return m;
+}
+function addReading(m,hours,date){
+  if(dnum(date)>dnum(m.date)){m.prevHours=m.hours;m.prevDate=m.date;}
+  m.hours=hours;m.date=date;
+}
+
+/* ---------- fleet view ---------- */
+function plans(){return sortPlans(S.machines.map(function(m){return plan(m,todayISO());}));}
+function render(){
+  var box=$('fleet');box.textContent='';
+  var list=plans(), c=[0,0,0,0,0];list.forEach(function(p){c[p.group]++;});
+  $('summary').textContent=list.length?list.length+(list.length===1?' machine · ':' machines · ')+LABEL.map(function(l,i){return c[i]?c[i]+' '+l.toLowerCase():'';}).filter(Boolean).join(' · ')+' · as of '+nice(dnum(todayISO())):'';
+  if(S.example&&list.length)box.appendChild(el('p',{class:'nota'},['These are made-up example machines. ',el('button',{type:'button',class:'btn btn-secundario mini',text:'Clear the example',onclick:function(){S={machines:[],example:false};save();close();say('');render();}})]));
+  if(!list.length)box.appendChild(el('p',{class:'tenue',text:'No machines yet. Add one, import your spreadsheet, or try the example fleet.'}));
+  list.forEach(function(p){
+    var m=p.m, fact=function(k,v){return el('div',{},[el('b',{text:v}),k]);};
+    var card=el('article',{class:'machine s'+p.group},[
+      el('header',{},[el('h3',{text:m.name}),el('span',{class:'badge',text:LABEL[p.group]})]),
+      el('div',{class:'facts'},[fact('next service',p.main.name),fact('hours left',leftText(p)),fact('estimated date'+(p.days!==null&&p.group!==0?' ('+(p.days<0?-p.days+' d ago':'in '+p.days+' d')+')':''),whenText(p)),fact('due at',num(p.due)+' h')]),
+      el('p',{class:'pequeno tenue',text:'Read '+num(m.hours)+' h on '+nice(dnum(m.date))+(p.u.week!==null?' · '+num(p.u.week)+' h/week ('+p.u.source+')':' · usage unknown')+(p.also.length?' · includes '+p.also.join(', '):'')}),
+      p.combine.length?el('p',{class:'pequeno',text:'Same stop? Also due shortly after: '+p.combine.join(', ')}):null,
+      p.assumed?el('p',{class:'pequeno tenue',text:'Assumed: no record of the last service, so it was taken as done on schedule.'}):null,
+      p.u.warn?el('p',{class:'warn',text:p.u.warn}):null,
+      el('div',{class:'bar'},[
+        el('button',{type:'button',class:'btn mini',text:'Service done',onclick:function(){serviceForm(m);}}),
+        el('button',{type:'button',class:'btn btn-secundario mini',text:'Edit',onclick:function(){machineForm(m);}}),
+        el('button',{type:'button',class:'btn btn-secundario mini',text:'Delete',onclick:function(){if(confirm('Delete '+m.name+'?')){S.machines=S.machines.filter(function(x){return x!==m;});save();render();}}})
+      ])
+    ]);
+    box.appendChild(card);
+  });
+}
+
+/* ---------- panels ---------- */
+function close(){$('panel').textContent='';}
+function open(title,kids){
+  close();var box=el('div',{class:'tarjeta'},[el('h3',{text:title})].concat(kids));$('panel').appendChild(box);
+  $('panel').scrollIntoView({block:'start'});return box;
+}
+function field(label,type,value,extra){
+  var id='f'+uid(), inp=el('input',{id:id,type:type});
+  if(type==='number'){inp.step='any';inp.min='0';inp.inputMode='decimal';}
+  for(var k in extra||{})inp.setAttribute(k,extra[k]);
+  inp.value=has(value)||type!=='number'?(value==null?'':value):'';
+  return {box:el('div',{class:'campo'},[el('label',{for:id,text:label}),inp]),inp:inp};
+}
+function val(f){return f.inp.value===''?null:Number(f.inp.value);}
+function machineForm(m){
+  var isNew=!m, d=m||{name:'',hours:null,date:todayISO(),prevHours:null,prevDate:'',manual:null,intervals:DEF.map(function(x){return {every:x.every,name:x.name,last:null};})};
+  var name=field('Machine name or ID','text',d.name,{maxlength:60,placeholder:'e.g. EX-01 Excavator'}),
+    hours=field('Hour meter now','number',d.hours), date=field('Date of that reading','date',d.date),
+    ph=field('An earlier reading (hours)','number',d.prevHours), pd=field('Date of the earlier reading','date',d.prevDate),
+    man=field('Or type hours per week (optional)','number',d.manual);
+  var rows=el('div'), err=el('p',{class:'warn',role:'alert'});
+  function addRow(iv){
+    var a=el('input',{type:'number',min:'1',step:'any','aria-label':'Every (hours)',class:'ie'}), b=el('input',{type:'text','aria-label':'Service name',class:'iname',maxlength:60}), c=el('input',{type:'number',min:'0',step:'any','aria-label':'Last done at (hours)',class:'il',placeholder:'last done at'});
+    a.value=iv.every||'';b.value=iv.name||'';c.value=has(iv.last)&&!iv.assumed?iv.last:'';
+    var row=el('div',{class:'irow'},[a,b,c,el('button',{type:'button','aria-label':'Remove interval',text:'✕',onclick:function(){rows.removeChild(row);}})]);
+    row.orig=iv;rows.appendChild(row);
+  }
+  d.intervals.forEach(addRow);
+  open(isNew?'Add a machine':'Edit '+d.name,[
+    name.box, el('div',{class:'fila'},[hours.box,date.box]), el('div',{class:'fila'},[ph.box,pd.box]), man.box,
+    el('p',{class:'pequeno tenue',text:'Service intervals: every (h) · name · hours on the meter when it was last done. Use the intervals in the operator\'s manual.'}), rows,
+    el('p',{},[el('button',{type:'button',class:'btn btn-secundario mini',text:'+ Interval',onclick:function(){addRow({});}})]), err,
+    el('div',{class:'bar'},[el('button',{type:'button',class:'btn',text:'Save machine',onclick:function(){
+      var H=val(hours), P=val(ph);
+      var ivs=[], bad='';
+      Array.prototype.forEach.call(rows.children,function(r){
+        var i=r.querySelectorAll('input'), ev=Number(i[0].value), last=i[2].value===''?null:Number(i[2].value);
+        if(!(ev>0)){bad='Every interval needs a number of hours above 0.';return;}
+        if(last!==null&&H!==null&&last>H)bad='"Last done at" cannot be higher than the current hour meter.';
+        var iv={every:ev,name:i[1].value.trim()||ev+' h service',last:last};
+        if(last===null&&r.orig.assumed&&r.orig.every===ev){iv.last=r.orig.last;iv.assumed=true;}
+        ivs.push(iv);
+      });
+      if(!name.inp.value.trim())bad='Give the machine a name.';
+      else if(H===null||H<0)bad='Enter the hour meter reading.';
+      else if(!date.inp.value)bad='Enter the date of the reading.';
+      else if(dnum(date.inp.value)>dnum(todayISO()))bad='The reading date is in the future.';
+      else if((P===null)!==(pd.inp.value===''))bad='The earlier reading needs both hours and date.';
+      else if(!ivs.length)bad='Add at least one interval.';
+      if(bad){err.textContent=bad;return;}
+      var out=fill({id:m?m.id:uid(),name:name.inp.value.trim(),hours:H,date:date.inp.value,prevHours:P,prevDate:pd.inp.value,manual:val(man),intervals:ivs});
+      var cleared=false;
+      if(isNew&&S.example){S={machines:[],example:false};cleared=true;}
+      if(isNew)S.machines.push(out);else S.machines[S.machines.indexOf(m)]=out;
+      save();close();say(out.name+' saved.'+(cleared?' The example machines were removed.':''));render();
+    }}),el('button',{type:'button',class:'btn btn-secundario',text:'Cancel',onclick:close})])
+  ]);
+}
+function readingsForm(){
+  if(!S.machines.length){say('Add a machine first.');return;}
+  var date=field('Date of these readings','date',todayISO()), err=el('p',{class:'warn',role:'alert'});
+  var list=S.machines.map(function(m){return {m:m,f:field(m.name+' (last: '+num(m.hours)+' h, '+nice(dnum(m.date))+')','number',null)};});
+  var confirmed=false;
+  open('Update readings',[el('p',{class:'pequeno tenue',text:'Fill only the machines you read. The reading you had becomes the earlier one.'}),date.box].concat(list.map(function(x){x.f.inp.addEventListener('input',function(){confirmed=false;});return x.f.box;}),[err,
+    el('div',{class:'bar'},[el('button',{type:'button',class:'btn',text:'Save readings',onclick:function(){
+      var d=date.inp.value, todo=list.filter(function(x){return x.f.inp.value!=='';});
+      if(!d){err.textContent='Enter the date.';return;}
+      if(dnum(d)>dnum(todayISO())){err.textContent='The date is in the future.';return;}
+      if(!todo.length){err.textContent='Type at least one reading.';return;}
+      var older=todo.filter(function(x){return dnum(d)<dnum(x.m.date);});
+      if(older.length){err.textContent='Date is earlier than the saved reading for: '+older.map(function(x){return x.m.name;}).join(', ')+'. Use Edit to correct an old reading.';return;}
+      var low=todo.filter(function(x){return val(x.f)<x.m.hours;});
+      if(low.length&&!confirmed){confirmed=true;err.textContent='Lower than the last reading: '+low.map(function(x){return x.m.name;}).join(', ')+'. Fix the typo, or press Save again if the meter was replaced or the old figure was wrong.';return;}
+      todo.forEach(function(x){addReading(x.m,val(x.f),d);});
+      save();close();say(todo.length+(todo.length===1?' reading':' readings')+' saved.');render();
+    }}),el('button',{type:'button',class:'btn btn-secundario',text:'Cancel',onclick:close})])]));
+}
+function serviceForm(m){
+  var p=plan(m,todayISO()), hours=field('Hour meter at the service','number',m.hours), date=field('Date of the service','date',todayISO()), err=el('p',{class:'warn',role:'alert'});
+  var boxes=m.intervals.map(function(iv){var c=el('input',{type:'checkbox'});c.checked=p.main.every%iv.every===0&&iv.every<=p.main.every;return {iv:iv,c:c,l:el('label',{class:'check'},[c,iv.name+' (every '+num(iv.every)+' h)'])};});
+  open('Service done: '+m.name,[el('div',{class:'fila'},[hours.box,date.box])].concat(boxes.map(function(b){return b.l;}),[err,
+    el('div',{class:'bar'},[el('button',{type:'button',class:'btn',text:'Save service',onclick:function(){
+      var H=val(hours), d=date.inp.value, sel=boxes.filter(function(b){return b.c.checked;});
+      if(H===null||H<0||!d){err.textContent='Enter the hours and the date.';return;}
+      if(dnum(d)>dnum(todayISO())){err.textContent='The date is in the future.';return;}
+      if(H>m.hours&&dnum(d)<dnum(m.date)){err.textContent='That is more hours than a later reading shows. Check the hours and date.';return;}
+      if(!sel.length){err.textContent='Tick at least one interval.';return;}
+      sel.forEach(function(b){b.iv.last=H;delete b.iv.assumed;});
+      if(H>m.hours)addReading(m,H,d);
+      save();close();say('Service recorded for '+m.name+'.');render();
+    }}),el('button',{type:'button',class:'btn btn-secundario',text:'Cancel',onclick:close})])]));
+}
+
+/* ---------- Excel out and in ---------- */
+var HEAD=['Machine','Hours','Reading date','Previous hours','Previous date','Hours per week','Interval','Service','Last done at','Assumed'];
+function toRows(list){
+  var rows=[HEAD.slice()];
+  list.forEach(function(m){m.intervals.forEach(function(iv){
+    rows.push([m.name,m.hours,m.date,has(m.prevHours)?m.prevHours:'',m.prevDate||'',has(m.manual)?m.manual:'',iv.every,iv.name,has(iv.last)?iv.last:'',iv.assumed?'yes':'']);
+  });});
+  return rows;
+}
+function fromRows(rows){
+  var h=rows[0].map(Tabla.norm), col=function(names){for(var i=0;i<names.length;i++){var j=h.indexOf(names[i]);if(j>-1)return j;}return -1;};
+  var c={name:col(['machine','machine id','equipment','unit','asset','id']),hours:col(['hours','hour meter','current hours','reading','meter']),date:col(['reading date','date','current date']),
+    ph:col(['previous hours','previous reading']),pd:col(['previous date']),man:col(['hours per week','hours/week']),every:col(['interval','interval (h)','every']),sv:col(['service','service name']),last:col(['last done at','last service hours','last service','last done']),as:col(['assumed'])};
+  if(c.name<0||c.hours<0)return {error:'I need at least a "Machine" column and an "Hours" column in the first row.'};
+  var map={}, list=[], notes=[], skipped=[], today=todayISO();
+  rows.slice(1).forEach(function(r,k){
+    var get=function(i){return i<0||r[i]==null?'':String(r[i]).trim();};
+    var n=function(i,label){var s=get(i);if(s==='')return null;var v=Tabla.numero(s);if(/^\d{1,3}\.\d{3}$/.test(s))notes.push('Row '+(k+2)+': '+label+' "'+s+'" was read as '+v+'. If you meant thousands, remove the dot and import again.');return isNaN(v)||v<0?NaN:v;};
+    var dt=function(i){var s=get(i);if(!s)return '';var d=Tabla.fecha(s);if(!d)notes.push('Row '+(k+2)+': date "'+s+'" was not understood.');else if(/^(\d{1,2})\D(\d{1,2})\D\d{2,4}$/.test(s)&&+RegExp.$1<=12&&+RegExp.$2<=12&&RegExp.$1!==RegExp.$2)notes.push('Row '+(k+2)+': "'+s+'" was read month first, as '+d+'.');return d;};
+    var name=get(c.name), H=n(c.hours,'hours');
+    if(!name||H===null||isNaN(H)){skipped.push(k+2);return;}
+    var m=map['$'+name];
+    if(!m){
+      var date=dt(c.date);
+      if(!date){date=today;notes.push(name+': no reading date, so today was used.');}
+      var P=n(c.ph,'previous hours'), pd=dt(c.pd), man=n(c.man,'hours per week');
+      m=map['$'+name]={id:uid(),name:name.slice(0,60),hours:H,date:date,prevHours:P===null||isNaN(P)||!pd?null:P,prevDate:pd,manual:man===null||isNaN(man)?null:man,intervals:[]};
+      list.push(m);
+    }
+    var ev=n(c.every,'interval'), last=n(c.last,'last done at');
+    if(isNaN(last))last=null;
+    if(last!==null&&last>m.hours){notes.push('Row '+(k+2)+': "last done at" is higher than the hour meter, so it was left empty.');last=null;}
+    if(ev>0){var iv={every:ev,name:get(c.sv)||ev+' h service',last:last};if(last!==null&&get(c.as).toLowerCase()==='yes')iv.assumed=true;m.intervals.push(iv);}
+    else if(!m.intervals.length){
+      /* a single "last service" with no interval only proves the smallest one was done */
+      DEF.forEach(function(x,i){m.intervals.push({every:x.every,name:x.name,last:i?null:last});});
+      if(last!==null)notes.push(name+': "last done at" has no interval, so it was applied to the 250 h service only. Check the 500 h and 1000 h figures with Edit.');
+    }
+  });
+  list.forEach(function(m){if(!m.intervals.length)DEF.forEach(function(x){m.intervals.push({every:x.every,name:x.name,last:null});});fill(m);});
+  if(skipped.length)notes.unshift('Skipped rows without a machine name or valid hours: '+skipped.join(', ')+'.');
+  return {machines:list,notes:notes};
+}
+function importPanel(){
+  var zone=el('div'), note=el('div',{role:'status'});
+  open('Import a backup or your own spreadsheet',[el('p',{class:'pequeno tenue',text:'Columns: '+HEAD.join(', ')+'. Only Machine and Hours are required. Importing replaces the machines shown now.'}),zone,note,el('p',{},[el('button',{type:'button',class:'btn btn-secundario mini',text:'Close',onclick:close})])]);
+  Tabla.entrada(zone,{boton:'Import pasted rows',alCargar:function(rows){
+    var r=fromRows(rows);note.textContent='';
+    if(r.error||!r.machines.length){note.appendChild(el('p',{class:'warn',text:r.error||'No valid machine rows found.'}));return;}
+    if(S.machines.length&&!S.example&&!confirm('Replace the machines shown now ('+S.machines.length+') with the imported ones ('+r.machines.length+')?'))return;
+    S={machines:r.machines,example:false};save();render();
+    note.appendChild(el('p',{class:'nota',text:r.machines.length+(r.machines.length===1?' machine':' machines')+' imported.'}));
+    r.notes.slice(0,12).forEach(function(t){note.appendChild(el('p',{class:'warn',text:t}));});
+  }});
+}
+function exportXLSX(){
+  if(!S.machines.length){say('There is nothing to back up yet.');return;}
+  var view=[['Machine','Status','Next service','Due at (h)','Hours left','Estimated date','Hours per week']];
+  plans().forEach(function(p){view.push([p.m.name,LABEL[p.group],p.main.name,p.due,Tabla.redondear(p.left,1),p.group===0?'Now':p.date===null?'':iso(p.date),p.u.week===null?'':Tabla.redondear(p.u.week,1)]);});
+  Tabla.descargarXLSX('hour-meter-backup-'+todayISO()+'.xlsx',[{nombre:'Machines',filas:toRows(S.machines)},{nombre:'Fleet view',filas:view}]);
+  say('Backup downloaded. The first sheet can be imported again.');
+}
+function buildPrint(){
+  var box=$('printsheet');box.textContent='';
+  var t=el('table',{},[el('tr',{},['#','Machine','Status','Next service','Due at (h)','Hours left','Est. date','Done at (h)','Done on','Initials'].map(function(x){return el('th',{text:x});}))]);
+  plans().forEach(function(p,i){t.appendChild(el('tr',{},[i+1,p.m.name,LABEL[p.group],p.main.name+(p.also.length?' (+ '+p.also.join(', ')+')':''),num(p.due),leftText(p),whenText(p)+(p.assumed?' *':''),'','',''].map(function(x){return el('td',{text:String(x)});})));});
+  box.appendChild(el('h2',{text:'Workshop service list · '+nice(dnum(todayISO()))+(S.example?' · EXAMPLE DATA':'')}));box.appendChild(t);
+  box.appendChild(el('p',{text:'* Based on an assumed last service. Dates are estimates from average use.'}));
+}
+function example(){
+  var t=dnum(todayISO());
+  var mk=function(name,h,ago,prev,prevAgo,last){return {id:uid(),name:name,hours:h,date:iso(t-ago),prevHours:prev,prevDate:iso(t-prevAgo),manual:null,intervals:DEF.map(function(x,i){return {every:x.every,name:x.name,last:last[i]};})};};
+  return [
+    mk('EX-01 Excavator',4870,2,4745,19,[4750,4500,4000]),
+    mk('MG-02 Motor grader',7265,3,7121,31,[7000,7000,6500]),
+    mk('BL-03 Backhoe loader',2310,5,2236,33,[2250,2000,2000]),
+    mk('RC-04 Roller',1486,4,1430,32,[1250,1000,1000]),
+    mk('WL-05 Wheel loader',5120,1,4900,29,[5000,5000,5000]),
+    mk('GN-06 Generator',930,6,930,36,[750,500,null])
+  ].map(fill);
+}
+
+$('bExample').addEventListener('click',function(){
+  if(S.machines.length&&!S.example&&!confirm('Replace your machines with the example fleet? Back up first if you want to keep them.'))return;
+  S={machines:example(),example:true};save();close();say('');render();$('tool').scrollIntoView();
+});
+$('bAddTop').addEventListener('click',function(){machineForm(null);});
+$('bAdd').addEventListener('click',function(){machineForm(null);});
+$('bReadings').addEventListener('click',readingsForm);
+$('bImport').addEventListener('click',importPanel);
+$('bExport').addEventListener('click',exportXLSX);
+$('bPrint').addEventListener('click',function(){if(!S.machines.length){say('There is nothing to print yet.');return;}buildPrint();window.print();});
+window.addEventListener('beforeprint',buildPrint);
+render();
+
+window.__autoprueba=function(){
+  var fails=[], eq=function(name,a,b){if(String(a)!==String(b))fails.push(name+': '+a+' != '+b);};
+  var M=function(h,date,ph,pd,last,man){return {name:'t',hours:h,date:date,prevHours:ph,prevDate:pd,manual:man==null?null:man,intervals:[{every:250,name:'250',last:last[0]},{every:500,name:'500',last:last[1]},{every:1000,name:'1000',last:last[2]}]};};
+  var p=plan(M(4870,'2026-12-01',4620,'2026-11-01',[4750,4500,4000]),'2026-12-02');
+  eq('due',p.due,5000);eq('left',p.left,130);eq('main',p.main.every,1000);eq('date',iso(p.date),'2026-12-16');eq('week',p.u.week.toFixed(2),'58.33');eq('group',p.group,2);
+  p=plan(M(1530,'2026-12-01',null,'',[1250,1250,1000]),'2026-12-02');eq('overdue',p.group,0);eq('over',p.left,-30);
+  p=plan(M(900,'2026-12-01',950,'2026-11-01',[750,500,0]),'2026-12-02');eq('lower',p.u.week,null);eq('warned',p.u.warn!=='',true);
+  p=plan(M(1100,'2026-12-01',null,'',[100,1000,1000],35),'2026-12-02');eq('nested',p.due,1250);eq('manual date',iso(p.date),'2026-12-31');eq('ok group',p.group,3);
+  p=plan(M(4870,'2026-12-01',null,'',[null,null,null]),'2026-12-02');eq('assumed due',p.due,5000);eq('assumed',p.assumed,true);
+  var back=fromRows(toRows([M(4870,'2026-12-01',4620,'2026-11-01',[4750,4500,4000])]).map(function(r){return r.map(String);}));
+  eq('roundtrip',JSON.stringify(back.machines[0].intervals.map(function(i){return i.last;})),'[4750,4500,4000]');eq('roundtrip prev',back.machines[0].prevHours,4620);
+  var bare=fromRows([['Machine','Hours','Last service'],['a','4870','4750']]).machines[0].intervals;
+  eq('bare last',bare[0].last,4750);eq('bare 1000 assumed',bare[2].assumed,true);
+  var as=M(5010,'2026-12-20',null,'',[null,null,null]);as.intervals[0].last=4750;as.intervals[0].assumed=true;
+  var rs=fromRows(toRows([as]).map(function(r){return r.map(String);})).machines[0].intervals[0];
+  eq('restore keeps assumed baseline',rs.last+' '+rs.assumed,'4750 true');
+  return {ok:!fails.length,detalle:fails.join('; ')||'calculation cases passed'};
+};
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

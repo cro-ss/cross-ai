@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Column Merge: combine Excel and CSV files with different headers</title>
+<meta name="description" content="Map differently named columns, merge Excel and CSV files in your browser, and see which file each row came from.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 10px}.hero h1{font-size:clamp(1.7rem,4.5vw,2.5rem)}
+#drop{border:2px dashed var(--linea);text-align:center}#drop.over{border-color:var(--naranja);background:var(--naranja-suave)}
+#drop .acciones{justify-content:center;margin-top:8px}
+.oculto{position:absolute;width:1px;height:1px;opacity:0}
+.src{margin-bottom:16px}.src-title{font-size:1.05rem;overflow-wrap:anywhere}
+.map td{vertical-align:top;padding:8px 6px}.map th{padding:6px}.map select,.map input:not([type=checkbox]){padding:7px 8px;min-width:0}
+.map td:first-child{width:46%;overflow-wrap:anywhere}#columns{padding:14px}#columns select{min-width:136px}#columns input:not([type=checkbox]){min-width:110px}.corta{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.aviso-txt{color:var(--naranja-osc);font-weight:650}
+.issues li{margin-bottom:8px;overflow-wrap:anywhere}
+#preview td{white-space:nowrap}
+button:disabled{opacity:.5}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/merge-excel-csv/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Column Merge: combine Excel and CSV files with different headers">
+<meta property="og:description" content="Map differently named columns, merge Excel and CSV files in your browser, and see which file each row came from.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/merge-excel-csv/">
+</head>
+<body>
+<header class="hero">
+  <div class="contenedor">
+    <h1>Merge Excel and CSV files with different column names</h1>
+    <p class="bajada">Match “E-mail Address” to “email”, stack every file into one table, and see where each row came from. Your files stay on your device.</p>
+  </div>
+</header>
+<main class="contenedor">
+  <div class="tarjeta" id="drop">
+    <p><strong>Drop your .xlsx or .csv files here</strong></p>
+    <div class="acciones">
+      <label class="btn">Choose files<input class="oculto" id="files" type="file" multiple accept=".xlsx,.xlsm,.csv,.tsv,.txt,.json"></label>
+      <button class="btn btn-secundario" type="button" id="example">Try the example</button>
+      <label class="btn btn-secundario">Load saved rules<input class="oculto" id="rulesFile" type="file" accept=".json"></label>
+    </div>
+    <p class="pequeno tenue" style="margin:14px 0 0"><span id="rulesState"></span> <button type="button" class="btn btn-secundario pequeno" id="forget" hidden style="padding:4px 12px">Forget rules</button></p>
+    <p class="pequeno tenue" id="status" role="status" style="margin:6px 0 0">Nothing is uploaded.</p>
+  </div>
+
+  <div id="work" hidden>
+    <section>
+      <h2>1. Check the column matches</h2>
+      <p class="tenue">Suggestions come from your saved rules, column names, common synonyms and cell contents. Change anything that is wrong.</p>
+      <div id="sources"></div>
+    </section>
+    <section style="padding-top:0">
+      <h2>2. Name the final columns</h2>
+      <p class="tenue">Rename a column, or give two columns the same name to join them. Tick “Dup. key” to compare rows by that column only. With none ticked, the whole row is compared.</p>
+      <div class="tarjeta" id="columns"></div>
+    </section>
+    <section style="padding-top:0">
+      <h2>3. Read the report, then download</h2>
+      <p class="resultado" id="headline"></p>
+      <div id="issues"></div>
+      <div class="acciones" style="margin-bottom:18px">
+        <button class="btn" type="button" id="dlXlsx">Download Excel</button>
+        <button class="btn btn-secundario" type="button" id="dlCsv">Download CSV</button>
+        <button class="btn btn-secundario" type="button" id="dlRules">Save rules for next month</button>
+        <button class="btn btn-secundario" type="button" id="clear">Clear files</button>
+      </div>
+      <div id="preview"></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>How it works</h2>
+    <ol>
+      <li><strong>Header row.</strong> The first 15 non-blank rows are checked, and the one that looks most like headers is picked. Titles above the table are skipped. You can change it.</li>
+      <li><strong>Matching, in this order:</strong> saved rules, identical names (ignoring case and punctuation), common synonyms, then contents (email addresses, or 60% of a column's words already seen in another column).</li>
+      <li><strong>Stacking.</strong> Rows are appended file by file, with a Source file and a Source sheet column added first. This stacks rows. It does not join tables side by side by a key.</li>
+      <li><strong>Numbers and dates.</strong> Each column is read with the style found in that column, or elsewhere in the same file. If “1,234” or “03/04/2026” could mean two things and nothing settles it, the text is kept and reported.</li>
+      <li><strong>Codes stay text.</strong> Values with leading zeros, and columns named like ID, code, ZIP or phone, are not turned into numbers.</li>
+      <li><strong>Duplicates and totals.</strong> Repeated rows are marked, never deleted. A row starting with “Total” or “Subtotal” is marked and compared with the sum of that file's rows.</li>
+    </ol>
+    <p>The Excel download has four sheets: <strong>Merged</strong>, <strong>Summary</strong> (live COUNTIFS and SUMIFS per source), <strong>Issues</strong> and <strong>Mapping</strong>.</p>
+  </section>
+
+  <section>
+    <h2>Limits</h2>
+    <ul class="limpia no">
+      <li>Old .xls files, password-protected workbooks and PDFs are not read.</li>
+      <li>Formatting, colors, formulas and charts are not copied. Formulas arrive as their last saved value.</li>
+      <li>Dates are written as YYYY-MM-DD text in the downloaded file.</li>
+      <li>Hidden sheets are skipped. Blank rows are removed and not counted as rows.</li>
+      <li>Very large files depend on your computer's memory. A test with 100,000 rows merged in a few seconds on one Windows PC and produced an uncompressed .xlsx of about 40 MB. Excel holds 1,048,576 rows per sheet.</li>
+      <li>Tested on Microsoft Edge on Windows, and the output checked in Excel. Not tested on Mac, phones or Google Sheets.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>How do I merge Excel files with different columns?</summary><p>Add all the files, check where each column goes, and download. A column that exists in only one file is kept and left blank for the others.</p></details>
+    <details><summary>Can I merge CSV files with different headers?</summary><p>Yes. Comma, semicolon and tab files can be mixed, and each file can use its own number and date style.</p></details>
+    <details><summary>Can it combine Excel sheets by column headers?</summary><p>Yes. Every visible sheet with a table is listed as its own source. Untick the ones you do not want.</p></details>
+    <details><summary>Can I merge CSV files with no upload?</summary><p>Yes. The page reads files with code that runs in your browser and works from a saved copy without internet. There is no server that receives your data.</p></details>
+    <details><summary>How do I combine multiple workbooks into one, every month?</summary><p>After the first merge, choose “Save rules for next month”. Load that rules.json with the new files and known columns are matched again. New column names are flagged.</p></details>
+    <details><summary>What is stored on my computer?</summary><p>Only your rules: column names and settings, in this browser. No rows. “Forget rules” removes them. The rules.json file is your backup.</p></details>
+  </section>
+
+  <p><a data-par href="#">Want one Excel master that refreshes with a click instead? See the set-up service.</a></p>
+
+  
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

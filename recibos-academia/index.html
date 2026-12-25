@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuotas al día: recibos y mora de alumnos sin cuenta</title>
+<meta name="description" content="Registra cuotas y abonos, imprime recibos numerados y mira quién está en mora. Sin cuenta; tus datos quedan en tu equipo.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 26px 0 8px; } .hero h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); } .hero p.bajada { font-size: 1.05rem; max-width: 60ch; margin: 0; }
+#app { padding: 14px 0 30px; }
+.pestanas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.pestanas button, .mini { font: inherit; font-size: .9rem; font-weight: 600; border: 1.5px solid var(--linea); background: var(--papel); color: var(--tinta); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.pestanas button[aria-selected="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.mini.fuerte { background: var(--naranja); border-color: var(--naranja); color: #fff; }
+.botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.botones a.mini { text-decoration: none; }
+.ficha { border-top: 1px solid var(--linea); padding: 14px 0; overflow-wrap: anywhere; }
+.ficha .cab { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.cifras { display: flex; flex-wrap: wrap; gap: 26px; margin-bottom: 8px; }
+.cifras span { display: block; font-size: .82rem; color: var(--gris); }
+.chip { font-size: .75rem; font-weight: 650; border-radius: 999px; padding: 2px 9px; background: var(--naranja-suave); color: var(--naranja-osc); white-space: nowrap; }
+.chip.rojo { background: #f9dedc; color: var(--rojo); } .chip.verde { background: #e0f0e5; color: var(--verde); }
+.recibo { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 22px; max-width: 460px; overflow-wrap: anywhere; }
+.recibo h3 { margin-bottom: 2px; } .recibo table { margin: 10px 0; } .recibo .firma { margin-top: 38px; border-top: 1px solid var(--tinta); width: 60%; font-size: .8rem; padding-top: 3px; }
+#aviso-resp:not(:empty) { margin-bottom: 14px; }
+td.num { white-space: nowrap; }
+.tachado { text-decoration: line-through; color: var(--gris); }
+#imprimir { display: none; }
+@media print { body.p-recibo > *:not(#imprimir) { display: none !important; } body.p-recibo #imprimir { display: block; } }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/recibos-academia/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Cuotas al día: recibos y mora de alumnos sin cuenta">
+<meta property="og:description" content="Registra cuotas y abonos, imprime recibos numerados y mira quién está en mora. Sin cuenta; tus datos quedan en tu equipo.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/recibos-academia/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Quién debe, cuánto y desde cuándo</h1>
+  <p class="bajada">Para academias de baile, música, idiomas o refuerzo. Registra cuotas y abonos, imprime recibos numerados y recuerda por WhatsApp. Sin cuenta: los datos quedan en este equipo.</p>
+</header>
+
+<main id="app" class="contenedor">
+  <div class="tarjeta">
+    <div id="aviso-demo" class="nota" hidden>Estás viendo datos de ejemplo inventados. No se guardan. <button type="button" class="mini" id="salir-demo">Salir del ejemplo</button></div>
+    <div id="aviso-resp"></div>
+    <nav class="pestanas" role="tablist" aria-label="Secciones">
+      <button type="button" role="tab" data-v="mora">Quién debe</button>
+      <button type="button" role="tab" data-v="alumnos">Alumnos</button>
+      <button type="button" role="tab" data-v="recibos">Recibos</button>
+      <button type="button" role="tab" data-v="ajustes">Ajustes y respaldo</button>
+    </nav>
+    <p id="mensaje" class="pequeno ok" role="status"></p>
+    <div id="vista"><noscript>Esta herramienta necesita JavaScript.</noscript></div>
+  </div>
+</main>
+
+<section class="estrecho">
+  <h2>Cómo se calcula</h2>
+  <ul class="limpia">
+    <li><strong>Cuota de cada mes</strong> = precio − beca (%) − descuento fijo. Nunca baja de cero.</li>
+    <li><strong>Vencimiento</strong>: el día que elijas. Si el mes es más corto (día 31 en febrero), vence el último día.</li>
+    <li><strong>Las cuotas se crean solas</strong> desde el primer mes a cobrar hasta el mes actual. Cambiar el precio no altera los meses ya creados, salvo que lo pidas.</li>
+    <li><strong>Abonos</strong>: cada pago cubre primero la deuda más antigua. Lo que sobra queda a favor y se descuenta de la siguiente cuota.</li>
+    <li><strong>Mora</strong>: saldo cuyo vencimiento ya pasó. El mismo día del vencimiento todavía no es mora. Los días se cuentan desde la deuda más antigua.</li>
+    <li><strong>Paquetes</strong>: el paquete se cobra al venderlo y cada clase marcada resta una.</li>
+  </ul>
+
+  <h2 style="margin-top:34px">Límites</h2>
+  <ul class="limpia no">
+    <li>El recibo es un control interno. No es factura ni comprobante de venta autorizado: verifica la norma vigente en tu país.</li>
+    <li>No cobra en línea ni envía mensajes solo. WhatsApp se abre con el texto escrito y tú pulsas enviar.</li>
+    <li>No sincroniza entre equipos ni usuarios. Usa uno principal.</li>
+    <li>Los datos viven en el navegador: si borras sus datos o usas modo privado, se pierden. Descarga el respaldo cada semana.</li>
+    <li>No calcula intereses ni recargos por atraso. Si cobras recargo, agrégalo como cargo aparte.</li>
+  </ul>
+
+  <h2 style="margin-top:34px">Preguntas frecuentes</h2>
+  <details><summary>¿Sirve como control de pagos de alumnos en Excel?</summary><p>Aquí llevas el control en el navegador y lo descargas en un Excel con hojas de alumnos, cuotas y pagos. Ese mismo archivo sirve para restaurar.</p></details>
+  <details><summary>¿Vale para un control de cuotas escolares o de un curso?</summary><p>Sí, si cobras cuotas mensuales, paquetes de clases o cargos sueltos como matrícula. No reemplaza el sistema contable de un colegio.</p></details>
+  <details><summary>¿Es un control de pagos gratis?</summary><p>Esta página lo es: sin registro y sin tope de plan. El límite práctico es el espacio que tu navegador dé a la página.</p></details>
+  <details><summary>¿Lleva control de asistencia como una plantilla escolar de Excel?</summary><p>Solo cuenta las clases usadas de cada paquete. No lleva lista de asistencia diaria.</p></details>
+  <details><summary>¿Reemplaza un software para academias de baile?</summary><p>No tiene horarios, reservas ni portal para padres. Cubre cobro, recibos y mora, que es lo que necesita una academia pequeña para empezar.</p></details>
+  <details><summary>¿Cómo paso a otro equipo?</summary><p>Descarga el respaldo en «Ajustes y respaldo», llévalo al otro equipo y usa «Restaurar».</p></details>
+  <p style="margin-top:22px"><a data-par href="#">¿Quieres la hoja de asistencia, cuotas y recibos adaptada a tu academia? Mira cómo pedirla.</a></p>
+</section>
+
+
+
+<div id="imprimir"></div>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var CLAVE = 'cuotas-al-dia-v1';
+var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+var PLANTILLA = 'Hola {saludo}, te escribimos de {academia}. Tenemos pendiente de pago, de {alumno}: {concepto}. Total: {monto}, vencido desde el {vence}. Si ya pagaste, envíanos el comprobante. ¡Gracias!';
+var NL = String.fromCharCode(10);
+
+/* ---------- cálculo (funciones sin pantalla) ---------- */
+function dos(n) { return (n < 10 ? '0' : '') + n; }
+function hoy() { var d = new Date(); return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()); }
+function vencimiento(mes, dia) { var p = mes.split('-'), fin = new Date(Date.UTC(+p[0], +p[1], 0)).getUTCDate(); return mes + '-' + dos(Math.min(Math.max(1, dia | 0), fin)); }
+function sigMes(mes) { var a = +mes.slice(0, 4), m = +mes.slice(5) + 1; if (m > 12) { m = 1; a++; } return a + '-' + dos(m); }
+function dias(desde, hasta) { return Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5); }
+/* Dinero en centavos. Un separador seguido de exactamente 3 cifras es de miles: 1.250 = 1,250 = mil doscientos cincuenta. */
+function centavos(txt) {
+  var s = String(txt == null ? '' : txt).replace(/US\$|USD|S\/|[$€\s\u00A0]/gi, '').replace(/^[A-Z]{1,2}(?=\d)/i, '');
+  if (!/^\d[\d.,]*$|^[.,]\d+$/.test(s)) return NaN;
+  var u = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')), ent = s, dec = '';
+  if (u > -1) {
+    var cola = s.slice(u + 1), mixto = s.indexOf('.') > -1 && s.indexOf(',') > -1;
+    if (mixto || cola.length !== 3 || /^0?$/.test(s.slice(0, u))) { ent = s.slice(0, u); dec = cola; }
+  }
+  var n = Number((ent.replace(/[.,]/g, '') || '0') + '.' + (dec || '0'));
+  return isNaN(n) ? NaN : Math.round(n * 100);
+}
+function cuota(a) { return Math.max(0, Math.round(a.precio * (100 - (a.beca || 0)) / 100) - (a.desc || 0)); }
+function telefono(tel, pais) {
+  var t = String(tel || '').trim(), d = t.replace(/\D/g, ''), c = String(pais || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (t.charAt(0) === '+') return d;
+  if (d.indexOf('00') === 0) return d.slice(2);
+  if (!c) return '';
+  if (d.indexOf(c) === 0 && d.length >= c.length + 9) return d;
+  return c + d.replace(/^0+/, '');
+}
+function orden(x, y) { return x.vence < y.vence ? -1 : x.vence > y.vence ? 1 : x.id - y.id; }
+/* Reparte lo pagado por un alumno entre sus cargos, del más antiguo al más nuevo. */
+function cuenta(S, al, corte) {
+  var cargos = S.cargos.filter(function (c) { return c.al === al && !c.anulado; }).sort(orden);
+  var pagado = S.pagos.reduce(function (t, p) { return t + (p.al === al && !p.anulado ? p.monto : 0); }, 0);
+  var resto = pagado, total = 0, vencido = 0, desde = '';
+  var lineas = cargos.map(function (c) {
+    var cub = Math.min(c.monto, resto); resto -= cub; total += c.monto;
+    var debe = c.monto - cub;
+    if (debe > 0 && c.vence < corte) { vencido += debe; if (!desde) desde = c.vence; }
+    return { c: c, pagado: cub, debe: debe };
+  });
+  return { lineas: lineas, total: total, pagado: pagado, saldo: Math.max(0, total - pagado), favor: resto, vencido: vencido, desde: desde, atraso: desde ? dias(desde, corte) : 0 };
+}
+/* Crea las cuotas mensuales que falten hasta el mes de la fecha de corte. */
+function generar(S, corte) {
+  var mes = corte.slice(0, 7), nuevas = 0, hay = {};
+  S.cargos.forEach(function (c) { if (c.tipo === 'mes') hay[c.al + '|' + c.mes] = 1; });
+  S.alumnos.forEach(function (a) {
+    if (!a.activo || a.plan !== 'mensual' || !/^\d{4}-\d{2}$/.test(a.desde)) return;
+    for (var m = a.desde, i = 0; m <= mes && i < 36; m = sigMes(m), i++) {
+      if (hay[a.id + '|' + m]) continue;
+      S.cargos.push({ id: S.seqC++, al: a.id, tipo: 'mes', mes: m, concepto: 'Mensualidad', monto: cuota(a), vence: vencimiento(m, a.dia) });
+      nuevas++;
+    }
+  });
+  return nuevas;
+}
+/* La deuda que ya traía es la más antigua: vence antes del primer mes a cobrar y, como tarde, ayer. */
+function venceAnterior(corte, desde) {
+  var t = Date.parse(corte) - 864e5;
+  if (desde) t = Math.min(t, Date.parse(desde + '-01') - 864e5);
+  return new Date(t).toISOString().slice(0, 10);
+}
+function nombreMes(m) { return MESES[+m.slice(5) - 1] + ' ' + m.slice(0, 4); }
+function concepto(c) { return c.tipo === 'mes' ? 'Mensualidad ' + nombreMes(c.mes) : c.concepto; }
+function lista(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
+function conceptoMora(cargos) {
+  var m = cargos.filter(function (c) { return c.tipo === 'mes'; }).map(function (c) { return nombreMes(c.mes); });
+  var o = cargos.filter(function (c) { return c.tipo !== 'mes'; }).map(function (c) { return c.concepto.toLowerCase(); });
+  var p = [];
+  if (m.length) p.push((m.length > 1 ? 'las mensualidades de ' : 'la mensualidad de ') + lista(m));
+  return p.concat(o).join(', además de ');
+}
+function vacio() {
+  return { v: 1, cfg: { academia: '', moneda: '$', pais: '', formato: 'punto', pie: '', plantilla: PLANTILLA }, alumnos: [], cargos: [], pagos: [], seqA: 1, seqC: 1, recibo: 1, respaldo: '', primero: '' };
+}
+function valido(o) { return !!o && o.v === 1 && !!o.cfg && Array.isArray(o.alumnos) && Array.isArray(o.cargos) && Array.isArray(o.pagos); }
+
+/* ---------- estado ---------- */
+var S = vacio(), demo = false, vista = 'mora', arg = null, filtro = '', sinGuardar = false;
+function cargar() {
+  try { var o = JSON.parse(localStorage.getItem(CLAVE)); if (valido(o)) return o; } catch (e) { sinGuardar = true; }
+  return vacio();
+}
+function guardar() {
+  if (demo) return;
+  if (!S.primero && S.alumnos.length) S.primero = hoy();
+  try { localStorage.setItem(CLAVE, JSON.stringify(S)); sinGuardar = false; } catch (e) { sinGuardar = true; }
+}
+function alumno(id) { return S.alumnos.filter(function (a) { return a.id === id; })[0]; }
+function dinero(c) {
+  var coma = S.cfg.formato === 'coma', p = (Math.abs(c) / 100).toFixed(2).split('.');
+  return (c < 0 ? '−' : '') + S.cfg.moneda + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, coma ? '.' : ',') + (coma ? ',' : '.') + p[1];
+}
+function fecha(f) { return f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4); }
+
+/* ---------- ayudas de pantalla (siempre textContent: los nombres nunca se interpretan como HTML) ---------- */
+function h(tag, attrs) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    var v = attrs[k];
+    if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+    else if (v === false || v == null) return;
+    else if (k === 'value') e.value = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  });
+  for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (n) { if (n != null && n !== false) e.appendChild(typeof n === 'object' ? n : document.createTextNode(String(n))); });
+  return e;
+}
+function boton(texto, fn, cl) { return h('button', { type: 'button', 'class': cl || 'mini', onclick: fn }, texto); }
+var cid = 0;
+function campo(etiqueta, control, ayuda) { control.id = control.id || 'c' + (++cid); return h('div', { 'class': 'campo' }, h('label', { 'for': control.id }, etiqueta), control, ayuda); }
+function opciones(vals, sel) { var s = h('select', {}, vals.map(function (v) { return h('option', { value: v[0] }, v[1]); })); s.value = sel; return s; }
+function entradaDinero(valor) {
+  var i = h('input', { inputmode: 'decimal', value: valor == null ? '' : (valor / 100).toFixed(2).replace('.00', '') });
+  var p = h('p', { 'class': 'pequeno tenue', style: 'margin:4px 0 0' });
+  function leer() { var c = centavos(i.value); p.textContent = !i.value ? '' : isNaN(c) ? 'No entiendo ese número.' : 'Se lee como ' + dinero(c); }
+  i.addEventListener('input', leer); leer();
+  return { i: i, p: p };
+}
+function decir(t, mal) { var m = document.getElementById('mensaje'); m.textContent = t || ''; m.className = 'pequeno ' + (mal ? 'mal' : 'ok'); }
+function ir(v, a) { vista = v; arg = a == null ? null : a; decir(''); pintar(); }
+function copiar(texto) {
+  function viejo() {
+    var t = h('textarea', { value: texto }); document.body.appendChild(t); t.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    t.remove(); decir(ok ? 'Texto copiado.' : 'No pude copiar. Texto: ' + texto, !ok);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(function () { decir('Texto copiado.'); }, viejo); else viejo();
+}
+function enlaceWA(a, texto) {
+  return h('a', { 'class': 'mini fuerte', target: '_blank', rel: 'noopener', href: 'https://wa.me/' + telefono(a.tel, S.cfg.pais) + '?text=' + encodeURIComponent(texto) }, telefono(a.tel, S.cfg.pais) ? 'Abrir WhatsApp' : 'WhatsApp (elegir contacto)');
+}
+function mensajeMora(a, k) {
+  var vals = { saludo: a.acud || a.nombre, alumno: a.nombre, academia: S.cfg.academia || 'la academia', monto: dinero(k.vencido), vence: fecha(k.desde),
+    concepto: conceptoMora(k.lineas.filter(function (l) { return l.debe > 0 && l.c.vence < hoy(); }).map(function (l) { return l.c; })) };
+  return (S.cfg.plantilla || PLANTILLA).replace(/\{(saludo|alumno|academia|monto|vence|concepto)\}/g, function (_, x) { return vals[x]; });
+}
+
+/* ---------- vistas ---------- */
+var VISTAS = {};
+
+function inicio() {
+  return h('div', {}, h('p', {}, 'Todavía no hay alumnos. Mira cómo funciona con un ejemplo o agrega el primero.'),
+    h('div', { 'class': 'botones' }, boton('Ver con un ejemplo', ponerEjemplo, 'btn'), boton('Agregar mi primer alumno', function () { ir('form'); }, 'btn btn-secundario'),
+      boton('Importar mi lista', function () { ir('importar'); }, 'btn btn-secundario'), boton('Restaurar un respaldo', function () { ir('ajustes'); }, 'btn btn-secundario')));
+}
+
+VISTAS.mora = function () {
+  if (!S.alumnos.length) return inicio();
+  var corte = hoy(), filas = S.alumnos.map(function (a) { return { a: a, k: cuenta(S, a.id, corte) }; });
+  var deben = filas.filter(function (f) { return f.k.vencido > 0; }).sort(function (x, y) { return y.k.atraso - x.k.atraso; });
+  var porVencer = filas.reduce(function (t, f) { return t + f.k.saldo - f.k.vencido; }, 0);
+  var cobrado = S.pagos.reduce(function (t, p) { return t + (!p.anulado && p.fecha.slice(0, 7) === corte.slice(0, 7) ? p.monto : 0); }, 0);
+  return h('div', {},
+    h('div', { 'class': 'cifras' },
+      h('div', {}, h('span', {}, 'En mora (' + deben.length + ')'), h('div', { 'class': 'resultado mal', id: 't-mora' }, dinero(deben.reduce(function (t, f) { return t + f.k.vencido; }, 0)))),
+      h('div', {}, h('span', {}, 'Por vencer'), h('div', { 'class': 'resultado' }, dinero(porVencer))),
+      h('div', {}, h('span', {}, 'Cobrado este mes'), h('div', { 'class': 'resultado ok' }, dinero(cobrado)))),
+    !S.cfg.pais && deben.length ? h('p', { 'class': 'pequeno tenue' }, 'Pon el código de tu país en Ajustes para que WhatsApp abra directo el chat de cada persona.') : null,
+    deben.length ? deben.map(function (f) {
+      var a = f.a, k = f.k, msg = mensajeMora(a, k);
+      return h('div', { 'class': 'ficha' },
+        h('div', { 'class': 'cab' }, h('strong', {}, a.nombre), h('strong', { 'class': 'mal' }, dinero(k.vencido))),
+        h('div', { 'class': 'pequeno tenue' }, h('span', { 'class': 'chip rojo' }, k.atraso + (k.atraso === 1 ? ' día' : ' días')), ' desde el ' + fecha(k.desde) + (a.grupo ? ' · ' + a.grupo : '') + (a.activo ? '' : ' · de baja')),
+        h('div', { 'class': 'botones' }, boton('Cobrar', function () { ir('cobro', a.id); }), enlaceWA(a, msg), boton('Copiar mensaje', function () { copiar(msg); }), boton('Ver cuenta', function () { ir('detalle', a.id); })));
+    }) : h('p', { 'class': 'ok' }, 'Nadie está en mora hoy.'));
+};
+
+VISTAS.alumnos = function () {
+  var corte = hoy(), caja = h('div', {});
+  var busca = h('input', { type: 'search', placeholder: 'Buscar por nombre o grupo', 'aria-label': 'Buscar alumno', value: filtro, oninput: function () { filtro = busca.value; llenar(); } });
+  function llenar() {
+    caja.textContent = '';
+    var q = Tabla.norm(filtro), l = S.alumnos.filter(function (a) { return !q || Tabla.norm(a.nombre + ' ' + a.grupo + ' ' + a.acud).indexOf(q) > -1; })
+      .sort(function (x, y) { return y.activo - x.activo || x.nombre.localeCompare(y.nombre, 'es'); });
+    if (!l.length) caja.appendChild(h('p', { 'class': 'tenue' }, S.alumnos.length ? 'Sin coincidencias.' : 'Todavía no hay alumnos.'));
+    l.forEach(function (a) {
+      var k = cuenta(S, a.id, corte), q2 = restantes(a.id);
+      var chip = k.vencido ? h('span', { 'class': 'chip rojo' }, 'En mora ' + dinero(k.vencido)) : k.saldo ? h('span', { 'class': 'chip' }, 'Por vencer ' + dinero(k.saldo)) : h('span', { 'class': 'chip verde' }, k.favor ? 'A favor ' + dinero(k.favor) : 'Al día');
+      caja.appendChild(h('div', { 'class': 'ficha' },
+        h('div', { 'class': 'cab' }, h('strong', {}, a.nombre), chip),
+        h('div', { 'class': 'pequeno tenue' }, (a.plan === 'mensual' ? 'Mensual ' + dinero(cuota(a)) + ', vence el día ' + a.dia : 'Paquete de ' + a.clases + ' clases · quedan ' + q2) + (a.grupo ? ' · ' + a.grupo : '') + (a.activo ? '' : ' · de baja')),
+        h('div', { 'class': 'botones' }, boton('Cobrar', function () { ir('cobro', a.id); }), a.plan === 'paquete' && a.activo ? boton('Marcar 1 clase', function () { marcarClase(a.id); }) : null,
+          boton('Ver cuenta', function () { ir('detalle', a.id); }), boton('Editar', function () { ir('form', a.id); }))));
+    });
+  }
+  llenar();
+  return h('div', {}, h('div', { 'class': 'botones', style: 'margin:0 0 10px' }, boton('+ Nuevo alumno', function () { ir('form'); }, 'mini fuerte'), boton('Importar lista', function () { ir('importar'); })), busca, caja);
+};
+
+function paquetes(al) { return S.cargos.filter(function (c) { return c.al === al && c.tipo === 'paq' && !c.anulado; }).sort(orden); }
+function restantes(al) { return paquetes(al).reduce(function (t, c) { return t + Math.max(0, c.clases - c.usos.length); }, 0); }
+function marcarClase(al) {
+  var c = paquetes(al).filter(function (x) { return x.usos.length < x.clases; })[0];
+  if (!c) { decir('El paquete está agotado. Entra en «Ver cuenta» y véndele uno nuevo.', true); return; }
+  c.usos.push(hoy()); guardar(); pintar(); decir('Clase marcada. Quedan ' + restantes(al) + '.');
+}
+function nuevoPaquete(a, f) {
+  S.cargos.push({ id: S.seqC++, al: a.id, tipo: 'paq', mes: f.slice(0, 7), concepto: 'Paquete de ' + a.clases + ' clases', monto: cuota(a), vence: f, clases: a.clases, usos: [] });
+}
+
+VISTAS.form = function () {
+  var a = arg ? alumno(arg) : null, x = a || { nombre: '', acud: '', tel: '', grupo: '', plan: 'mensual', precio: null, beca: 0, desc: 0, dia: 5, clases: 8, desde: hoy().slice(0, 7), activo: true };
+  var nombre = h('input', { value: x.nombre, maxlength: 80 }), acud = h('input', { value: x.acud, maxlength: 80 }), tel = h('input', { value: x.tel, inputmode: 'tel', maxlength: 24 }), grupo = h('input', { value: x.grupo, maxlength: 40 });
+  var plan = opciones([['mensual', 'Cuota mensual'], ['paquete', 'Paquete de clases']], x.plan), precio = entradaDinero(x.precio), beca = h('input', { type: 'number', min: 0, max: 100, value: x.beca }), desc = entradaDinero(x.desc || null);
+  var dia = h('input', { type: 'number', min: 1, max: 31, value: x.dia }), desde = h('input', { type: 'month', value: x.desde }), clases = h('input', { type: 'number', min: 1, max: 500, value: x.clases });
+  var antes = entradaDinero(null), mesActual = h('input', { type: 'checkbox' }), activo = h('input', { type: 'checkbox' });
+  activo.checked = x.activo;
+  var soloMes = h('div', { 'class': 'fila' }, campo('Día de vencimiento', dia), campo('Primer mes a cobrar', desde));
+  var soloPaq = campo('Clases por paquete', clases);
+  function alternar() { soloMes.hidden = plan.value !== 'mensual'; soloPaq.hidden = plan.value !== 'paquete'; }
+  plan.addEventListener('change', alternar); alternar();
+  var form = h('form', { novalidate: true, onsubmit: function (ev) {
+    ev.preventDefault();
+    var p = centavos(precio.i.value), d = desc.i.value ? centavos(desc.i.value) : 0, ant = antes.i.value ? centavos(antes.i.value) : 0, b = Number(beca.value || 0);
+    if (!nombre.value.trim()) return decir('Falta el nombre.', true);
+    if (isNaN(p) || isNaN(d) || isNaN(ant)) return decir('Revisa los montos: usa solo números.', true);
+    if (!(b >= 0 && b <= 100)) return decir('La beca va de 0 a 100 %.', true);
+    if (plan.value === 'mensual' && !(+dia.value >= 1 && +dia.value <= 31 && /^\d{4}-\d{2}$/.test(desde.value))) return decir('Revisa el día (1 a 31) y el primer mes (AAAA-MM).', true);
+    if (plan.value === 'paquete' && !(+clases.value >= 1)) return decir('El paquete necesita al menos una clase.', true);
+    var n = a || { id: S.seqA++ }, reingreso = !!a && !a.activo && activo.checked;
+    n.cod = n.cod || 'A' + ('00' + n.id).slice(-3);
+    Object.assign(n, { nombre: nombre.value.trim(), acud: acud.value.trim(), tel: tel.value.trim(), grupo: grupo.value.trim(), plan: plan.value, precio: p, beca: b, desc: d, dia: Math.round(+dia.value) || 5, clases: Math.round(+clases.value) || 8, desde: desde.value || hoy().slice(0, 7), activo: activo.checked });
+    if (reingreso && n.desde < hoy().slice(0, 7)) n.desde = hoy().slice(0, 7);
+    if (!a) {
+      S.alumnos.push(n);
+      if (ant > 0) S.cargos.push({ id: S.seqC++, al: n.id, tipo: 'extra', mes: hoy().slice(0, 7), concepto: 'Saldo anterior', monto: ant, vence: venceAnterior(hoy(), n.plan === 'mensual' ? n.desde : '') });
+      if (n.plan === 'paquete') nuevoPaquete(n, hoy());
+    } else if (mesActual.checked) {
+      S.cargos.forEach(function (c) { if (c.al === n.id && c.tipo === 'mes' && c.mes === hoy().slice(0, 7)) { c.monto = cuota(n); c.vence = vencimiento(c.mes, n.dia); } });
+    }
+    generar(S, hoy()); guardar(); ir('detalle', n.id); decir('Guardado.');
+  } },
+    h('h3', {}, a ? 'Editar alumno' : 'Nuevo alumno'),
+    campo('Nombre del alumno', nombre),
+    h('div', { 'class': 'fila' }, campo('Quién paga (opcional)', acud), campo('WhatsApp', tel), campo('Grupo (opcional)', grupo)),
+    h('div', { 'class': 'fila' }, campo('Forma de cobro', plan), campo('Precio', precio.i, precio.p)),
+    h('div', { 'class': 'fila' }, campo('Beca (%)', beca), campo('Descuento fijo', desc.i, desc.p)),
+    soloMes, soloPaq,
+    a ? h('div', {}, h('label', {}, mesActual, ' Aplicar el precio y día nuevos también al mes actual'), h('label', {}, activo, ' Activo (sin marcar: ya no se le crean cuotas)'))
+      : campo('Deuda que ya traía (opcional)', antes.i, antes.p),
+    h('div', { 'class': 'botones' }, h('button', { 'class': 'btn', type: 'submit' }, 'Guardar'), boton('Cancelar', function () { ir(a ? 'detalle' : 'alumnos', a && a.id); }, 'btn btn-secundario')));
+  return form;
+};
+
+function registrarPago(E, al, monto, f, metodo, nota) {
+  var antes = cuenta(E, al, f);
+  var p = { n: E.recibo, al: al, fecha: f, monto: monto, metodo: metodo, nota: nota };
+  E.pagos.push(p); E.recibo++;
+  var despues = cuenta(E, al, f), previo = {};
+  antes.lineas.forEach(function (l) { previo[l.c.id] = l.pagado; });
+  p.detalle = [];
+  despues.lineas.forEach(function (l) { var d = l.pagado - (previo[l.c.id] || 0); if (d > 0) p.detalle.push([concepto(l.c) + (l.debe ? ' (abono)' : ''), d]); });
+  p.favor = despues.favor - antes.favor; p.saldo = despues.saldo; p.aFavor = despues.favor;
+  return p;
+}
+
+VISTAS.cobro = function () {
+  var a = alumno(arg), k = cuenta(S, a.id, hoy());
+  var monto = entradaDinero(k.vencido || k.saldo || cuota(a)), f = h('input', { type: 'date', value: hoy() }), met = opciones([['Efectivo', 'Efectivo'], ['Transferencia', 'Transferencia'], ['Tarjeta', 'Tarjeta'], ['Billetera o app', 'Billetera o app'], ['Otro', 'Otro']], 'Efectivo'), nota = h('input', { maxlength: 100 });
+  return h('form', { novalidate: true, onsubmit: function (ev) {
+    ev.preventDefault();
+    var m = centavos(monto.i.value);
+    if (!(m > 0)) return decir('Escribe un monto mayor que cero.', true);
+    if (!f.value) return decir('Falta la fecha.', true);
+    var p = registrarPago(S, a.id, m, f.value, met.value, nota.value.trim());
+    guardar(); ir('recibo', p.n); decir('Pago registrado. Recibo N.º ' + p.n + '.');
+  } },
+    h('h3', {}, 'Cobrar a ' + a.nombre),
+    h('p', {}, 'Debe ' + dinero(k.saldo) + (k.vencido ? ' (vencido ' + dinero(k.vencido) + ')' : '') + (k.favor ? '. Tiene a favor ' + dinero(k.favor) : '') + '. Puede abonar una parte.'),
+    h('div', { 'class': 'fila' }, campo('Monto recibido', monto.i, monto.p), campo('Fecha', f), campo('Forma de pago', met)),
+    campo('Nota (opcional)', nota),
+    h('div', { 'class': 'botones' }, h('button', { 'class': 'btn', type: 'submit' }, 'Registrar y ver recibo'), boton('Cancelar', function () { ir('mora'); }, 'btn btn-secundario')));
+};
+
+function hojaRecibo(p) {
+  var a = alumno(p.al);
+  return h('div', { 'class': 'recibo' },
+    h('h3', {}, S.cfg.academia || 'Academia'), S.cfg.pie ? h('div', { 'class': 'pequeno' }, S.cfg.pie) : null,
+    h('p', {}, h('strong', {}, 'Recibo N.º ' + p.n + (p.anulado ? ' · ANULADO' : '')), h('br'), 'Fecha: ' + fecha(p.fecha), h('br'), 'Alumno: ' + a.nombre, a.acud ? [h('br'), 'Recibido de: ' + a.acud] : null),
+    h('table', {}, p.detalle.map(function (d) { return h('tr', {}, h('td', {}, d[0]), h('td', { 'class': 'num' }, dinero(d[1]))); }),
+      p.favor > 0 ? h('tr', {}, h('td', {}, 'Pago adelantado (queda a favor)'), h('td', { 'class': 'num' }, dinero(p.favor))) : null,
+      h('tr', {}, h('td', {}, h('strong', {}, 'Total recibido')), h('td', { 'class': 'num' }, h('strong', {}, dinero(p.monto))))),
+    h('div', { 'class': 'pequeno' }, 'Forma de pago: ' + p.metodo + (p.nota ? ' · ' + p.nota : ''), h('br'), p.saldo ? 'Saldo pendiente después de este pago: ' + dinero(p.saldo) : p.aFavor ? 'Saldo a favor: ' + dinero(p.aFavor) : 'Sin saldo pendiente.'),
+    h('div', { 'class': 'firma' }, 'Recibí conforme'),
+    h('p', { 'class': 'pequeno tenue', style: 'margin:10px 0 0' }, 'Control interno. No es factura ni comprobante tributario.'));
+}
+function textoRecibo(p) {
+  var a = alumno(p.al);
+  return (S.cfg.academia || 'Academia') + ' - Recibo N.º ' + p.n + (p.anulado ? ' ANULADO' : '') + NL + 'Fecha: ' + fecha(p.fecha) + NL + 'Alumno: ' + a.nombre + NL +
+    p.detalle.map(function (d) { return d[0] + ': ' + dinero(d[1]); }).concat(p.favor > 0 ? ['Adelanto: ' + dinero(p.favor)] : []).join(NL) + NL +
+    'Total recibido: ' + dinero(p.monto) + ' (' + p.metodo + ')' + NL + 'Saldo pendiente: ' + dinero(p.saldo);
+}
+function imprimir(p) {
+  var z = document.getElementById('imprimir'); z.textContent = ''; z.appendChild(hojaRecibo(p));
+  document.body.classList.add('p-recibo'); window.print();
+}
+window.addEventListener('afterprint', function () { document.body.classList.remove('p-recibo'); });
+
+VISTAS.recibo = function () {
+  var p = S.pagos.filter(function (x) { return x.n === arg; })[0];
+  return h('div', {}, hojaRecibo(p), h('div', { 'class': 'botones' },
+    boton('Imprimir o guardar PDF', function () { imprimir(p); }, 'mini fuerte'), enlaceWA(alumno(p.al), textoRecibo(p)), boton('Copiar texto', function () { copiar(textoRecibo(p)); }),
+    p.anulado ? null : boton('Anular', function () {
+      if (!confirm('¿Anular el recibo N.º ' + p.n + '? El número no se reutiliza y la deuda vuelve.')) return;
+      p.anulado = true; guardar(); pintar(); decir('Recibo anulado.');
+    }),
+    boton('Volver', function () { ir('recibos'); })));
+};
+
+VISTAS.recibos = function () {
+  if (!S.pagos.length) return h('p', { 'class': 'tenue' }, 'Aún no hay pagos registrados. Usa «Cobrar» en un alumno.');
+  var l = S.pagos.slice().sort(function (x, y) { return y.n - x.n; });
+  return h('div', {}, l.slice(0, 200).map(function (p) {
+    return h('div', { 'class': 'ficha' }, h('div', { 'class': 'cab' }, h('span', { 'class': p.anulado ? 'tachado' : '' }, h('strong', {}, 'N.º ' + p.n), ' · ' + alumno(p.al).nombre), h('strong', { 'class': p.anulado ? 'tachado' : '' }, dinero(p.monto))),
+      h('div', { 'class': 'botones' }, h('span', { 'class': 'pequeno tenue' }, fecha(p.fecha) + ' · ' + p.metodo + (p.anulado ? ' · anulado' : '')), boton('Ver recibo', function () { ir('recibo', p.n); })));
+  }), l.length > 200 ? h('p', { 'class': 'pequeno tenue' }, 'Se muestran los últimos 200. El respaldo en Excel los trae todos.') : null);
+};
+
+VISTAS.detalle = function () {
+  var a = alumno(arg), k = cuenta(S, a.id, hoy()), paq = paquetes(a.id);
+  var cCon = h('input', { placeholder: 'Matrícula, uniforme, recargo…', maxlength: 60 }), cMon = entradaDinero(null), cFec = h('input', { type: 'date', value: hoy() });
+  var ultimo = paq.filter(function (c) { return c.usos.length; }).pop();
+  return h('div', {}, h('h3', {}, a.nombre),
+    h('p', {}, 'Cargado ' + dinero(k.total) + ' · pagado ' + dinero(k.pagado) + ' · debe ' + dinero(k.saldo) + (k.favor ? ' · a favor ' + dinero(k.favor) : '')),
+    h('div', { 'class': 'botones' }, boton('Cobrar', function () { ir('cobro', a.id); }, 'mini fuerte'), boton('Editar', function () { ir('form', a.id); }),
+      a.plan === 'paquete' ? [boton('Marcar 1 clase', function () { marcarClase(a.id); }), ultimo ? boton('Deshacer clase', function () { ultimo.usos.pop(); guardar(); pintar(); }) : null,
+        boton('Vender otro paquete', function () { if (!confirm('¿Cargar un paquete nuevo de ' + a.clases + ' clases por ' + dinero(cuota(a)) + '?')) return; nuevoPaquete(a, hoy()); guardar(); pintar(); })] : null,
+      boton('Volver', function () { ir('alumnos'); })),
+    a.plan === 'paquete' ? h('p', {}, 'Clases disponibles: ', h('strong', {}, restantes(a.id))) : null,
+    h('div', { 'class': 'tabla-scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Concepto'), h('th', {}, 'Vence'), h('th', { 'class': 'num' }, 'Debe'), h('th', {}, '')),
+      k.lineas.slice().reverse().map(function (l) {
+        return h('tr', {}, h('td', {}, concepto(l.c) + ' · ' + dinero(l.c.monto)), h('td', {}, fecha(l.c.vence)), h('td', { 'class': 'num' }, dinero(l.debe)),
+          h('td', {}, boton('Quitar', function () {
+            if (!confirm('¿Quitar «' + concepto(l.c) + '»? Lo pagado por él pasa a otras deudas o queda a favor.')) return;
+            l.c.anulado = true; guardar(); pintar();
+          })));
+      }))),
+    h('details', {}, h('summary', {}, 'Agregar un cargo aparte'),
+      h('div', { 'class': 'fila', style: 'margin-top:10px' }, campo('Concepto', cCon), campo('Monto', cMon.i, cMon.p), campo('Vence', cFec)),
+      boton('Agregar cargo', function () {
+        var m = centavos(cMon.i.value);
+        if (!cCon.value.trim() || !(m > 0) || !cFec.value) return decir('Falta concepto, monto o fecha.', true);
+        S.cargos.push({ id: S.seqC++, al: a.id, tipo: 'extra', mes: cFec.value.slice(0, 7), concepto: cCon.value.trim(), monto: m, vence: cFec.value }); guardar(); pintar(); decir('Cargo agregado.');
+      })));
+};
+
+/* Importar alumnos desde una tabla */
+function filasAAlumnos(filas) {
+  var e = filas[0], c = { n: Tabla.columna(e, ['nombre', 'alumno', 'estudiante']), p: Tabla.columna(e, ['cuota', 'precio', 'mensualidad', 'valor', 'monto']), d: Tabla.columna(e, ['dia', 'vence', 'vencimiento']),
+    t: Tabla.columna(e, ['whatsapp', 'telefono', 'celular']), g: Tabla.columna(e, ['grupo', 'curso', 'clase']), a: Tabla.columna(e, ['acudiente', 'representante', 'quien paga', 'padre']) };
+  if (c.n < 0 || c.p < 0) return null;
+  var bien = [], mal = [];
+  filas.slice(1).forEach(function (f, i) {
+    var nom = String(f[c.n]).trim(), v = f[c.p], p = typeof v === 'number' ? Math.round(v * 100) : centavos(v), d = c.d > -1 && String(f[c.d]).trim() ? Number(f[c.d]) : 5;
+    if (!nom || isNaN(p) || !(d >= 1 && d <= 31 && d % 1 === 0)) { mal.push(i + 2); return; }
+    bien.push({ nombre: nom, precio: p, dia: d, tel: c.t > -1 ? String(f[c.t]).trim() : '', grupo: c.g > -1 ? String(f[c.g]).trim() : '', acud: c.a > -1 ? String(f[c.a]).trim() : '' });
+  });
+  return { bien: bien, mal: mal };
+}
+VISTAS.importar = function () {
+  var caja = h('div', {}), zona = h('div', {}), mes = h('input', { type: 'month', value: hoy().slice(0, 7) });
+  Tabla.entrada(zona, { pista: 'Nombre | Cuota | Día | WhatsApp | Grupo | Acudiente', boton: 'Revisar lista', alCargar: function (filas) {
+    var r = filasAAlumnos(filas); caja.textContent = '';
+    if (!r) { caja.appendChild(h('p', { 'class': 'mal' }, 'Necesito al menos las columnas «Nombre» y «Cuota», con esos títulos en la primera fila.')); return; }
+    if (r.mal.length) caja.appendChild(h('p', { 'class': 'mal' }, 'No se importan las filas ' + r.mal.slice(0, 15).join(', ') + ': falta nombre, o la cuota o el día no se entienden.'));
+    var t = h('div', {}); caja.appendChild(t);
+    Tabla.pintar(t, [['Nombre', 'Cuota leída', 'Día', 'WhatsApp', 'Grupo']].concat(r.bien.map(function (x) { return [x.nombre, dinero(x.precio), String(x.dia), x.tel, x.grupo]; })), { max: 30 });
+    if (r.bien.length) caja.appendChild(h('div', { 'class': 'botones' }, boton('Importar alumnos (' + r.bien.length + ')', function () {
+      if (!/^\d{4}-\d{2}$/.test(mes.value)) return decir('Revisa el primer mes a cobrar.', true);
+      r.bien.forEach(function (x) { var id = S.seqA++; S.alumnos.push(Object.assign({ id: id, cod: 'A' + ('00' + id).slice(-3), plan: 'mensual', beca: 0, desc: 0, clases: 8, desde: mes.value, activo: true }, x)); });
+      generar(S, hoy()); guardar(); ir('alumnos'); decir('Alumnos importados: ' + r.bien.length + '.');
+    }, 'btn')));
+  } });
+  return h('div', {}, h('h3', {}, 'Importar alumnos'), h('p', { 'class': 'pequeno' }, 'Copia desde tu hoja de cálculo con títulos. Obligatorias: Nombre y Cuota. Opcionales: Día, WhatsApp, Grupo, Acudiente.'),
+    campo('Primer mes a cobrar', mes), zona, caja);
+};
+
+/* Respaldo */
+function hojasRespaldo(E) {
+  var cod = {}; E.alumnos.forEach(function (a) { cod[a.id] = a.cod; });
+  var al = [['Código', 'Nombre', 'Acudiente', 'WhatsApp', 'Grupo', 'Plan', 'Precio', 'Beca %', 'Descuento', 'Día vence', 'Clases paquete', 'Estado']].concat(E.alumnos.map(function (a) {
+    return [a.cod, a.nombre, a.acud, a.tel, a.grupo, a.plan === 'mensual' ? 'Mensual' : 'Paquete', a.precio / 100, a.beca, a.desc / 100, a.dia, a.clases, a.activo ? 'Activo' : 'Baja'];
+  }));
+  var cu = [['Código', 'Periodo', 'Concepto', 'Monto', 'Vence']].concat(E.cargos.filter(function (c) { return !c.anulado; }).sort(orden).map(function (c) { return [cod[c.al], c.mes + '-01', c.concepto, c.monto / 100, c.vence]; }));
+  var pa = [['Fecha', 'Código', 'Monto', 'Método', 'Nota', 'Anulado', 'N.º recibo']].concat(E.pagos.map(function (p) { return [p.fecha, cod[p.al], p.monto / 100, p.metodo, p.nota, p.anulado ? 'Sí' : '', p.n]; }));
+  var json = JSON.stringify(E), trozos = [['No editar: con esta hoja se restaura']];
+  for (var i = 0; i < json.length; i += 30000) trozos.push(['|' + json.slice(i, i + 30000) + '|']);
+  return [{ nombre: 'Alumnos', filas: al }, { nombre: 'Cuotas', filas: cu }, { nombre: 'Pagos', filas: pa }, { nombre: 'Respaldo', filas: trozos, anchos: [60] }];
+}
+function leerRespaldo(hojas) {
+  var r = hojas.filter(function (x) { return x.nombre === 'Respaldo'; })[0];
+  if (!r) return null;
+  try { var o = JSON.parse(r.filas.slice(1).map(function (f) { return String(f[0]).slice(1, -1); }).join('')); return valido(o) ? o : null; } catch (e) { return null; }
+}
+function descargarRespaldo() {
+  if (demo) return decir('Estás en el ejemplo: sal de él para respaldar tus datos.', true);
+  var antes = S.respaldo; S.respaldo = hoy();
+  try { Tabla.descargarXLSX('respaldo-academia-' + hoy() + '.xlsx', hojasRespaldo(S)); } catch (e) { S.respaldo = antes; return decir('No pude crear el archivo.', true); }
+  guardar(); pintar(); decir('Respaldo descargado. Guárdalo fuera de este equipo (memoria USB o tu nube).');
+}
+
+VISTAS.ajustes = function () {
+  var c = S.cfg, ac = h('input', { value: c.academia, maxlength: 60 }), pie = h('input', { value: c.pie, maxlength: 120, placeholder: 'Dirección, teléfono, identificación…' }), mon = h('input', { value: c.moneda, maxlength: 5 }),
+    pais = h('input', { value: c.pais, inputmode: 'numeric', maxlength: 4, placeholder: '593, 52, 57, 51, 34…' }), fmt = opciones([['punto', '1,234.50'], ['coma', '1.234,50']], c.formato),
+    num = h('input', { type: 'number', min: 1, value: S.recibo }), pl = h('textarea', { rows: 4, value: c.plantilla }), arch = h('input', { type: 'file', accept: '.xlsx' });
+  arch.addEventListener('change', function () {
+    var f = arch.files[0]; if (!f) return;
+    Tabla.leerArchivo(f).then(function (hojas) {
+      var o = leerRespaldo(hojas);
+      if (!o) return decir('Ese archivo no es un respaldo de esta página (falta la hoja «Respaldo»).', true);
+      if (S.alumnos.length && !demo && !confirm('Se reemplazarán los ' + S.alumnos.length + ' alumnos actuales por los ' + o.alumnos.length + ' del archivo. ¿Continuar?')) return;
+      demo = false; S = o; generar(S, hoy()); guardar(); ir('mora'); decir('Respaldo restaurado. Alumnos: ' + o.alumnos.length + '. Pagos: ' + o.pagos.length + '.');
+    }).catch(function () { decir('No pude leer ese archivo.', true); });
+    arch.value = '';
+  });
+  return h('div', {},
+    h('h3', {}, 'Respaldo'),
+    h('p', { 'class': 'pequeno' }, 'Último respaldo: ' + (S.respaldo ? fecha(S.respaldo) : 'nunca') + '. Restaurar lee la hoja «Respaldo»: recupera lo que tenías al descargar, no los cambios hechos a mano en Excel.'),
+    h('div', { 'class': 'botones' }, boton('Descargar respaldo en Excel', descargarRespaldo, 'mini fuerte')),
+    campo('Restaurar desde un respaldo (.xlsx)', arch),
+    h('h3', { style: 'margin-top:24px' }, 'Tu academia'),
+    campo('Nombre de la academia', ac), campo('Línea bajo el nombre en el recibo', pie),
+    h('div', { 'class': 'fila' }, campo('Símbolo de moneda', mon), campo('Código de país (WhatsApp)', pais), campo('Formato de montos', fmt), campo('Próximo N.º de recibo', num)),
+    campo('Mensaje de recordatorio', pl, h('p', { 'class': 'pequeno tenue' }, 'Palabras que se rellenan solas: {saludo} {alumno} {concepto} {monto} {vence} {academia}. En Argentina escribe cada número completo con +54 9.')),
+    h('div', { 'class': 'botones' }, boton('Guardar ajustes', function () {
+      var max = S.pagos.reduce(function (m, p) { return Math.max(m, p.n); }, 0), n = Math.round(+num.value);
+      if (!(n > max)) return decir('El próximo recibo debe ser mayor que ' + max + ' para no repetir números.', true);
+      Object.assign(S.cfg, { academia: ac.value.trim(), pie: pie.value.trim(), moneda: mon.value, pais: pais.value.replace(/\D/g, ''), formato: fmt.value, plantilla: pl.value.trim() || PLANTILLA });
+      S.recibo = n; guardar(); decir('Ajustes guardados.');
+    }, 'mini fuerte'),
+    boton('Borrar todos los datos', function () {
+      if (!confirm('Se borran alumnos, cuotas y recibos de este equipo. No se puede deshacer. ¿Borrar?')) return;
+      demo = false; S = vacio(); try { localStorage.removeItem(CLAVE); } catch (e) { sinGuardar = true; }
+      ir('mora'); decir('Datos borrados.');
+    })));
+};
+
+/* ---------- ejemplo ---------- */
+function ejemplo(corte) {
+  var E = vacio(), m = corte.slice(0, 7);
+  function mesAtras(n) { var a = +m.slice(0, 4), x = +m.slice(5) - n; while (x < 1) { x += 12; a--; } return a + '-' + dos(x); }
+  E.cfg.academia = 'Academia de ejemplo'; E.cfg.pais = '593'; E.primero = corte;
+  [['Ana Ejemplo', 'mensual', 4000, 0, 5, 1], ['Bruno Ejemplo', 'mensual', 3000, 0, 10, 1], ['Carla Ejemplo', 'mensual', 5000, 50, 5, 0],
+   ['Diego Ejemplo', 'mensual', 4000, 0, 28, 0], ['Elena Ejemplo', 'paquete', 3200, 0, 1, 0]].forEach(function (x, i) {
+    E.alumnos.push({ id: i + 1, cod: 'A00' + (i + 1), nombre: x[0], acud: i === 1 ? 'Rosa Ejemplo' : '', tel: '', grupo: i % 2 ? 'Guitarra' : 'Ballet', plan: x[1], precio: x[2], beca: x[3], desc: 0, dia: x[4], clases: 8, desde: mesAtras(x[5]), activo: true });
+  });
+  E.seqA = 6; generar(E, corte);
+  var d10 = new Date(Date.parse(corte) - 10 * 864e5).toISOString().slice(0, 10);
+  E.cargos.push({ id: E.seqC++, al: 5, tipo: 'paq', mes: d10.slice(0, 7), concepto: 'Paquete de 8 clases', monto: 3200, vence: d10, clases: 8, usos: [d10, d10] });
+  registrarPago(E, 1, 8000, corte, 'Efectivo', '');
+  registrarPago(E, 3, 1000, corte, 'Transferencia', '');
+  return E;
+}
+function ponerEjemplo() { demo = true; S = ejemplo(hoy()); ir('mora'); }
+
+/* ---------- pintado ---------- */
+function avisoRespaldo() {
+  var z = document.getElementById('aviso-resp'); z.textContent = '';
+  if (sinGuardar) z.appendChild(h('div', { 'class': 'nota mal' }, 'Este navegador no está guardando los datos. Descarga el respaldo antes de cerrar.'));
+  if (demo || !S.alumnos.length) return;
+  var ref = S.respaldo || S.primero, n = ref ? dias(ref, hoy()) : 0;
+  if (S.respaldo && n <= 7) return;
+  z.appendChild(h('div', { 'class': 'nota' }, n > 7 ? h('strong', {}, 'Hace ' + n + ' días que no haces respaldo. ') : 'Todavía no tienes respaldo. ', boton('Descargar ahora', descargarRespaldo)));
+}
+function pintar() {
+  var v = document.getElementById('vista'); v.textContent = ''; v.appendChild(VISTAS[vista]());
+  avisoRespaldo();
+  document.getElementById('aviso-demo').hidden = !demo;
+  [].forEach.call(document.querySelectorAll('.pestanas button'), function (b) { b.setAttribute('aria-selected', String(b.dataset.v === vista)); });
+}
+[].forEach.call(document.querySelectorAll('.pestanas button'), function (b) { b.addEventListener('click', function () { ir(b.dataset.v); }); });
+document.getElementById('salir-demo').addEventListener('click', function () { demo = false; S = cargar(); generar(S, hoy()); ir('mora'); });
+window.addEventListener('storage', function (e) { if (e.key === CLAVE && !demo) { S = cargar(); ir('mora'); } });
+S = cargar();
+if (generar(S, hoy())) guardar();
+pintar();
+
+window.__autoprueba = async function () {
+  var fallos = [];
+  function es(n, a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) fallos.push(n + ': ' + JSON.stringify(a)); }
+  es('febrero', vencimiento('2026-02', 31), '2026-02-28');
+  es('montos', ['1.250', '1,250', '12,50', '12.5', '1.234,56', '$ 40'].map(centavos), [125000, 125000, 1250, 1250, 123456, 4000]);
+  es('beca', cuota({ precio: 4000, beca: 25, desc: 500 }), 2500);
+  es('telefono', [telefono('099 123 4567', '593'), telefono('+54 9 11 5555-0000', '593'), telefono('0991234567', '')], ['593991234567', '5491155550000', '']);
+  var E = vacio();
+  E.alumnos.push({ id: 1, cod: 'A001', nombre: 'Prueba', acud: '', tel: '', grupo: '', plan: 'mensual', precio: 4000, beca: 0, desc: 0, dia: 5, clases: 8, desde: '2026-11', activo: true });
+  es('cuotas', generar(E, '2026-12-25'), 2);
+  es('sin duplicar', generar(E, '2026-12-25'), 0);
+  var p = registrarPago(E, 1, 5000, '2026-12-25', 'Efectivo', ''), k = cuenta(E, 1, '2026-12-25');
+  es('abono', [k.saldo, k.vencido, k.desde, k.atraso], [3000, 3000, '2026-12-05', 20]);
+  es('recibo', p.detalle, [['Mensualidad noviembre 2026', 4000], ['Mensualidad diciembre 2026 (abono)', 1000]]);
+  es('dia del vencimiento', cuenta(E, 1, '2026-12-05').vencido, 0);
+  var q = registrarPago(E, 1, 5000, '2026-12-26', 'Efectivo', '');
+  es('adelanto', [q.n, q.favor, q.saldo], [2, 2000, 0]);
+  q.anulado = true;
+  es('anulado', cuenta(E, 1, '2026-12-25').saldo, 3000);
+  E.alumnos[0].nombre = 'Ñandú "raro" <b> ' + new Array(4000).join('dato ');
+  var hojas = await Tabla.leerArchivo(new File([Tabla.crearXLSX(hojasRespaldo(E))], 'r.xlsx'));
+  es('restaurar', JSON.stringify(leerRespaldo(hojas)) === JSON.stringify(E), true);
+  es('saldo anterior', [venceAnterior('2026-12-25', '2026-10'), venceAnterior('2026-12-25', '2027-02'), venceAnterior('2026-12-25', '')], ['2026-09-30', '2026-12-24', '2026-12-24']);
+  var ej = ejemplo('2026-12-25');
+  es('ejemplo', ej.alumnos.map(function (a) { return cuenta(ej, a.id, '2026-12-25').vencido; }), [0, 6000, 1500, 0, 3200]);
+  return { ok: !fallos.length, detalle: fallos.join(' | ') || 'todos los casos' };
+};
+window.__app = { respaldo: function () { return hojasRespaldo(S); } };
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

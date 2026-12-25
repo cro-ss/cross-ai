@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conciliación bancaria online: banco contra libro en Excel</title>
+<meta name="description" content="Pega banco y libro: empareja por monto y fecha, muestra lo que falta y descarga la conciliación en Excel. Tus datos no salen del equipo.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:30px 0 6px}.hero h1{font-size:clamp(1.6rem,4vw,2.4rem)}.hero .acciones{margin-top:8px}
+#herramienta{padding-top:14px}.columnas{margin-top:12px}.check{font-weight:400;display:flex;gap:8px;align-items:center;margin:8px 0}
+.dos>*{min-width:0}.tarjeta{margin-bottom:18px}
+.mini{font:inherit;font-size:.82rem;padding:4px 12px;border-radius:999px;border:1.5px solid var(--linea);background:var(--papel);cursor:pointer;margin-top:4px}
+.pista{border-top:1px solid var(--linea);padding:10px 0}
+#salida td select{min-width:190px;padding:5px 8px;font-size:.85rem}#salida td .pequeno{min-width:220px}
+#salida>h3{margin-top:28px}
+@media print{.hero,#entradas,#info,[data-venta],#salida .acciones,.mini,#salida td input,#emparejados{display:none!important}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/conciliacion-bancaria/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Conciliación bancaria online: banco contra libro en Excel">
+<meta property="og:description" content="Pega banco y libro: empareja por monto y fecha, muestra lo que falta y descarga la conciliación en Excel. Tus datos no salen del equipo.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/conciliacion-bancaria/">
+</head>
+<body>
+<header class="hero"><div class="contenedor">
+<h1>Conciliación bancaria: tu banco contra tu libro</h1>
+<p class="bajada">Pega los dos movimientos. Se emparejan solos y ves qué falta, qué está repetido y por qué no coincide el saldo. Tus datos no salen de este equipo.</p>
+<div class="acciones"><button class="btn" type="button" id="ejemplo">Ver un ejemplo completo</button></div>
+</div></header>
+
+<main>
+<section id="herramienta"><div class="contenedor">
+<div id="entradas">
+<div class="dos">
+<div class="tarjeta"><h2>1. Banco</h2><p class="pequeno tenue">Del estado de cuenta. El <strong>crédito</strong> o abono es dinero que entra.</p><div id="in-banco"></div><div id="map-banco"></div></div>
+<div class="tarjeta"><h2>2. Libro</h2><p class="pequeno tenue">Tu libro o auxiliar de bancos. El <strong>debe</strong> es dinero que entra. Incluye lo que quedó pendiente de meses anteriores, con su fecha original.</p><div id="in-libro"></div><div id="map-libro"></div></div>
+</div>
+<div class="tarjeta">
+<h2>3. Saldos y conciliar</h2>
+<div class="fila">
+<div class="campo"><label for="finB">Saldo final del banco</label><input id="finB" inputmode="decimal" placeholder="6.873,85"></div>
+<div class="campo"><label for="finL">Saldo final del libro</label><input id="finL" inputmode="decimal" placeholder="7.131,00"></div>
+<div class="campo"><label for="iniB">Saldo inicial banco (opcional)</label><input id="iniB" inputmode="decimal"></div>
+<div class="campo"><label for="iniL">Saldo inicial libro (opcional)</label><input id="iniL" inputmode="decimal"></div>
+</div>
+<div class="fila">
+<div class="campo"><label for="empresa">Empresa (para el Excel)</label><input id="empresa" autocomplete="off"></div>
+<div class="campo"><label for="cuenta">Banco y cuenta</label><input id="cuenta" autocomplete="off"></div>
+<div class="campo"><label for="corte">Fecha de corte</label><input id="corte" type="date"></div>
+</div>
+<details><summary>Ajustes del emparejamiento</summary>
+<div class="fila columnas">
+<div class="campo"><label for="tol">Días de diferencia permitidos</label><input id="tol" type="number" min="0" max="60" value="3"></div>
+<div class="campo"><label for="tolch">Días para que se cobre un cheque</label><input id="tolch" type="number" min="0" max="400" value="60"></div>
+</div>
+<label class="check"><input type="checkbox" id="agrupar" checked> Buscar un depósito o pago que sume varios (hasta 6)</label>
+</details>
+<div class="acciones"><button class="btn" type="button" id="conciliar">Conciliar</button></div>
+<p id="estado" class="mal" role="status"></p>
+<details><summary>Guardar, respaldar o borrar</summary>
+<label class="check"><input type="checkbox" id="recordar"> Recordar este trabajo en este navegador (no lo marques en un equipo compartido)</label>
+<div class="acciones"><button class="btn btn-secundario" type="button" id="respaldo">Descargar respaldo</button>
+<label class="btn btn-secundario">Restaurar respaldo<input type="file" id="restaurar" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+<button class="btn btn-secundario" type="button" id="borrar">Borrar todo</button></div>
+</details>
+</div>
+</div>
+<div id="salida" hidden></div>
+</div></section>
+
+<div id="info">
+<section><div class="estrecho">
+<h2>Cómo hacer una conciliación bancaria paso a paso en Excel</h2>
+<ol>
+<li>Descarga el movimiento del mes desde tu banco, en Excel o CSV.</li>
+<li>Saca el auxiliar de bancos de tu libro o sistema contable, del mismo período.</li>
+<li>Añade al libro los cheques y depósitos que quedaron pendientes el mes anterior.</li>
+<li>Pega los dos aquí y revisa las columnas detectadas y los totales «Entra» y «Sale».</li>
+<li>Escribe los dos saldos finales y pulsa «Conciliar».</li>
+<li>Revisa los puntos marcados. Clasifica cada partida pendiente.</li>
+<li>Descarga el Excel, firma, y registra en el libro las notas de débito y crédito.</li>
+</ol>
+<h2>El formato de conciliación bancaria: dos saldos</h2>
+<div class="tabla-scroll"><table>
+<tr><th>Lado del banco</th><th>Lado del libro</th></tr>
+<tr><td>Saldo del estado de cuenta</td><td>Saldo del libro</td></tr>
+<tr><td>+ Depósitos en tránsito</td><td>+ Notas de crédito no registradas</td></tr>
+<tr><td>− Cheques y pagos en tránsito</td><td>− Notas de débito no registradas</td></tr>
+<tr><td>± Errores del banco</td><td>± Errores del libro</td></tr>
+<tr><td><strong>= Saldo conciliado</strong></td><td><strong>= Saldo conciliado (igual al anterior)</strong></td></tr>
+</table></div>
+<p class="pequeno tenue">Es un formato de uso común. La forma, las firmas y los plazos que te exija tu empresa o entidad pueden ser distintos: verifica la norma vigente que te aplique.</p>
+
+<h2>Cómo empareja la herramienta</h2>
+<ol>
+<li><strong>Mismo número de documento y mismo monto</strong> (3 cifras o más, hasta 180 días).</li>
+<li><strong>Mismo monto y fechas cercanas.</strong> El banco puede registrar hasta los días que indiques antes o después. Si es un cheque, puede tardar más.</li>
+<li><strong>Uno contra varios.</strong> Un depósito que sume de 2 a 6 cobros, o al revés. Si hay más de una combinación, lo avisa.</li>
+<li><strong>Repetidos:</strong> mismo monto y mismo documento, o mismo día y misma descripción.</li>
+<li><strong>Pistas:</strong> dígitos invertidos, entrada registrada como salida, mismo documento con otro monto.</li>
+</ol>
+
+<h2>Límites</h2>
+<ul class="limpia no">
+<li>No lee estados de cuenta en PDF ni en foto. Necesita Excel, CSV o texto pegado.</li>
+<li>Las fechas van como día/mes/año o año-mes-día. No entiende «05 ene».</li>
+<li>Una cuenta y una moneda a la vez. Hasta 5.000 movimientos por lado.</li>
+<li>No arrastra pendientes de un mes a otro: los pegas tú en el libro.</li>
+<li>Un emparejamiento por monto puede equivocarse cuando hay valores repetidos. Revisa antes de firmar.</li>
+<li>No reemplaza tu criterio contable ni registra asientos.</li>
+</ul>
+
+<h2>Preguntas frecuentes</h2>
+<details><summary>¿Sirve como plantilla de conciliación bancaria en Excel?</summary><p>Sí para un mes: descargas un .xlsx con el formato de dos saldos, sumas con fórmulas, el detalle de cada partida y el espacio de firmas.</p></details>
+<details><summary>¿Cómo conciliar banco y libro si un depósito junta varias facturas?</summary><p>Deja activa la opción de sumar varios. Si no lo encuentra, marca las partidas y usa «Emparejar a mano lo marcado». Solo une cuando las sumas son iguales.</p></details>
+<details><summary>Los saldos cuadran pero hay partidas raras, ¿por qué?</summary><p>Un registro doble queda como «pago en tránsito» y la suma sigue cuadrando. Por eso la herramienta lo marca: cuadrar no significa que todo esté bien.</p></details>
+<details><summary>¿Se suben mis datos?</summary><p>No. La página hace todo en tu navegador y no envía tus movimientos. Solo se guardan si marcas «Recordar» o descargas un respaldo.</p></details>
+<details><summary>¿Funciona en el celular?</summary><p>La página se adapta a la pantalla, pero no se ha probado en teléfonos reales. Para pegar tablas es más cómodo un computador.</p></details>
+<p><a data-par href="#">¿Prefieres que te dejen la conciliación automatizada en tu propio Excel? Mira el servicio.</a></p>
+</div></section>
+</div>
+</main>
+
+
+
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="ejemplo.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

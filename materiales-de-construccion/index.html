@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de materiales por ambiente: una sola lista</title>
+<meta name="description" content="Suma varios cuartos, descuenta puertas y ventanas y obtén una lista de compra de materiales con cada fórmula a la vista.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 28px 0 8px; } .hero h1 { font-size: clamp(1.6rem, 4.5vw, 2.4rem); }
+  .ambiente { margin-bottom: 16px; }
+  .cabeza { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .cabeza .etiqueta { margin: 0; } .cabeza .nombre { flex: 1 1 150px; width: auto; font-weight: 650; }
+  .medidas, .vano { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-items: end; }
+  .vano { grid-template-columns: repeat(4, 1fr) auto; border-top: 1px dashed var(--linea); padding-top: 8px; }
+  .vano label { font-size: .78rem; } .vano .mini { margin-bottom: 18px; justify-self: start; }
+  #comprar .tabla-scroll { font-size: .84rem; } #comprar th, #comprar td { padding: 7px 5px; }
+  .marcas { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 12px; }
+  .marca { font-weight: 500; margin: 0; padding: 4px 0; }
+  .mini { font: inherit; font-size: .85rem; background: none; border: 1.5px solid var(--linea); border-radius: 999px; padding: 6px 13px; cursor: pointer; color: inherit; }
+  .botones { display: flex; flex-wrap: wrap; gap: 8px; }
+  #lista-tabla input { min-width: 74px; max-width: 110px; padding: 6px 8px; text-align: right; }
+  #lista-tabla th, #lista-tabla td { padding: 8px 6px; }
+  .cant { font-size: 1.35rem; font-weight: 750; }
+  .formulas { font-size: .86rem; padding-left: 18px; overflow-wrap: anywhere; }
+  .enlace { display: inline-block; cursor: pointer; margin: 0; }
+  @media (max-width: 600px) { .vano { grid-template-columns: 1fr 1fr; } #lista-tabla { font-size: .82rem; } .ambiente { padding: 14px; } }
+  @media print { .solo-pantalla, .col-precio input { border: 0; } .solo-pantalla { display: none !important; } details { border: 0; } #lista-tabla input::placeholder { color: transparent; } }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/materiales-de-construccion/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Calculadora de materiales por ambiente: una sola lista">
+<meta property="og:description" content="Suma varios cuartos, descuenta puertas y ventanas y obtén una lista de compra de materiales con cada fórmula a la vista.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/materiales-de-construccion/">
+</head>
+<body>
+<main>
+<div class="estrecho hero solo-pantalla">
+  <h1>Materiales de varios cuartos en una sola lista de compra</h1>
+  <p class="bajada">Escribe las medidas. Sale bloque, cemento, arena, ripio, cerámica y pintura, redondeado a sacos, cajas y galones.</p>
+  <div class="acciones">
+    <button class="btn" type="button" id="ejemplo">Probar con un ejemplo</button>
+    <a class="btn btn-secundario" href="#proyecto">Poner mis medidas</a>
+  </div>
+</div>
+
+<section class="estrecho solo-pantalla" id="proyecto">
+  <h2>1. Tus ambientes</h2>
+  <div class="campo"><label>Nombre de la obra (opcional)<input type="text" id="nombre-proyecto" autocomplete="off"></label></div>
+  <p class="pequeno tenue">Medidas interiores, en metros. La coma y el punto son decimales: 3,5 es tres metros y medio. Se guarda solo en este equipo.</p>
+  <div id="ambientes"></div>
+  <div class="botones">
+    <button type="button" class="btn btn-secundario" id="mas-cuarto">+ Cuarto</button>
+    <button type="button" class="btn btn-secundario" id="mas-muro">+ Muro suelto</button>
+    <button type="button" class="btn btn-secundario" id="mas-superficie">+ Piso o losa</button>
+  </div>
+  <details style="margin-top:14px">
+    <summary>Cambiar medida del bloque, sacos, cajas, dosificación y desperdicio</summary>
+    <p>Son valores de referencia. Cambia lo que diga tu envase, tu proveedor o tu plano.</p>
+    <div id="ajustes"></div>
+    <button type="button" class="mini" id="restablecer">Volver a los valores iniciales</button>
+  </details>
+</section>
+
+<section class="estrecho" id="lista">
+  <h2>2. Lista de compra</h2>
+  <p class="mal pequeno" id="avisos"></p>
+  <div class="tabla-scroll">
+    <table id="lista-tabla">
+      <thead><tr><th>Material</th><th class="num">Comprar</th><th class="num col-precio">Precio c/u</th><th class="num col-precio">Subtotal</th></tr></thead>
+      <tbody id="lista-cuerpo"></tbody>
+    </table>
+  </div>
+  <p class="resultado" id="total"></p>
+  <p class="pequeno tenue" id="total-nota"></p>
+  <p class="pequeno mal solo-pantalla" id="raros"></p>
+  <div class="botones solo-pantalla">
+    <button type="button" class="btn" id="imprimir">Imprimir o guardar PDF</button>
+    <button type="button" class="btn btn-secundario" id="copiar">Copiar para el proveedor</button>
+    <button type="button" class="btn btn-secundario" id="whatsapp">Enviar por WhatsApp</button>
+    <button type="button" class="btn btn-secundario" id="xlsx">Descargar en Excel</button>
+  </div>
+  <p class="pequeno solo-pantalla" id="estado" role="status"></p>
+  <textarea id="texto-copia" rows="8" hidden aria-label="Lista para copiar"></textarea>
+  <div class="botones solo-pantalla">
+    <button type="button" class="mini" id="respaldo">Descargar respaldo</button>
+    <label class="mini enlace">Restaurar respaldo <input type="file" id="restaurar" accept=".json,application/json" hidden></label>
+    <button type="button" class="mini" id="vaciar">Vaciar proyecto</button>
+  </div>
+</section>
+
+<section class="estrecho">
+  <details id="detalle"><summary>Ver la fórmula de cada cantidad</summary><div id="formulas"></div></details>
+</section>
+
+<section class="estrecho solo-pantalla">
+  <h2>Cómo se calcula</h2>
+  <ul>
+    <li><strong>Paredes de un cuarto:</strong> largo en el eje = 2 × (largo + ancho) + 4 × espesor, menos lo compartido. Área = largo × alto − puertas y ventanas.</li>
+    <li><strong>Bloques por m²</strong> = 1 ÷ ((largo del bloque + junta) × (alto + junta)).</li>
+    <li><strong>Mortero de pega</strong> = área × espesor × la parte que ocupan las juntas.</li>
+    <li><strong>Cemento</strong> = volumen × factor seco ÷ suma de partes × 1440 kg/m³. La arena y el ripio salen de sus partes.</li>
+    <li><strong>Losa alivianada</strong> = hormigón por m² según casetón y nervio, más sus bloques.</li>
+    <li><strong>Cerámica</strong> = área + desperdicio, en cajas. <strong>Pintura</strong> = área × manos ÷ rendimiento.</li>
+    <li><strong>Redondeo:</strong> primero se suman todos los ambientes y al final se sube a la unidad entera de compra.</li>
+  </ul>
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No calcula acero, cimientos, columnas, vigas ni encofrado.</li>
+    <li>No incluye instalaciones, puertas, ventanas, empaste, sellador ni cubierta liviana.</li>
+    <li>Supone cuartos rectangulares con paredes de alto parejo.</li>
+    <li>No es diseño estructural. Una losa o un muro que carga los define un profesional.</li>
+  </ul>
+  <p class="nota">Información general. Las dosificaciones iniciales son de referencia: verifica la norma vigente en tu país y lo que pida tu plano.</p>
+
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Cuántos bloques por m² se necesitan?</summary><p>Con bloque de 40 × 20 cm y junta de 1,5 cm salen 11,21 bloques por m², sin desperdicio. Con 5 % de desperdicio, 11,77. Cambia la medida en los ajustes si tu bloque o ladrillo es otro.</p></details>
+  <details><summary>¿Cuánto cemento para una losa?</summary><p>Ejemplo: losa maciza de 3 × 4 m y 12 cm, mezcla 1:2:3, factor 1,52 y 5 % de desperdicio. Volumen 1,512 m³. Cemento 551,6 kg, es decir 12 sacos de 50 kg. El espesor y la mezcla los debe dar el diseño.</p></details>
+  <details><summary>¿Sirve como calculadora de materiales de construcción para una casa completa?</summary><p>Sirve para la obra gris liviana y los acabados de varios cuartos: paredes, enlucido, pisos, losa y pintura. Cimientos, estructura y acero quedan fuera.</p></details>
+  <details><summary>¿Cómo evito contar dos veces la pared entre dos cuartos?</summary><p>En el segundo cuarto escribe los metros de esa pared en «Metros de pared ya contados en otro cuarto». Se restan de los bloques y de la cara exterior. Si esa pared tiene una puerta que ya anotaste en el otro cuarto, no la repitas: se descontaría dos veces de los bloques.</p></details>
+  <p><a data-par>¿Tienes planos y no quieres medir? Pide el cómputo de tu obra en Excel desde tus planos.</a></p>
+</section>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script>
+  window.addEventListener('beforeprint', function () { var d = document.getElementById('detalle'); d.dataset.antes = d.open ? '1' : ''; d.open = true; });
+  window.addEventListener('afterprint', function () { var d = document.getElementById('detalle'); d.open = !!d.dataset.antes; });
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

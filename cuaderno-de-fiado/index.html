@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuaderno de fiado: quién debe, cuánto y desde cuándo</title>
+<meta name="description" content="Anote fiados y abonos sin crear cuenta, vea quién debe desde cuándo y guarde todo en Excel.">
+<meta name="theme-color" content="#d9642a">
+<link rel="stylesheet" href="../comun/estilo.css">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<style>
+  [hidden]{display:none!important}
+  .arriba{padding:22px 0 10px} .arriba h1{font-size:clamp(1.6rem,4vw,2.3rem);margin-bottom:6px}
+  #cuaderno{padding:10px 0 30px}
+  .cifras{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;margin-bottom:14px}
+  .cifras div{background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:10px 12px;min-width:0}
+  .cifras span{display:block;font-size:.76rem;color:var(--gris)} .cifras strong{font-size:1.25rem;overflow-wrap:anywhere}
+  .tipo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .tipo label{border:1.5px solid var(--linea);border-radius:10px;padding:10px;text-align:center;margin:0;cursor:pointer}
+  .tipo label:has(:checked){border-color:var(--naranja);background:var(--naranja-suave)}
+  .campo p{margin:4px 0 0} .campo p:empty{display:none}
+  #formulario .fila{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start} #formulario .fila .campo{align-self:start}
+  #formulario input[type=date]{padding-inline:6px;font-size:.92rem;min-height:47px}
+  #formulario{scroll-margin-top:10px} #anotar{width:100%}
+  .cli{background:var(--papel);border:1px solid var(--linea);border-left:5px solid var(--naranja);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+  .cli.ambar{border-left-color:#c98a00}.cli.rojo{border-left-color:var(--rojo)}.cli.cero{border-left-color:var(--verde);opacity:.85}
+  .cli-cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start} .cli-cab>div:first-child{min-width:0;overflow-wrap:anywhere}
+  .cli h3{margin:0} .cli p{margin:2px 0 8px} .saldo{font-weight:750;font-size:1.25rem;white-space:nowrap}
+  .cli-botones{display:flex;flex-wrap:wrap;gap:6px}
+  .mini{font:inherit;font-size:.88rem;background:var(--crema);border:1px solid var(--linea);border-radius:999px;padding:7px 13px;cursor:pointer;color:var(--tinta)}
+  .historial{list-style:none;padding:0;margin:10px 0}
+  .historial li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--linea);padding:7px 0;font-size:.9rem}
+  .historial span{flex:1;min-width:0;overflow-wrap:anywhere} .historial strong{white-space:nowrap}
+  #aviso{position:sticky;bottom:8px;z-index:5;background:var(--tinta);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;margin:10px 0}
+  .banda{margin-bottom:12px}
+  .archivo{position:relative;cursor:pointer;margin:0} .archivo input{position:absolute;width:1px;height:1px;opacity:0}
+  .archivo:focus-within{outline:3px solid var(--naranja-suave)}
+  dialog#rec{border:0;border-radius:var(--radio);padding:20px;width:min(460px,94vw)}
+  dialog#rec::backdrop{background:rgba(43,42,39,.45)}
+  dialog#rec details{margin-top:10px}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/cuaderno-de-fiado/">
+<meta property="og:title" content="Cuaderno de fiado: quién debe, cuánto y desde cuándo">
+<meta property="og:description" content="Anote fiados y abonos sin crear cuenta, vea quién debe desde cuándo y guarde todo en Excel.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/cuaderno-de-fiado/">
+</head>
+<body>
+<main>
+<div class="estrecho arriba">
+  <h1>Cuaderno de fiado: quién debe, cuánto y desde cuándo</h1>
+  <p class="tenue">Gratis y sin crear cuenta. Lo que anota se guarda en este teléfono. <button type="button" class="mini" id="ver-ejemplo">Ver un ejemplo</button></p>
+</div>
+
+<section id="cuaderno" class="estrecho">
+  <p class="nota banda" id="memoria" role="alert" hidden></p>
+  <div class="nota banda" id="ejemplo-banda" hidden>Está viendo un <strong>ejemplo con datos inventados</strong>. Nada de esto se guarda. <button type="button" class="mini" id="salir-ejemplo">Volver a mi cuaderno</button></div>
+  <div class="nota banda" id="pedir" hidden><strong>Toca guardar un respaldo.</strong> Si el teléfono se pierde o se borran los datos del navegador, el cuaderno se pierde con ellos. <button type="button" class="mini" id="exportar2">Guardar respaldo en Excel</button></div>
+
+  <div class="cifras" aria-live="polite">
+    <div><span>Le deben en total</span><strong id="total">0</strong></div>
+    <div><span>Personas</span><strong id="cuantos">0</strong></div>
+    <div><span>La más antigua</span><strong id="viejo">—</strong></div>
+  </div>
+
+  <form class="tarjeta" id="formulario" autocomplete="off" novalidate>
+    <div class="tipo" role="radiogroup" aria-label="Qué va a anotar">
+      <label><input type="radio" name="tipo" id="t-fiado" checked> Fiado (se llevó)</label>
+      <label><input type="radio" name="tipo" id="t-abono"> Abono (pagó)</label>
+    </div>
+    <div class="campo"><label for="cliente">Cliente</label><input id="cliente" list="nombres" maxlength="60" placeholder="Nombre o apodo"><datalist id="nombres"></datalist><p class="pequeno tenue" id="pista-cliente"></p></div>
+    <div class="fila">
+      <div class="campo"><label for="monto">Monto</label><input id="monto" inputmode="decimal" placeholder="2,50" maxlength="16"><p class="pequeno tenue" id="pista-monto"></p></div>
+      <div class="campo"><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
+    </div>
+    <div class="campo"><label for="nota">Qué llevó (opcional)</label><input id="nota" maxlength="80"></div>
+    <button class="btn" type="submit" id="anotar">Anotar fiado</button>
+  </form>
+
+  <div id="aviso" role="status" hidden></div>
+
+  <h2 style="margin-top:24px">Quién le debe</h2>
+  <div class="fila">
+    <div class="campo"><label for="buscar">Buscar</label><input id="buscar" type="search" placeholder="Nombre"></div>
+    <div class="campo"><label for="orden">Ordenar por</label><select id="orden"><option value="antiguedad">Deuda más antigua</option><option value="saldo">Mayor saldo</option><option value="nombre">Nombre</option></select></div>
+  </div>
+  <div id="lista"></div>
+
+  <div class="tarjeta" style="margin-top:18px">
+    <h3>Respaldo en Excel</h3>
+    <p class="pequeno" id="ultimo"></p>
+    <div class="acciones" style="margin-top:8px">
+      <button type="button" class="btn" id="exportar">Guardar respaldo (.xlsx)</button>
+      <label class="btn btn-secundario archivo">Cargar un respaldo<input type="file" id="archivo" accept=".xlsx,.xlsm,.csv"></label>
+    </div>
+    <p class="pequeno tenue" style="margin-top:12px">Para cambiar de teléfono: guarde el respaldo, envíeselo al otro teléfono y cárguelo allí. El recordatorio se pide cada 7 días o cada 20 cambios.</p>
+    <details>
+      <summary>Moneda y formato de números</summary>
+      <div class="fila" style="margin-top:12px">
+        <div class="campo"><label for="moneda">Símbolo</label><select id="moneda"><option value="$">$</option><option value="S/">S/</option><option value="Q">Q</option><option value="Bs">Bs</option><option value="₡">₡</option><option value="€">€</option><option value="">Sin símbolo</option></select></div>
+        <div class="campo"><label for="formato">Ver los números como</label><select id="formato"><option value="es-EC">1.250,50</option><option value="es-MX">1,250.50</option></select></div>
+      </div>
+    </details>
+    <p class="pequeno tenue" id="sin-red" style="margin:10px 0 0"></p>
+  </div>
+
+  <dialog id="rec" aria-labelledby="rec-titulo">
+    <h3 id="rec-titulo">Recordatorio</h3>
+    <label for="rec-texto">Mensaje (puede cambiarlo antes de copiar)</label>
+    <textarea id="rec-texto" rows="6"></textarea>
+    <div class="acciones" style="margin-top:12px"><button type="button" class="btn" id="rec-copiar">Copiar mensaje</button><button type="button" class="btn btn-secundario" id="rec-cerrar">Cerrar</button></div>
+    <p class="pequeno" id="rec-estado" role="status"></p>
+    <details>
+      <summary>Cambiar el mensaje para todos</summary>
+      <p class="pequeno">Use {nombre}, {saldo}, {desde} y {dias}; se reemplazan solos.</p>
+      <textarea id="rec-plantilla" rows="5" aria-label="Plantilla del recordatorio"></textarea>
+      <button type="button" class="mini" id="rec-guardar">Guardar plantilla</button>
+    </details>
+  </dialog>
+</section>
+
+<section class="estrecho">
+  <h2>Cómo se calcula</h2>
+  <ul class="limpia">
+    <li><strong>Saldo</strong> = suma de fiados − suma de abonos de cada cliente.</li>
+    <li><strong>Debe desde</strong>: los abonos pagan primero lo más viejo. Se muestra la fecha del fiado más antiguo que todavía no está cubierto.</li>
+    <li><strong>Ejemplo</strong>: fió 10 el día 1 y 5 el día 10; abonó 10 el día 12. Debe 5, desde el día 10. Si hubiera abonado solo 4, debería 11, desde el día 1.</li>
+    <li><strong>Colores</strong>: borde rojo desde 30 días, amarillo desde 15, naranja si es más reciente, verde si no debe.</li>
+    <li><strong>Montos</strong>: 1,50 y 1.50 son uno con cincuenta; 1.250 y 1,250 son mil doscientos cincuenta. Debajo de la casilla se ve cómo se leyó.</li>
+  </ul>
+
+  <h2>Lo que no hace</h2>
+  <ul class="limpia no">
+    <li>No envía mensajes: solo copia el texto para que usted lo pegue.</li>
+    <li>No sincroniza entre teléfonos ni guarda copias en internet.</li>
+    <li>No pone clave. Quien tome su teléfono desbloqueado puede ver el cuaderno.</li>
+    <li>No calcula intereses, no emite comprobantes ni lleva contabilidad o impuestos.</li>
+  </ul>
+
+  <h2>Antes de confiarle su cuaderno</h2>
+  <p>El cuaderno vive en el navegador. Si borra los datos de navegación, desinstala el navegador o cambia de teléfono sin respaldo, se pierde. Según <a href="https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/" target="_blank" rel="noopener">el blog oficial de WebKit</a> (consultado el 25/12/2026), Safari borra los datos guardados por un sitio tras siete días de uso de Safari sin que usted interactúe con él; las aplicaciones agregadas a la pantalla de inicio cuentan sus días aparte. Verifique la regla vigente.</p>
+  <p><strong>Para tenerlo como una aplicación:</strong> abra el menú del navegador y elija «Agregar a pantalla de inicio» o «Instalar». Hágalo antes de empezar a anotar; si ya anotó, guarde un respaldo primero y cárguelo si la aplicación abre vacía. No probado en iPhone ni en teléfonos Android reales.</p>
+
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Sirve como cuaderno de fiado o libreta de fiado?</summary><p>Sí. Reemplaza la hoja por cliente: anota lo que se lleva, lo que abona y le muestra el saldo sin sumar a mano.</p></details>
+  <details><summary>¿Cómo paso mi cuaderno de papel?</summary><p>No hace falta copiar todo el historial. Anote un fiado por cliente con el saldo de hoy y, en la fecha, la del fiado más antiguo que aún debe.</p></details>
+  <details><summary>¿Es un control de fiados y deudas para varios vendedores?</summary><p>No. Es un cuaderno de cuentas para tienda que se usa en un solo teléfono. Si dos personas anotan en teléfonos distintos, los registros no se juntan solos.</p></details>
+  <details><summary>¿Puedo llevar el control de fiados en Excel?</summary><p>Sí. El respaldo es un archivo con la hoja Clientes (saldo y fecha) y la hoja Movimientos (cada fiado y abono). Puede abrirlo, filtrarlo e imprimirlo. Si lo corrige en Excel, al cargarlo cuenta la hoja Movimientos.</p></details>
+  <details><summary>¿Funciona sin internet?</summary><p>Después de abrirla una vez con conexión, la página publicada queda guardada en el navegador y vuelve a abrir sin internet. Compruébelo en su teléfono: active el modo avión y ábrala.</p></details>
+  <details><summary>¿Alguien ve mis datos?</summary><p>La aplicación no envía a ningún servidor los nombres ni los montos. Se quedan en su navegador y en los archivos que usted guarde.</p></details>
+
+  <p class="nota">¿Quiere la caja, el fiado y el inventario armados a la medida de su negocio? <a data-par>Vea el servicio de hoja a la medida para tienda de barrio</a>.</p>
+</section>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+window.CFG = {"marca": "CROSS-AI", "slug": "062_conciliacion-bancaria-online-banco-contra", "servicio": false, "pago_url": "", "par_url": "", "contacto_url": "", "hub_url": "../", "goatcounter": ""};

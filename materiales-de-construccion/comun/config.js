@@ -1,0 +1,1 @@
+window.CFG = {"marca": "CROSS-AI", "slug": "066_materiales-por-ambiente-bloques-cemento-y", "servicio": false, "pago_url": "", "par_url": "", "contacto_url": "", "hub_url": "../", "goatcounter": ""};

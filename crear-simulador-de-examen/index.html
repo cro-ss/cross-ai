@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de examen sin internet desde Excel, gratis</title>
+<meta name="description" content="Pega tus preguntas desde Excel y descarga un simulador en un solo archivo HTML con tiempo, puntaje y repaso de errores.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.tarjeta{margin-bottom:18px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500;margin:6px 0}
+.vista{max-height:420px;overflow:auto;margin-top:10px}
+.vista td{overflow-wrap:anywhere}
+.vista table{min-width:520px}
+tr.fila-mal td{background:#fdecea}
+tr.fila-aviso td{background:#fff5d6}
+iframe{width:100%;height:560px;border:1px solid #e8e0d2;border-radius:10px;background:#faf6ef}
+.btn.mini{padding:7px 14px;font-size:.85rem}
+label.archivo{position:relative;margin:0}
+label.archivo input{position:absolute;width:1px;height:1px;opacity:0}
+.acciones label.archivo:focus-within{outline:3px solid #fbe9dc}
+
+header.cab{padding:28px 0 6px}
+header.cab h1{font-size:clamp(1.6rem,4.5vw,2.4rem)}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/crear-simulador-de-examen/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Simulador de examen sin internet desde Excel, gratis">
+<meta property="og:description" content="Pega tus preguntas desde Excel y descarga un simulador en un solo archivo HTML con tiempo, puntaje y repaso de errores.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/crear-simulador-de-examen/">
+</head>
+<body>
+<header class="cab estrecho">
+  <span class="etiqueta">Gratis · sin registro · nada se sube</span>
+  <h1>Simulador de examen sin internet, desde tu Excel</h1>
+  <p class="tenue">Pega las preguntas, revisa los errores y descarga un solo archivo HTML con tiempo, puntaje y repaso. Pulsa «Probar con el ejemplo» para verlo.</p>
+</header>
+<main class="estrecho">
+<div class="tarjeta">
+  <h2>1. Pega tus preguntas</h2>
+  <p class="pequeno tenue">Columnas: <b>Sección</b> (opcional), <b>Pregunta</b>, <b>A</b>, <b>B</b>, <b>C</b>, <b>D</b>, <b>E</b> (de la C a la E son opcionales), <b>Correcta</b> (la letra) y <b>Explicación</b> (opcional).</p>
+  <div id="entrada"></div>
+</div>
+<div id="paso2" hidden>
+  <div class="tarjeta">
+    <h2>2. Revisa</h2>
+    <p id="resumen" role="status"></p>
+    <div id="opciones-vista">
+      <label class="chk"><input type="checkbox" id="soloErrores"> Ver solo las filas con error o aviso</label>
+      <div id="vista" class="tabla-scroll vista"></div>
+    </div>
+  </div>
+</div>
+<div class="tarjeta">
+  <h2>3. Ajusta y descarga</h2>
+  <div class="campo"><label for="titulo">Título del simulador</label><input id="titulo" maxlength="60" placeholder="Simulador de ingreso, paralelo A"></div>
+  <div class="fila">
+    <div class="campo"><label for="minutos">Minutos (0 = sin límite)</label><input id="minutos" type="number" min="0" max="600" value="30" inputmode="numeric"></div>
+    <div class="campo"><label for="n">Preguntas al azar (vacío = todas)</label><input id="n" type="number" min="1" inputmode="numeric"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="barajarP" checked> Barajar el orden de las preguntas</label>
+  <label class="chk"><input type="checkbox" id="barajarO" checked> Barajar las opciones</label>
+  <div id="fila-omitir" hidden><label class="chk"><input type="checkbox" id="omitir"> Dejar fuera las filas con error</label></div>
+  <div class="acciones">
+    <button type="button" class="btn" id="descargar">Descargar simulador (.html)</button>
+    <button type="button" class="btn btn-secundario" id="probar">Probar como alumno</button>
+  </div>
+  <p id="estado" role="status"></p>
+</div>
+<div id="prueba" hidden class="tarjeta"><h2>Así lo ve el alumno</h2><iframe title="Vista del simulador"></iframe></div>
+<p class="pequeno tenue" id="guardado">Lo que pegas se guarda solo en este navegador.</p>
+<div class="acciones">
+  <button type="button" class="btn btn-secundario mini" id="respaldo">Guardar respaldo</button>
+  <label class="btn btn-secundario mini archivo">Restaurar respaldo<input type="file" id="restaurar" accept=".json"></label>
+  <button type="button" class="btn btn-secundario mini" id="borrar">Borrar todo</button>
+</div>
+
+<section>
+  <h2>Qué recibe el alumno</h2>
+  <ul class="limpia">
+    <li>Un archivo que se abre en el navegador, sin internet ni cuenta.</li>
+    <li>Cronómetro, navegación entre preguntas y marca «para revisar».</li>
+    <li>Puntaje total y por sección, y repaso de errores con tu explicación.</li>
+    <li>Una línea de resultado para copiar y enviarte.</li>
+  </ul>
+  <p class="acciones"><a class="btn btn-secundario" href="ejemplo/simulador_ejemplo.html" download data-cta="muestra">Descargar un simulador de ejemplo</a>
+  <a class="btn btn-secundario" href="plantilla_preguntas.xlsx" download>Plantilla de Excel para tus preguntas</a></p>
+</section>
+<section>
+  <h2>Cómo importar preguntas de examen desde un archivo</h2>
+  <ol>
+    <li>En Excel, la primera fila lleva los encabezados: Sección, Pregunta, A, B, C, D, E, Correcta, Explicación.</li>
+    <li>Selecciona la tabla, cópiala y pégala arriba. También puedes abrir un .xlsx o .csv.</li>
+    <li>En <b>Correcta</b> escribe la letra (A a E). También se acepta el texto exacto de la opción.</li>
+    <li>La vista previa marca las filas sin clave, con opciones vacías o repetidas, o con una clave ambigua.</li>
+  </ol>
+  <h2>Cómo se calcula</h2>
+  <ul>
+    <li>Puntaje: un punto por acierto. Errores y preguntas sin responder valen 0; no hay penalización.</li>
+    <li>Porcentaje: aciertos ÷ preguntas del intento × 100. Cada sección se calcula igual.</li>
+    <li>Preguntas al azar: se reparten en partes parejas entre las secciones, mientras cada una tenga preguntas.</li>
+    <li>Barajar opciones: no se mezclan las de una pregunta con opciones como «Todas las anteriores» o «A y B», ni cuando el texto o la explicación citan una letra («la opción B»). El alumno ve las opciones con letra.</li>
+    <li>Tiempo: al llegar a cero se califica solo. Recargar la página no reinicia el reloj en el mismo navegador.</li>
+  </ul>
+  <h2>La línea de resultado</h2>
+  <p>Tiene este orden, separado por «|»: marca R1, simulador, alumno, fecha, aciertos, total, segundos, secciones y un número de control. Para verla en columnas, pégala en Excel y usa Datos → Texto en columnas → Delimitado → Otro: |.</p>
+</section>
+<section>
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No sirve para calificar: las respuestas viajan dentro del archivo (codificadas, no cifradas) y un alumno con conocimientos puede verlas o alterar su línea.</li>
+    <li>No admite imágenes, fórmulas con formato ni preguntas abiertas. Solo texto y opción múltiple de 2 a 5 opciones.</li>
+    <li>No junta resultados en línea: cada alumno te envía su línea.</li>
+    <li>Probado en Microsoft Edge en Windows. En celulares, Mac y otros navegadores no está probado. Algunas apps de mensajería o de archivos solo muestran una vista previa sin funciones: pruébalo en un equipo como el de tus alumnos antes de repartirlo.</li>
+    <li>Al abrir un .xlsx, los porcentajes y fracciones con formato pueden leerse como decimales. En ese caso, copia y pega.</li>
+  </ul>
+</section>
+<section>
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Sirve como simulador de examen de ingreso a la universidad en Ecuador?</summary><p>Sirve para practicar con tus propias preguntas, con tiempo y secciones. No trae preguntas oficiales ni copia ningún examen real. El formato y las reglas de cada proceso de admisión cambian: revisa las fuentes oficiales vigentes.</p></details>
+  <details><summary>¿Puedo crear un test online gratis con esto?</summary><p>El creador funciona en esta página y el test que descargas funciona sin internet. No es una plataforma en línea: tú repartes el archivo por el medio que uses.</p></details>
+  <details><summary>¿En qué se parece a otro creador de test online?</summary><p>No pide cuenta ni guarda tus preguntas en un servidor. A cambio, no recoge las respuestas automáticamente.</p></details>
+  <details><summary>Ya tengo un simulador de preguntas en Excel, ¿para qué un HTML?</summary><p>El alumno no necesita Excel, no ve la tabla de respuestas a simple vista y tiene cronómetro y repaso.</p></details>
+  <details><summary>¿Dónde quedan mis preguntas?</summary><p>En este navegador. Usa «Guardar respaldo» para llevarlas a otro equipo.</p></details>
+  <p><a data-par href="#">¿Prefieres recibir el simulador ya armado con la marca de tu preuniversitario? Mira el servicio.</a></p>
+</section>
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="datos.js"></script>
+<script src="nucleo.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

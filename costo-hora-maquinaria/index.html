@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costo por hora de maquinaria y punto de equilibrio</title>
+<meta name="description" content="Calcula el costo por hora de tu retroexcavadora, excavadora o volqueta y las horas al mes que necesitas para cubrirlo con tu tarifa.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:30px 0 6px}.hero h1{font-size:clamp(1.6rem,4vw,2.4rem)}section{padding:20px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tabs button{font:inherit;font-weight:600;border:1.5px solid var(--linea);background:var(--papel);border-radius:999px;padding:8px 16px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--naranja);border-color:var(--naranja);color:#fff}
+.leido{display:block;color:var(--gris);font-size:.78rem;margin-top:3px;min-height:1em}
+.leido.mal{color:var(--rojo)}
+.campo{margin-bottom:8px}.fila{align-items:start}
+.check{display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0}
+.cifras{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:16px}
+.cifras div{border:1px solid var(--linea);border-radius:12px;padding:12px}
+.cifras span{display:block;font-size:.85rem;color:var(--gris)}
+#veredicto{margin-top:14px;font-weight:650}
+.formula{font-family:var(--mono);font-size:.82rem;color:var(--gris);display:block}
+fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:700;margin-bottom:8px}
+#hoja{display:none}
+@media (max-width:600px){.hero{padding:16px 0 0}.hero p.bajada{font-size:.95rem;margin:0}section{padding:14px 0}.tabs{gap:5px;flex-wrap:nowrap;margin-bottom:10px}.tabs button{padding:7px 8px;font-size:.82rem}#arriba{grid-template-columns:1fr 1fr}#arriba input{padding:8px 10px}.cifras{grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.cifras div{padding:8px}.cifras .resultado{font-size:1.35rem}}
+@media print{body>*{display:none!important}body>#hoja{display:block!important}#hoja table{font-size:10.5pt}#hoja h2{font-size:15pt}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/costo-hora-maquinaria/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Costo por hora de maquinaria y punto de equilibrio">
+<meta property="og:description" content="Calcula el costo por hora de tu retroexcavadora, excavadora o volqueta y las horas al mes que necesitas para cubrirlo con tu tarifa.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/costo-hora-maquinaria/">
+</head>
+<body>
+<main>
+<header class="hero contenedor">
+  <h1>Costo por hora de tu máquina y horas para no perder</h1>
+  <p class="bajada">Retroexcavadora, excavadora o volqueta. Las cifras cargadas son un ejemplo supuesto: cámbialas por las tuyas.</p>
+</header>
+
+<section class="contenedor">
+<div class="tarjeta">
+  <div class="tabs" id="tabs" role="group" aria-label="Tipo de máquina"></div>
+  <div class="fila" id="arriba">
+    <div class="campo"><label for="tarifa">Me pagan por hora</label><input id="tarifa" inputmode="decimal" data-k="tarifa" data-dinero><span class="leido" id="l-tarifa"></span></div>
+    <div class="campo"><label for="horas">Horas al mes</label><input id="horas" inputmode="decimal" data-k="horas"><span class="leido" id="l-horas"></span></div>
+  </div>
+  <label class="check"><input type="checkbox" id="conOp" data-k="conOp"> El operador lo pago yo</label>
+  <label class="check"><input type="checkbox" id="conComb" data-k="conComb"> El combustible lo pongo yo</label>
+  <div class="cifras" aria-live="polite">
+    <div><span>Costo por hora (a tus horas)</span><b class="resultado" id="r-costo">—</b></div>
+    <div><span id="t-gan">Ganancia al mes</span><b class="resultado" id="r-gan">—</b></div>
+    <div><span>Horas de equilibrio al mes</span><b class="resultado" id="r-eq">—</b></div>
+    <div><span>Tarifa mínima por hora</span><b class="resultado" id="r-min">—</b></div>
+  </div>
+  <p id="veredicto"></p>
+  <div class="acciones">
+    <button class="btn btn-secundario" type="button" id="b-imp">Imprimir mi análisis</button>
+    <button class="btn btn-secundario" type="button" id="b-ejemplo">Volver al ejemplo</button>
+  </div>
+</div>
+</section>
+
+<section class="contenedor">
+<div class="tarjeta">
+  <h2>Los costos de tu máquina</h2>
+  <p class="pequeno tenue">Usa la misma moneda en todo. Bajo cada casilla se muestra cómo se leyó el número (coma = decimales).</p>
+  <div class="fila">
+    <div class="campo"><label for="moneda">Símbolo de moneda</label><input id="moneda" maxlength="5"></div>
+    <div class="campo"><label for="unidad">Combustible medido en</label><select id="unidad" data-k="unidad"><option value="galón">galón</option><option value="litro">litro</option></select></div>
+  </div>
+  <fieldset><legend>Propiedad (se paga trabaje o no)</legend>
+    <div class="fila">
+      <div class="campo"><label for="precio">Precio de la máquina como nueva</label><input id="precio" inputmode="decimal" data-k="precio" data-dinero><span class="leido" id="l-precio"></span></div>
+      <div class="campo"><label for="rescate">Valor al venderla (rescate)</label><input id="rescate" inputmode="decimal" data-k="rescate" data-dinero><span class="leido" id="l-rescate"></span></div>
+      <div class="campo"><label for="anios">Años que la usarás</label><input id="anios" inputmode="decimal" data-k="anios"><span class="leido" id="l-anios"></span></div>
+      <div class="campo"><label for="interes">Interés anual (%)</label><input id="interes" inputmode="decimal" data-k="interes"><span class="leido" id="l-interes"></span></div>
+      <div class="campo"><label for="seguro">Seguro e impuestos al año (% del valor medio)</label><input id="seguro" inputmode="decimal" data-k="seguro"><span class="leido" id="l-seguro"></span></div>
+      <div class="campo"><label for="otros">Otros fijos al mes (parqueo, GPS, matrícula)</label><input id="otros" inputmode="decimal" data-k="otros" data-dinero><span class="leido" id="l-otros"></span></div>
+    </div>
+  </fieldset>
+  <fieldset><legend>Operación (solo cuando trabaja)</legend>
+    <div class="fila">
+      <div class="campo"><label for="consumo">Combustible por hora</label><input id="consumo" inputmode="decimal" data-k="consumo"><span class="leido" id="l-consumo"></span></div>
+      <div class="campo"><label for="pcomb">Precio del galón o litro</label><input id="pcomb" inputmode="decimal" data-k="pcomb"><span class="leido" id="l-pcomb"></span></div>
+      <div class="campo"><label for="lubri">Lubricantes y filtros por hora</label><input id="lubri" inputmode="decimal" data-k="lubri" data-dinero><span class="leido" id="l-lubri"></span></div>
+      <div class="campo"><label for="llantas">Juego de llantas o tren de rodaje</label><input id="llantas" inputmode="decimal" data-k="llantas" data-dinero><span class="leido" id="l-llantas"></span></div>
+      <div class="campo"><label for="vida">Horas que dura ese juego</label><input id="vida" inputmode="decimal" data-k="vida" data-dinero><span class="leido" id="l-vida"></span></div>
+      <div class="campo"><label for="manten">Mantenimiento y reparación por hora</label><input id="manten" inputmode="decimal" data-k="manten" data-dinero><span class="leido" id="l-manten"></span></div>
+    </div>
+  </fieldset>
+  <fieldset><legend>Operador y margen</legend>
+    <div class="fila">
+      <div class="campo"><label for="opModo">Al operador se le paga</label><select id="opModo" data-k="opModo"><option value="mes">sueldo mensual</option><option value="hora">por hora trabajada</option></select></div>
+      <div class="campo"><label for="opMonto">Monto (con beneficios de ley)</label><input id="opMonto" inputmode="decimal" data-k="opMonto" data-dinero><span class="leido" id="l-opMonto"></span></div>
+      <div class="campo"><label for="margen">Margen que quiero sobre el costo (%)</label><input id="margen" inputmode="decimal" data-k="margen"><span class="leido" id="l-margen"></span></div>
+    </div>
+  </fieldset>
+  <div class="acciones">
+    <button class="btn btn-secundario" type="button" id="b-resp">Descargar respaldo</button>
+    <button class="btn btn-secundario" type="button" id="b-rest">Restaurar respaldo</button>
+    <input type="file" id="f-rest" accept=".json,application/json" hidden>
+  </div>
+  <p class="pequeno tenue" id="msg" role="status">Tus datos se guardan solo en este navegador. No se envía nada.</p>
+</div>
+</section>
+
+<section class="contenedor">
+  <h2>Desglose del costo por hora</h2>
+  <div class="tarjeta tabla-scroll"><table><thead><tr><th>Concepto y fórmula</th><th class="num">Al mes</th><th class="num">Por hora</th></tr></thead><tbody id="desg"></tbody></table></div>
+  <h2 style="margin-top:28px">Y si trabajas más o menos horas</h2>
+  <div class="tarjeta tabla-scroll"><table><thead><tr><th>Horas al mes</th><th class="num">Costo por hora</th><th class="num">Resultado al mes</th></tr></thead><tbody id="esc"></tbody></table></div>
+</section>
+
+<section class="contenedor">
+<div class="tarjeta">
+  <h2>Hoja de tarifa para adjuntar a una cotización</h2>
+  <p class="pequeno">Muestra tu tarifa, qué incluye y en qué se compone. La diferencia sobre el costo sale como «gastos indirectos y utilidad».</p>
+  <div class="fila">
+    <div class="campo"><label for="c-cli">Cliente u obra</label><input id="c-cli"></div>
+    <div class="campo"><label for="c-maq">Máquina (marca, modelo)</label><input id="c-maq"></div>
+    <div class="campo"><label for="c-tar">Tarifa que vas a cotizar</label><input id="c-tar" inputmode="decimal" placeholder="la de arriba"><span class="leido" id="l-c-tar"></span></div>
+    <div class="campo"><label for="c-min">Horas mínimas al mes</label><input id="c-min" inputmode="decimal" placeholder="las de arriba"><span class="leido" id="l-c-min"></span></div>
+    <div class="campo"><label for="c-val">Validez (días)</label><input id="c-val" inputmode="numeric" value="15"></div>
+  </div>
+  <div class="acciones"><button class="btn" type="button" id="b-cot">Imprimir hoja de tarifa</button></div>
+  <p class="mal pequeno" id="c-msg" role="alert"></p>
+</div>
+</section>
+
+<section class="estrecho">
+  <h2>Cómo se calcula</h2>
+  <ul>
+    <li><b>Depreciación al mes</b> = (precio − llantas − rescate) / (años × 12)</li>
+    <li><b>Interés al mes</b> = (precio − llantas + rescate) / 2 × interés anual / 12</li>
+    <li><b>Seguro al mes</b> = (precio − llantas + rescate) / 2 × % de seguro / 12</li>
+    <li><b>Costo fijo al mes (F)</b> = depreciación + interés + seguro + otros + sueldo mensual del operador</li>
+    <li><b>Costo variable por hora (v)</b> = combustible × precio + lubricantes + llantas / horas que duran + mantenimiento + operador por hora</li>
+    <li><b>Costo por hora</b> = F / horas al mes + v</li>
+    <li><b>Horas de equilibrio</b> = F / (tarifa − v)</li>
+    <li><b>Tarifa mínima</b> = costo por hora a tus horas. <b>Tarifa con margen</b> = tarifa mínima × (1 + margen)</li>
+  </ul>
+  <p>La estructura de cargos (depreciación lineal, inversión, seguros, mantenimiento, con las llantas aparte) sigue la que usan los artículos 196 a 199 del Reglamento de la Ley de Obras Públicas y Servicios Relacionados con las Mismas de México: <a href="https://mley.mx/Reg_LOPSRM/articulo/196/" rel="noopener" target="_blank">texto del art. 196</a> (copia no oficial, consultada el 25-12-2026). Aquí la depreciación se reparte por años y meses, no por horas de vida económica, para poder hallar el equilibrio mensual.</p>
+  <p class="nota">Esto no es un análisis de precios oficial. Si un contrato público te exige un formato de costo horario, verifica la norma vigente de tu país.</p>
+  <h3>Límites</h3>
+  <ul class="limpia no">
+    <li>No calcula impuestos (IVA, retenciones, renta). Ingresa y compara tarifas sin impuestos.</li>
+    <li>No incluye traslados en cama baja, horas extra, viáticos ni mora del cliente. Súmalos en «otros fijos» si aplican.</li>
+    <li>No es flujo de caja: la cuota de un crédito puede ser mayor que depreciación más interés.</li>
+    <li>Si la máquina se desgasta más por uso que por antigüedad, reduce los años cuando trabajes muchas horas.</li>
+    <li>Volquetas que cobran por viaje o por m³-km: convierte antes a ingreso por hora.</li>
+  </ul>
+  <h3>Preguntas frecuentes</h3>
+  <details><summary>¿Cómo calcular el costo horario de una retroexcavadora?</summary><p>Suma lo fijo del mes (depreciación, interés, seguro, otros y sueldo), divídelo para las horas que trabaja al mes y añade el costo variable por hora. El botón «Retroexcavadora» trae un ejemplo completo.</p></details>
+  <details><summary>¿Sirve como plantilla de costo horario de maquinaria en Excel?</summary><p>No es un archivo de Excel: la calculadora funciona en el navegador. Puedes imprimir el desglose o guardarlo como PDF desde el cuadro de impresión.</p></details>
+  <details><summary>¿Cuál debe ser el costo de alquiler de una retroexcavadora?</summary><p>No hay una cifra única: depende del precio de la máquina, el combustible, el operador y las horas. Tu tarifa debe superar tu costo por hora. Las tarifas de tu zona las tienes que averiguar tú.</p></details>
+  <details><summary>¿Qué pongo en mantenimiento si no llevo registros?</summary><p>El método de costo horario usa un factor sobre la depreciación (Mn = Ko × D, art. 199 del mismo reglamento). El desglose te muestra cuánto es tu depreciación por hora para que lo compares. Lo mejor es usar tus facturas del último año divididas para las horas trabajadas.</p></details>
+  <details><summary>¿Y si el costo horario de maquinaria y equipo me sale más alto que la tarifa?</summary><p>Revisa primero tus supuestos: horas, precio y rescate. Si son correctos, con esa tarifa pierdes: negocia la tarifa, un mínimo de horas o que el cliente ponga el combustible.</p></details>
+  <p class="nota">¿Te toca cobrar el alquiler desde partes diarios en papel? <a data-par href="#">Mira cómo se arma la planilla de horas-máquina</a>.</p>
+</section>
+
+
+</main>
+<div id="hoja"></div>
+
+<script>
+(function () {
+  'use strict';
+  var NOMBRES = { retro: 'Retroexcavadora', exca: 'Excavadora', volq: 'Volqueta' };
+  function ej(precio, rescate, anios, otros, consumo, lubri, llantas, vida, manten, opMonto, tarifa, horas) {
+    return { precio: precio, rescate: rescate, anios: anios, interes: '12', seguro: '3', otros: otros, consumo: consumo, pcomb: '2,90', lubri: lubri,
+      llantas: llantas, vida: vida, manten: manten, opModo: 'mes', opMonto: opMonto, tarifa: tarifa, horas: horas, margen: '15', conOp: true, conComb: true, unidad: 'galón' };
+  }
+  var EJ = {
+    retro: ej('95000', '20000', '8', '150', '2,2', '0,80', '3200', '2500', '6', '850', '30', '140'),
+    exca: ej('165000', '35000', '8', '250', '4,5', '1,80', '18000', '6000', '11', '1000', '55', '150'),
+    volq: ej('110000', '30000', '8', '200', '3', '1', '4500', '1800', '6', '800', '38', '160')
+  };
+  var CLAVE = 'costo-hora-064';
+  function copia(o) { return JSON.parse(JSON.stringify(o)); }
+  var E = { tipo: 'retro', moneda: '$', d: copia(EJ) };
+
+  // Lee un número escrito con punto o coma. En casillas de dinero, «1.250» son miles.
+  function leer(v, dinero) {
+    var s = String(v == null ? '' : v).replace(/[\s\u00A0\u202F$%]/g, '');
+    if (s === '') return NaN;
+    if (!/^\d*[.,]?\d*([.,]\d*)*$/.test(s) || !/\d/.test(s)) return NaN;
+    var p = s.lastIndexOf('.'), c = s.lastIndexOf(',');
+    if (p > -1 && c > -1) {
+      var dec = p > c ? '.' : ',', mil = dec === '.' ? ',' : '.';
+      s = s.split(mil).join('').replace(dec, '.');
+    } else if (p > -1 || c > -1) {
+      var sep = p > -1 ? '.' : ',', q = s.split(sep);
+      if (q.length > 2 || (dinero && q[1].length === 3 && q[0] !== '' && q[0] !== '0')) s = q.join('');
+      else s = q.join('.');
+    }
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+  // Precio del combustible: «2,897» es decimal; «10.500» son miles.
+  function milesComb(v) { return /^\s*\d{2,3}[.,]\d{3}\s*$/.test(v); }
+  function fmt(n, dec) {
+    if (dec === undefined) dec = 2;
+    var s = Math.abs(n).toFixed(dec), q = s.split('.');
+    q[0] = q[0].replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+    return (n < 0 && Number(s) !== 0 ? '−' : '') + q.join(',');
+  }
+  function din(n) { return (E.moneda ? E.moneda + '\u00A0' : '') + fmt(n); }
+
+  function calcular(x) {
+    var base = x.precio - x.llantas;
+    var f = {
+      dep: (base - x.rescate) / (x.anios * 12),
+      inv: (base + x.rescate) / 2 * (x.interes / 100) / 12,
+      seg: (base + x.rescate) / 2 * (x.seguro / 100) / 12,
+      otros: x.otros,
+      sueldo: x.conOp && x.opModo === 'mes' ? x.opMonto : 0
+    };
+    var v = {
+      comb: x.conComb ? x.consumo * x.pcomb : 0,
+      lubri: x.lubri,
+      llantas: x.vida > 0 ? x.llantas / x.vida : 0,
+      manten: x.manten,
+      ophora: x.conOp && x.opModo === 'hora' ? x.opMonto : 0
+    };
+    var F = f.dep + f.inv + f.seg + f.otros + f.sueldo;
+    var V = v.comb + v.lubri + v.llantas + v.manten + v.ophora;
+    var costo = F / x.horas + V;
+    return { f: f, v: v, F: F, V: V, costo: costo, gan: (x.tarifa - V) * x.horas - F,
+      eq: x.tarifa > V ? F / (x.tarifa - V) : null, min: costo, sug: costo * (1 + x.margen / 100) };
+  }
+
+  var CAMPOS = ['precio', 'rescate', 'anios', 'interes', 'seguro', 'otros', 'consumo', 'pcomb', 'lubri', 'llantas', 'vida', 'manten', 'opMonto', 'tarifa', 'horas', 'margen'];
+  var $ = function (id) { return document.getElementById(id); };
+  function datos() {
+    var d = E.d[E.tipo], x = { conOp: d.conOp, conComb: d.conComb, opModo: d.opModo }, errores = [];
+    CAMPOS.forEach(function (k) {
+      var el = $(k), dinero = el.hasAttribute('data-dinero') || (k === 'pcomb' && milesComb(d[k])), n = leer(d[k], dinero), m = $('l-' + k);
+      var vacio = String(d[k]).trim() === '';
+      if (vacio && k !== 'precio' && k !== 'anios' && k !== 'horas' && k !== 'tarifa') n = 0;
+      x[k] = n;
+      var mal = isNaN(n);
+      m.textContent = mal ? 'Escribe un número' : (vacio ? 'Se toma como 0' : 'Leído: ' + fmt(n, n % 1 ? 2 : 0));
+      m.className = 'leido' + (mal ? ' mal' : '');
+      if (mal) errores.push('completa las casillas marcadas en rojo');
+    });
+    if (!errores.length) {
+      if (!(x.horas > 0 && x.horas <= 744)) errores.push('las horas al mes deben estar entre 1 y 744');
+      if (!(x.anios > 0)) errores.push('los años de uso deben ser mayores que cero');
+      if (x.precio - x.llantas < x.rescate) errores.push('el valor de rescate no puede superar el precio menos las llantas');
+      if (x.llantas > 0 && !(x.vida > 0)) errores.push('indica cuántas horas duran las llantas o el tren de rodaje');
+    }
+    return { x: x, error: errores[0] || '' };
+  }
+
+  var FILAS = [
+    ['Depreciación', '(precio − llantas − rescate) / (años × 12)', 'f', 'dep'],
+    ['Interés del capital', 'valor medio × interés / 12', 'f', 'inv'],
+    ['Seguro e impuestos', 'valor medio × % / 12', 'f', 'seg'],
+    ['Otros fijos', 'lo que escribiste', 'f', 'otros'],
+    ['Operador (sueldo)', 'sueldo del mes', 'f', 'sueldo'],
+    ['Combustible', 'consumo × precio', 'v', 'comb'],
+    ['Lubricantes y filtros', 'por hora', 'v', 'lubri'],
+    ['Llantas o tren de rodaje', 'valor del juego / horas que dura', 'v', 'llantas'],
+    ['Mantenimiento y reparación', 'por hora', 'v', 'manten'],
+    ['Operador (por hora)', 'pago por hora', 'v', 'ophora']
+  ];
+  function tr(celdas, fuerte) {
+    var r = document.createElement('tr');
+    celdas.forEach(function (c, i) {
+      var td = document.createElement('td');
+      if (i) td.className = 'num';
+      if (Array.isArray(c)) {
+        var b = document.createElement('b'); b.textContent = c[0]; td.appendChild(b);
+        var s = document.createElement('span'); s.className = 'formula'; s.textContent = c[1]; td.appendChild(s);
+      } else td.textContent = c;
+      if (fuerte) td.style.fontWeight = '700';
+      r.appendChild(td);
+    });
+    return r;
+  }
+
+  var ultimo = null;
+  function pintar() {
+    var d = datos(), x = d.x;
+    var ver = $('veredicto');
+    $('desg').textContent = ''; $('esc').textContent = '';
+    if (d.error) {
+      ultimo = null;
+      ['r-costo', 'r-gan', 'r-eq', 'r-min'].forEach(function (i) { $(i).textContent = '—'; });
+      ver.className = 'mal'; ver.textContent = 'Para calcular, ' + d.error + '.';
+      return;
+    }
+    var r = calcular(x); ultimo = { x: x, r: r };
+    $('r-costo').textContent = din(r.costo);
+    $('t-gan').textContent = r.gan < -0.005 ? 'Pérdida al mes' : 'Ganancia al mes';
+    $('r-gan').textContent = din(Math.abs(r.gan));
+    $('r-gan').className = 'resultado ' + (r.gan < -0.005 ? 'mal' : 'ok');
+    $('r-eq').textContent = r.eq === null ? 'No hay' : fmt(Math.ceil(r.eq - 1e-9), 0) + ' h';
+    $('r-min').textContent = din(r.min);
+    var t;
+    if (r.eq === null) t = 'Esa tarifa no paga ni la operación (' + din(r.V) + ' por hora). Trabajar más horas aumenta o no reduce la pérdida.';
+    else if (r.gan < -0.005) t = 'Con ' + fmt(x.horas, x.horas % 1 ? 1 : 0) + ' horas no cubres el costo. Necesitas ' + fmt(Math.ceil(r.eq - 1e-9), 0) + ' horas al mes a esa tarifa, o cobrar al menos ' + din(r.min) + ' por hora.';
+    else t = 'La tarifa cubre tu costo. Por debajo de ' + fmt(Math.ceil(r.eq - 1e-9), 0) + ' horas al mes empiezas a perder.';
+    if (r.eq !== null && r.eq > 744) t += ' Ese número de horas no cabe en un mes.';
+    t += ' Con ' + fmt(x.margen, x.margen % 1 ? 1 : 0) + ' % de margen, la tarifa sería ' + din(r.sug) + '.';
+    ver.textContent = t; ver.className = r.gan < -0.005 ? 'mal' : 'ok';
+
+    var cuerpo = $('desg');
+    FILAS.forEach(function (f) {
+      var val = r[f[2]][f[3]];
+      var mes = f[2] === 'f' ? val : val * x.horas;
+      cuerpo.appendChild(tr([[f[0], f[1]], din(mes), din(mes / x.horas)]));
+    });
+    cuerpo.appendChild(tr(['Total fijo', din(r.F), din(r.F / x.horas)], true));
+    cuerpo.appendChild(tr(['Total variable', din(r.V * x.horas), din(r.V)], true));
+    cuerpo.appendChild(tr(['COSTO TOTAL', din(r.F + r.V * x.horas), din(r.costo)], true));
+    var lista = [60, 100, 140, 180, 220].filter(function (h) { return h !== x.horas; });
+    lista.push(x.horas); lista.sort(function (a, b) { return a - b; });
+    lista.forEach(function (h) {
+      $('esc').appendChild(tr([fmt(h, h % 1 ? 1 : 0) + (h === x.horas ? ' (las tuyas)' : ''), din(r.F / h + r.V), din((x.tarifa - r.V) * h - r.F)], h === x.horas));
+    });
+  }
+
+  function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (e) { $('msg').textContent = 'Este navegador no permite guardar. Usa «Descargar respaldo».'; } }
+  function cargarEstado(o) {
+    if (!o || typeof o !== 'object' || !o.d) return false;
+    var n = { tipo: NOMBRES[o.tipo] ? o.tipo : 'retro', moneda: String(o.moneda == null ? '$' : o.moneda).slice(0, 5), d: copia(EJ) };
+    Object.keys(EJ).forEach(function (t) {
+      var s = o.d[t] || {};
+      Object.keys(EJ[t]).forEach(function (k) {
+        if (typeof EJ[t][k] === 'boolean') { if (typeof s[k] === 'boolean') n.d[t][k] = s[k]; }
+        else if (typeof s[k] === 'string') n.d[t][k] = s[k].slice(0, 20);
+      });
+    });
+    E = n; return true;
+  }
+  function llenar() {
+    var d = E.d[E.tipo];
+    CAMPOS.concat(['opModo', 'unidad']).forEach(function (k) { $(k).value = d[k]; });
+    $('conOp').checked = d.conOp; $('conComb').checked = d.conComb; $('moneda').value = E.moneda;
+    Array.prototype.forEach.call($('tabs').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.t === E.tipo)); });
+    pintar();
+  }
+  Object.keys(NOMBRES).forEach(function (t) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = NOMBRES[t]; b.dataset.t = t;
+    b.addEventListener('click', function () { E.tipo = t; $('c-tar').value = $('c-min').value = $('c-maq').value = ''; llenar(); guardar(); });
+    $('tabs').appendChild(b);
+  });
+  function cambio(ev) {
+    var el = ev.target;
+    if (el.id === 'moneda') E.moneda = el.value;
+    else if (el.dataset.k) E.d[E.tipo][el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+    else return;
+    pintar(); guardar();
+  }
+  document.addEventListener('input', cambio);
+  document.addEventListener('change', cambio);
+  $('b-ejemplo').addEventListener('click', function () {
+    if (!window.confirm('Se reemplazan los datos de ' + NOMBRES[E.tipo].toLowerCase() + ' por el ejemplo. ¿Seguir?')) return;
+    E.d[E.tipo] = copia(EJ[E.tipo]); llenar(); guardar();
+  });
+  $('b-resp').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(E, null, 1)], { type: 'application/json' }));
+    a.download = 'respaldo-costo-por-hora.json'; document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('b-rest').addEventListener('click', function () { $('f-rest').click(); });
+  $('f-rest').addEventListener('change', function () {
+    var f = this.files[0]; if (!f) return;
+    var lector = new FileReader();
+    lector.onload = function () {
+      var bien = false;
+      try { bien = cargarEstado(JSON.parse(lector.result)); } catch (e) { bien = false; }
+      if (bien) { llenar(); guardar(); }
+      $('msg').textContent = bien ? 'Respaldo restaurado.' : 'Ese archivo no es un respaldo de esta calculadora.';
+    };
+    lector.readAsText(f); this.value = '';
+  });
+
+  // ------------------------------------------------------------------ hojas para imprimir
+  function el(tag, texto) { var e = document.createElement(tag); if (texto !== undefined) e.textContent = texto; return e; }
+  function tabla(cab, filas) {
+    var t = el('table'), h = el('tr');
+    cab.forEach(function (c, i) { var th = el('th', c); if (i) th.className = 'num'; h.appendChild(th); });
+    t.appendChild(h);
+    filas.forEach(function (f) { t.appendChild(tr(f)); });
+    return t;
+  }
+  function condiciones(x) {
+    return (x.conOp ? 'Incluye operador.' : 'No incluye operador.') + ' ' + (x.conComb ? 'Incluye combustible.' : 'No incluye combustible.');
+  }
+  function hoy() { return new Date().toLocaleDateString('es'); }
+  function hojaInterna() {
+    var h = $('hoja'), x = ultimo.x, r = ultimo.r; h.textContent = '';
+    h.appendChild(el('h2', 'Análisis de costo por hora: ' + NOMBRES[E.tipo] + ' (uso interno)'));
+    h.appendChild(el('p', 'Fecha: ' + hoy() + '. ' + condiciones(x) + ' Valores sin impuestos.'));
+    h.appendChild(tabla(['Dato', 'Valor'], [['Precio como nueva', din(x.precio)], ['Valor de rescate', din(x.rescate)], ['Años de uso', fmt(x.anios, x.anios % 1 ? 1 : 0)],
+      ['Interés anual', fmt(x.interes) + ' %'], ['Seguro anual', fmt(x.seguro) + ' %'], ['Combustible por hora', fmt(x.consumo) + ' ' + E.d[E.tipo].unidad],
+      ['Precio por ' + E.d[E.tipo].unidad, din(x.pcomb)], ['Tarifa por hora', din(x.tarifa)], ['Horas al mes', fmt(x.horas, x.horas % 1 ? 1 : 0)]]));
+    var filas = FILAS.map(function (f) { var v = r[f[2]][f[3]], m = f[2] === 'f' ? v : v * x.horas; return [f[0], din(m), din(m / x.horas)]; });
+    filas.push(['COSTO TOTAL', din(r.F + r.V * x.horas), din(r.costo)]);
+    h.appendChild(tabla(['Concepto', 'Al mes', 'Por hora'], filas));
+    h.appendChild(el('p', (r.gan < 0 ? 'Pérdida' : 'Ganancia') + ' al mes: ' + din(Math.abs(r.gan)) + '. Equilibrio: ' + (r.eq === null ? 'no hay a esta tarifa' : fmt(Math.ceil(r.eq - 1e-9), 0) + ' horas al mes') + '. Tarifa mínima: ' + din(r.min) + '.'));
+  }
+  // Devuelve '' si armó la hoja, o el motivo por el que no.
+  function hojaCotizacion() {
+    if (!ultimo) return 'Primero completa los datos de arriba.';
+    var x = copia(ultimo.x);
+    var t = $('c-tar').value.trim() ? leer($('c-tar').value, true) : x.tarifa;
+    var hm = $('c-min').value.trim() ? leer($('c-min').value, false) : x.horas;
+    if (!(t > 0) || !(hm > 0 && hm <= 744)) return 'Revisa la tarifa y las horas mínimas.';
+    x.horas = hm; x.tarifa = t;
+    var r = calcular(x);
+    if (t < r.costo - 0.005) return 'Esa tarifa (' + din(t) + ') está por debajo de tu costo con ' + fmt(hm, 0) + ' horas (' + din(r.costo) + '). No se arma la hoja: sube la tarifa o las horas mínimas.';
+    var h = $('hoja'); h.textContent = '';
+    h.appendChild(el('h2', 'Tarifa por hora: ' + ($('c-maq').value.trim() || NOMBRES[E.tipo])));
+    h.appendChild(el('p', 'Para: ' + ($('c-cli').value.trim() || '________________') + '. Fecha: ' + hoy() + '.'));
+    var prop = (r.f.dep + r.f.inv + r.f.seg + r.f.otros) / hm, oper = (r.f.sueldo / hm) + r.v.ophora;
+    var filas = [['Propiedad de la máquina (depreciación, interés, seguro, otros)', din(prop)], ['Combustible y lubricantes', din(r.v.comb + r.v.lubri)],
+      ['Llantas o tren de rodaje y mantenimiento', din(r.v.llantas + r.v.manten)]];
+    if (x.conOp) filas.push(['Operador', din(oper)]);
+    filas.push(['Gastos indirectos y utilidad', din(t - r.costo)]);
+    filas.push(['TARIFA POR HORA', din(t)]);
+    h.appendChild(tabla(['Componente', 'Por hora'], filas));
+    var val = parseInt($('c-val').value, 10);
+    h.appendChild(el('p', condiciones(x) + ' Mínimo ' + fmt(hm, 0) + ' horas al mes. Valores sin impuestos.' + (val > 0 ? ' Validez: ' + val + ' días.' : '')));
+    h.appendChild(el('p', 'Firma: ______________________'));
+    return '';
+  }
+  $('b-imp').addEventListener('click', function () { if (ultimo) { hojaInterna(); window.print(); } });
+  $('b-cot').addEventListener('click', function () {
+    var m = hojaCotizacion(); $('c-msg').textContent = m;
+    if (!m) window.print();
+  });
+  window.addEventListener('beforeprint', function () { if (!$('hoja').textContent && ultimo) hojaInterna(); });
+  window.addEventListener('afterprint', function () { $('hoja').textContent = ''; });
+
+  window.__autoprueba = function () {
+    var fallos = [];
+    function cerca(a, b, n) { if (!(Math.abs(a - b) < 0.001)) fallos.push(n + ': ' + a + ' vs ' + b); }
+    var b = { precio: 100000, llantas: 4000, vida: 2000, rescate: 24000, anios: 5, interes: 12, seguro: 3, otros: 100, consumo: 3, pcomb: 3, lubri: 1, manten: 5,
+      opModo: 'mes', opMonto: 900, conOp: true, conComb: true, horas: 150, tarifa: 40, margen: 10 };
+    // A mano: dep 1200, interés 600, seguro 150, F = 2950, v = 17
+    var r = calcular(b);
+    cerca(r.F, 2950, 'fijo'); cerca(r.V, 17, 'variable'); cerca(r.costo, 2950 / 150 + 17, 'costo'); cerca(r.eq, 2950 / 23, 'equilibrio'); cerca(r.gan, 500, 'ganancia');
+    var s = copia(b); s.conOp = false; s.conComb = false; r = calcular(s);
+    cerca(r.F, 2050, 'fijo sin operador'); cerca(r.V, 8, 'variable sin combustible'); cerca(r.eq, 64.0625, 'equilibrio 2');
+    var h = copia(b); h.opModo = 'hora'; h.opMonto = 6; h.tarifa = 20; r = calcular(h);
+    cerca(r.V, 23, 'variable con operador por hora'); cerca(r.gan, -2500, 'pérdida');
+    if (r.eq !== null) fallos.push('equilibrio debía no existir');
+    cerca(leer('120.000', true), 120000, 'miles'); cerca(leer('2,9', false), 2.9, 'coma'); cerca(leer('1.234,50', true), 1234.5, 'mixto'); cerca(leer('1,234.50', false), 1234.5, 'mixto en'); cerca(leer('1.250', false), 1.25, 'decimal'); cerca(leer('120.000', $('tarifa').hasAttribute('data-dinero')), 120000, 'tarifa en miles'); if (!milesComb('10.500') || milesComb('2,897')) fallos.push('precio del combustible');
+    if (!isNaN(leer('abc', false))) fallos.push('texto aceptado');
+    return { ok: !fallos.length, detalle: fallos.join('; ') || '4 grupos de casos correctos' };
+  };
+
+  try { cargarEstado(JSON.parse(localStorage.getItem(CLAVE))); } catch (e) { /* sin datos guardados */ }
+  llenar();
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

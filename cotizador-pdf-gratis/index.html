@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador gratis con PDF y texto para WhatsApp, sin cuenta</title>
+<meta name="description" content="Cotiza con tu lista guardada en tu equipo, sin cuenta: margen, impuesto, número correlativo, PDF y texto para WhatsApp.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 28px 0 8px; } .hero h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); }
+  section { padding: 18px 0; }
+  details.paso { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 16px 20px; margin-bottom: 14px; }
+  details.paso > summary { font-size: 1.15rem; }
+  details.paso > div { margin-top: 14px; }
+  .linea { border: 1px solid var(--linea); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #fffdf9; }
+  .linea .fila { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; align-items: end; }
+  .linea .campo { margin: 0 0 8px; } .linea details { border: 0; padding: 0 0 6px; } .linea summary { font-weight: 500; font-size: .9rem; }
+  .linea .pie-linea { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .mini { font: inherit; font-size: .85rem; border: 1px solid var(--linea); background: var(--papel); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  .mini:hover { border-color: var(--naranja); }
+  button.btn { border: 0; cursor: pointer; font-family: inherit; }
+  button.btn-secundario { border: 1.5px solid var(--linea); }
+  .solo-vendedor { background: #f3ede2; border: 1px dashed #c9bda8; border-radius: 12px; padding: 12px 16px; font-size: .93rem; }
+  #vista { background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 22px; }
+  .doc { font-size: .92rem; line-height: 1.45; color: #222; }
+  .doc .cab { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 3px solid var(--naranja); padding-bottom: 12px; margin-bottom: 12px; }
+  .doc .cab img { max-height: 64px; max-width: 180px; display: block; margin-bottom: 6px; }
+  .doc .der { text-align: right; } .doc h3 { margin: 0; font-size: 1.25rem; }
+  .doc table { margin: 12px 0; font-size: .9rem; }
+  .doc .totales { margin-left: auto; width: min(300px, 100%); }
+  .doc .totales td { border: 0; padding: 3px 6px; } .doc .totales tr.total td { font-weight: 750; font-size: 1.1rem; border-top: 2px solid #222; }
+  .doc p { white-space: pre-line; overflow-wrap: anywhere; }
+  #impresion { display: none; }
+  @media (max-width: 600px) { #vista { padding: 12px; } .doc table { font-size: .8rem; } .doc th, .doc td { padding: 6px 4px; } .doc .der { text-align: left; } #vista .doc :is(th, td).uni { display: none; } #vista .doc th { letter-spacing: 0; font-size: .7rem; } }
+  @media print {
+    @page { margin: 14mm; }
+    body > * { display: none !important; }
+    body > #impresion { display: block !important; }
+    #impresion .doc { font-size: 10.5pt; }
+    #impresion tr { break-inside: avoid; }
+    #impresion .doc .der { text-align: right; }
+    #impresion .doc .cab { border-color: #d9642a; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/cotizador-pdf-gratis/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Cotizador gratis con PDF y texto para WhatsApp, sin cuenta">
+<meta property="og:description" content="Cotiza con tu lista guardada en tu equipo, sin cuenta: margen, impuesto, número correlativo, PDF y texto para WhatsApp.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/cotizador-pdf-gratis/">
+</head>
+<body>
+
+<header class="hero">
+  <div class="contenedor">
+    <p class="etiqueta">Gratis · sin cuenta · tus datos se quedan en tu equipo</p>
+    <h1>Cotizador con PDF y texto para WhatsApp</h1>
+    <p class="bajada">Guarda tu lista de precios una vez. Después elige ítems, pon cantidades y sale la cotización numerada, con margen e impuesto calculados.</p>
+    <div class="acciones">
+      <button type="button" class="btn" id="bEjemplo">Ver un ejemplo</button>
+      <a class="btn btn-secundario" href="#cotizacion">Hacer mi cotización</a>
+    </div>
+  </div>
+</header>
+
+<main class="contenedor">
+  <p class="nota aviso-demo" id="demo" hidden><strong>Estás viendo un ejemplo con datos inventados.</strong> Nada de esto se guarda. <button type="button" class="mini" id="bSalir">Salir y usar mis datos</button></p>
+  <p class="nota" id="sinGuardar" hidden>Este navegador no permite guardar datos (modo privado o almacenamiento lleno). Puedes cotizar, pero descarga un respaldo antes de cerrar.</p>
+
+  <section id="negocio">
+    <details class="paso" id="dNegocio">
+      <summary>1. Tu negocio, impuesto y margen</summary>
+      <div>
+        <div class="fila">
+          <div class="campo"><label for="cNombre">Nombre del negocio</label><input id="cNombre" autocomplete="organization"></div>
+          <div class="campo"><label for="cContacto">Teléfono, correo, dirección</label><input id="cContacto"></div>
+          <div class="campo"><label for="cIdFiscal">Identificación fiscal (opcional)</label><input id="cIdFiscal"></div>
+        </div>
+        <div class="fila">
+          <div class="campo"><label for="cMoneda">Símbolo de moneda</label><input id="cMoneda" maxlength="5"></div>
+          <div class="campo"><label for="cDecimal">Decimales con</label><select id="cDecimal"><option value=".">punto (1,234.50)</option><option value=",">coma (1.234,50)</option></select></div>
+          <div class="campo"><label for="cImpNombre">Nombre del impuesto</label><input id="cImpNombre" maxlength="12"></div>
+          <div class="campo"><label for="cImpPct">Impuesto %</label><input id="cImpPct" inputmode="decimal"></div>
+        </div>
+        <div class="fila">
+          <div class="campo"><label for="cMargen">Margen por defecto %</label><input id="cMargen" inputmode="decimal"></div>
+          <div class="campo"><label for="cModo">El margen se calcula</label><select id="cModo"><option value="costo">sobre el costo (recargo)</option><option value="venta">sobre el precio de venta</option></select></div>
+          <div class="campo"><label for="cValidez">Validez (días)</label><input id="cValidez" inputmode="numeric"></div>
+          <div class="campo"><label for="cPrefijo">Prefijo del número</label><input id="cPrefijo" maxlength="10"></div>
+          <div class="campo"><label for="cSiguiente">Próximo número</label><input id="cSiguiente" inputmode="numeric"></div>
+        </div>
+        <div class="campo"><label for="cCondiciones">Condiciones que salen al pie de la cotización</label><textarea id="cCondiciones" rows="3"></textarea></div>
+        <div class="campo"><label for="cLogo">Logo (opcional, imagen PNG o JPG)</label><input type="file" id="cLogo" accept="image/png,image/jpeg"><button type="button" class="mini" id="bSinLogo" hidden>Quitar logo</button></div>
+        <p class="pequeno tenue">Pon la tasa de impuesto que corresponde a tu país y a tu producto. Verifica la norma vigente con la autoridad tributaria: la herramienta no la conoce.</p>
+      </div>
+    </details>
+  </section>
+
+  <section id="lista">
+    <details class="paso" id="dLista">
+      <summary>2. Tu lista de precios (<span id="nItems">0</span> ítems)</summary>
+      <div>
+        <p>Copia en Excel las columnas <strong>Código, Ítem, Unidad, Costo</strong> (y si quieres <strong>Margen %</strong>), con sus encabezados, y pégalas aquí.</p>
+        <div id="importar"></div>
+        <div id="previa" hidden>
+          <h3>Así se leyó tu lista</h3>
+          <div class="fila">
+            <div class="campo"><label for="pDec">Los números usan</label><select id="pDec"><option value=".">punto decimal (1,234.50)</option><option value=",">coma decimal (1.234,50)</option></select></div>
+            <div class="campo"><label for="pModo">Al guardar</label><select id="pModo"><option value="unir">agregar y actualizar por código</option><option value="reemplazar">reemplazar toda la lista</option></select></div>
+          </div>
+          <p class="nota" id="pAviso" hidden></p>
+          <div id="pTabla"></div>
+          <div class="acciones"><button type="button" class="btn" id="bGuardarLista">Guardar esta lista</button><button type="button" class="btn btn-secundario" id="bCancelarLista">Cancelar</button></div>
+        </div>
+        <h3 style="margin-top:22px">Agregar o corregir un ítem</h3>
+        <div class="fila">
+          <div class="campo"><label for="iCodigo">Código</label><input id="iCodigo"></div>
+          <div class="campo"><label for="iDesc">Ítem</label><input id="iDesc"></div>
+          <div class="campo"><label for="iUnidad">Unidad</label><input id="iUnidad" placeholder="u, m, m2, hora"></div>
+          <div class="campo"><label for="iCosto">Costo</label><input id="iCosto" inputmode="decimal"></div>
+          <div class="campo"><label for="iMargen">Margen % (opcional)</label><input id="iMargen" inputmode="decimal"></div>
+        </div>
+        <p><button type="button" class="mini" id="bItem">Guardar ítem</button> <span id="iEstado" class="pequeno" role="status"></span></p>
+        <div class="campo"><label for="iBuscar">Buscar en la lista</label><input id="iBuscar" type="search"></div>
+        <div id="tablaLista"></div>
+        <div class="acciones"><button type="button" class="mini" id="bListaXlsx">Descargar lista en Excel</button><button type="button" class="mini" id="bListaCsv">Descargar lista en CSV</button></div>
+      </div>
+    </details>
+  </section>
+
+  <section id="cotizacion">
+    <h2>3. La cotización <span id="numero" class="tenue"></span></h2>
+    <div class="fila">
+      <div class="campo"><label for="qCliente">Cliente</label><input id="qCliente"></div>
+      <div class="campo"><label for="qTel">WhatsApp del cliente (opcional)</label><input id="qTel" inputmode="tel" placeholder="con código de país"></div>
+      <div class="campo"><label for="qFecha">Fecha</label><input id="qFecha" type="date"></div>
+    </div>
+    <div id="lineas"></div>
+    <div class="fila" style="align-items:end">
+      <div class="campo"><label for="qElegir">Agregar de tu lista</label><select id="qElegir"></select></div>
+      <div class="campo"><button type="button" class="btn btn-secundario" id="bLibre">Agregar ítem libre</button></div>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="qDesc">Descuento %</label><input id="qDesc" inputmode="decimal"></div>
+      <div class="campo"><label for="qImp"><span id="qImpNombre">Impuesto</span> %</label><input id="qImp" inputmode="decimal"></div>
+    </div>
+    <div class="tarjeta">
+      <p class="tenue" style="margin:0">Total para el cliente</p>
+      <p class="resultado" id="total" style="margin:0 0 6px">0</p>
+      <p class="pequeno tenue" id="desglose" style="margin:0"></p>
+    </div>
+    <div class="solo-vendedor" style="margin-top:12px"><strong>Solo para ti</strong> (no sale en el PDF ni en el texto): <span id="vendedor"></span></div>
+    <p class="nota mal" id="errores" role="alert" hidden></p>
+  </section>
+
+  <section id="enviar">
+    <h2>4. Lo que recibe tu cliente</h2>
+    <div id="vista"></div>
+    <div class="acciones">
+      <button type="button" class="btn" id="bPdf">Imprimir o guardar PDF</button>
+      <button type="button" class="btn btn-secundario" id="bCopiar">Copiar texto para WhatsApp</button>
+      <button type="button" class="btn btn-secundario" id="bWa">Abrir WhatsApp</button>
+      <button type="button" class="btn btn-secundario" id="bNueva">Nueva cotización</button>
+    </div>
+    <p class="pequeno" id="estado" role="status"></p>
+    <p class="pequeno tenue">Al imprimir, copiar o abrir WhatsApp se le asigna número y queda en el historial. Para el PDF elige «Guardar como PDF» como impresora. WhatsApp recibe solo el texto: el PDF se adjunta a mano. Para otro trabajo pulsa «Nueva cotización»: si cambias una ya numerada, se reemplaza.</p>
+    <div class="campo"><label for="texto">Texto para WhatsApp (vista previa)</label><textarea id="texto" rows="10" readonly></textarea></div>
+  </section>
+
+  <section id="historial">
+    <h2>5. Historial y respaldo</h2>
+    <div class="campo"><label for="hBuscar">Buscar por número o cliente</label><input id="hBuscar" type="search"></div>
+    <div id="tablaHist"></div>
+    <p class="pequeno tenue">Todo se guarda solo en este navegador. Si borras sus datos o cambias de equipo, se pierde: descarga un respaldo cada cierto tiempo.</p>
+    <div class="acciones">
+      <button type="button" class="mini" id="bRespaldo">Descargar respaldo</button>
+      <label class="mini" for="fRestaurar">Restaurar respaldo</label><input type="file" id="fRestaurar" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0">
+    </div>
+    <p class="pequeno" id="rEstado" role="status"></p>
+  </section>
+
+  <section id="calculo" class="estrecho" style="margin-inline:0">
+    <h2>Cómo se calcula</h2>
+    <ul class="limpia">
+      <li><strong>Margen sobre el costo:</strong> precio = costo × (1 + margen). Costo 10 y margen 30 % dan 13,00.</li>
+      <li><strong>Margen sobre la venta:</strong> precio = costo ÷ (1 − margen). Costo 10 y margen 30 % dan 14,29.</li>
+      <li><strong>Cantidad por medidas:</strong> piezas × largo × ancho × (1 + merma). Sin ancho, sirve para metro lineal.</li>
+      <li><strong>Importe de cada línea:</strong> precio unitario redondeado a 2 decimales × cantidad, redondeado a 2 decimales.</li>
+      <li><strong>Total:</strong> subtotal − descuento + impuesto sobre esa base.</li>
+      <li><strong>Margen real:</strong> (base sin impuesto − costo) ÷ base si eliges «sobre la venta», o ÷ costo si eliges «sobre el costo».</li>
+    </ul>
+    <h3 style="margin-top:22px">Límites</h3>
+    <ul class="limpia no">
+      <li>No emite facturas ni comprobantes tributarios: una cotización no los reemplaza.</li>
+      <li>Un solo impuesto por cotización. No maneja ítems exentos mezclados con gravados.</li>
+      <li>No sincroniza entre equipos ni envía el PDF por sí solo.</li>
+      <li>Probado en Microsoft Edge de escritorio y en una ventana del ancho de un teléfono. No probado en un teléfono real, en Safari ni en Mac.</li>
+    </ul>
+  </section>
+
+  <section id="preguntas" class="estrecho" style="margin-inline:0">
+    <h2>Preguntas frecuentes</h2>
+    <details><summary>¿Cómo crear una cotización gratis?</summary><p>Escribe el nombre del cliente, agrega ítems de tu lista o ítems libres, revisa el total y pulsa «Imprimir o guardar PDF». No se pide correo ni contraseña.</p></details>
+    <details><summary>¿Es un cotizador en línea? ¿A dónde van mis datos?</summary><p>Es una página que calcula en tu navegador. Tu lista, tus clientes y tu historial no se envían a ningún servidor. Se guardan en este navegador.</p></details>
+    <details><summary>¿Puedo usar mi formato de cotización en Excel?</summary><p>Puedes traer tu lista de precios: copia las columnas en Excel y pégalas en el paso 2. El diseño de tu formato no se importa.</p></details>
+    <details><summary>¿Cómo envío cotizaciones en PDF por WhatsApp?</summary><p>Guarda el PDF con el primer botón. Luego pulsa «Abrir WhatsApp»: se prepara el mensaje y allí adjuntas el PDF. El enlace usa la función oficial de <a href="https://faq.whatsapp.com/5913398998672934" rel="noopener">clic para chatear</a> (consultada el 25-12-2026).</p></details>
+    <details><summary>Solo tengo precios de venta, no costos. ¿Sirve?</summary><p>Sí. Escribe el precio de venta en la columna Costo y pon margen 0.</p></details>
+    <details><summary>¿Por qué no se repiten los números?</summary><p>Cada número se asigna al emitir y se compara con el historial de este navegador. Si usas dos equipos, pon un prefijo distinto en cada uno.</p></details>
+  </section>
+
+  <p><a data-par>¿Prefieres que te dejen tu lista de precios convertida en un cotizador en Excel? Mira el servicio</a></p>
+
+  
+</main>
+
+<div id="impresion"></div>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'cotizador-v1';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------------------------------------------------------------- cálculo
+  function r2(n) { return Tabla.redondear(n, 2); }
+  function r3(n) { return Tabla.redondear(n, 3); }
+  // Lee un número según el separador decimal elegido. El otro separador solo vale como miles si agrupa de tres en tres.
+  function num(v, dec) {
+    if (typeof v === 'number') return v;
+    var s = String(v == null ? '' : v).replace(/US\$|USD|S\/|[$€£%\s\u00A0]/gi, '');
+    if (!s) return NaN;
+    var mil = dec === ',' ? '.' : ',';
+    var agrupado = new RegExp('^-?[1-9]\\d{0,2}(\\' + mil + '\\d{3})+(\\' + dec + '\\d*)?$');
+    if (agrupado.test(s)) s = s.split(mil).join('').replace(dec, '.');
+    else if (s.indexOf(dec) > -1) { if (s.indexOf(mil) > -1) return NaN; s = s.replace(dec, '.'); }
+    else s = s.replace(mil, '.');
+    return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+  }
+  function detectarDecimal(valores, actual) {
+    var coma = 0, punto = 0, dudosos = [];
+    valores.forEach(function (v) {
+      if (typeof v === 'number') return;
+      var s = String(v).replace(/[^\d.,]/g, '');
+      if (/^\d{1,3}[.,]\d{3}$/.test(s)) dudosos.push(String(v));
+      else if (/,\d*$/.test(s) && (/\./.test(s) || !/,\d{3}$/.test(s))) coma++;
+      else if (/\.\d*$/.test(s) && (/,/.test(s) || !/\.\d{3}$/.test(s))) punto++;
+    });
+    return { dec: coma > punto ? ',' : punto > coma ? '.' : actual, dudosos: coma === punto ? dudosos : [] };
+  }
+  function precioUnit(costo, margen, modo) {
+    var m = margen / 100;
+    if (modo === 'venta') return m < 1 ? r2(costo / (1 - m)) : NaN;
+    return r2(costo * (1 + m));
+  }
+  // Campo opcional: vacío = valor por defecto; mal escrito = NaN.
+  function opc(v, def, dec) { return v === '' || v == null ? def : num(v, dec); }
+  function calcular(q, dec) {
+    var sub = 0, costo = 0, errores = [];
+    var lineas = q.lineas.map(function (l, i) {
+      var cant = num(l.cant, dec), largo = opc(l.largo, 1, dec), ancho = opc(l.ancho, 1, dec), merma = opc(l.merma, 0, dec);
+      var c = num(l.costo, dec), m = opc(l.margen, 0, dec), n = 'Línea ' + (i + 1) + ': ';
+      var cantidad = r3(cant * largo * ancho * (1 + merma / 100)), precio = precioUnit(c, m, q.modo);
+      if (!String(l.desc || '').trim()) errores.push(n + 'falta la descripción.');
+      if (!(cant > 0) || !(largo > 0) || !(ancho > 0) || !(merma >= 0)) errores.push(n + 'revisa cantidad, medidas y merma (números mayores que cero).');
+      else if (!(cantidad > 0)) errores.push(n + 'la cantidad queda en cero.');
+      if (!(c >= 0)) errores.push(n + 'revisa el costo.');
+      if (!(m >= 0) || (q.modo === 'venta' && m >= 100)) errores.push(n + 'revisa el margen (sobre la venta debe ser menor que 100 %).');
+      var importe = r2(precio * cantidad), ct = r2(c * cantidad);
+      if (!isFinite(importe)) { importe = 0; ct = 0; }
+      sub = r2(sub + importe); costo = r2(costo + ct);
+      return { cantidad: isFinite(cantidad) ? cantidad : 0, precio: isFinite(precio) ? precio : 0, importe: importe };
+    });
+    var d = opc(q.descuento, 0, dec), t = opc(q.impPct, 0, dec);
+    if (!(d >= 0 && d <= 100)) { errores.push('El descuento debe estar entre 0 y 100.'); d = 0; }
+    if (!(t >= 0 && t <= 100)) { errores.push('El impuesto debe estar entre 0 y 100.'); t = 0; }
+    var desc = r2(sub * d / 100), base = r2(sub - desc), imp = r2(base * t / 100), gan = r2(base - costo);
+    var sobre = q.modo === 'venta' ? base : costo;
+    return { lineas: lineas, subtotal: sub, descuento: desc, pctDesc: d, base: base, impuesto: imp, pctImp: t, total: r2(base + imp), costo: costo, ganancia: gan, margenReal: sobre > 0 ? gan / sobre * 100 : 0, errores: errores };
+  }
+  function numeroLibre(prefijo, pedido, historial) {
+    var usados = {}, n = Math.max(1, Math.floor(pedido) || 1), texto;
+    historial.forEach(function (h) { usados[h.num] = 1; });
+    var armar = function (k) { return prefijo + (String(k).length < 4 ? ('000' + k).slice(-4) : k); };
+    while (usados[texto = armar(n)]) n++;
+    return { n: n, texto: texto };
+  }
+
+  // ---------------------------------------------------------------- estado
+  function hoy() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function cfgNueva() {
+    return { nombre: '', contacto: '', idFiscal: '', moneda: '$', decimal: '.', impNombre: 'IVA', impPct: '0', margen: '30', modo: 'costo', validez: '15', prefijo: 'COT-', siguiente: 1, condiciones: 'Precios sujetos a la validez indicada.', logo: '' };
+  }
+  function cotNueva(c) { return { num: '', cliente: '', tel: '', fecha: hoy(), lineas: [], descuento: '', impNombre: c.impNombre, impPct: c.impPct, modo: c.modo, moneda: c.moneda, validez: c.validez, condiciones: c.condiciones }; }
+  function base() { var c = cfgNueva(); return { cfg: c, lista: [], historial: [], q: cotNueva(c) }; }
+  function sanear(o) {
+    var s = base();
+    if (!o || typeof o !== 'object') return s;
+    Object.keys(s.cfg).forEach(function (k) { if (o.cfg && o.cfg[k] != null) s.cfg[k] = o.cfg[k]; });
+    if (!/^data:image\/(png|jpeg);base64,[\w+\/=]+$/.test(s.cfg.logo)) s.cfg.logo = '';
+    if (Array.isArray(o.lista)) s.lista = o.lista.filter(function (x) { return x && x.desc; });
+    var buena = function (q) { return q && Array.isArray(q.lineas) && q.lineas.every(function (l) { return l && typeof l === 'object'; }); };
+    if (Array.isArray(o.historial)) s.historial = o.historial.filter(function (h) { return buena(h) && h.num; });
+    s.q = buena(o.q) ? o.q : cotNueva(s.cfg);
+    return s;
+  }
+  var demo = false, puedeGuardar = true, S;
+  function cargar() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { puedeGuardar = false; }
+    return sanear(o);
+  }
+  function guardar() {
+    if (demo) return;
+    try { localStorage.setItem(CLAVE, JSON.stringify(S)); puedeGuardar = true; } catch (e) { puedeGuardar = false; }
+    $('sinGuardar').hidden = puedeGuardar;
+  }
+
+  // ---------------------------------------------------------------- formato y documento
+  function fmt(n, maxDec) {
+    var c = S.cfg.decimal === ',', p = Math.abs(n).toFixed(maxDec == null ? 2 : maxDec);
+    if (maxDec != null) p = String(Number(p));
+    var a = p.split('.');
+    a[0] = a[0].replace(/\B(?=(\d{3})+(?!\d))/g, c ? '.' : ',');
+    return (n < 0 ? '-' : '') + a.join(c ? ',' : '.');
+  }
+  function din(n, q) { return ((q || S.q).moneda || '') + ' ' + fmt(n); }
+  function fechaTxt(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+  function hasta(q) {
+    var d = new Date(q.fecha + 'T12:00:00'), n = Math.floor(num(q.validez, S.cfg.decimal));
+    if (isNaN(d.getTime()) || !(n >= 0)) return '';
+    d.setDate(d.getDate() + n);
+    return fechaTxt(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2));
+  }
+  function el(tag, attrs, hijos) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    });
+    (hijos || []).forEach(function (h) { if (h) e.appendChild(h); });
+    return e;
+  }
+  function fila(celdas, tag, clases) { return el('tr', {}, celdas.map(function (c, i) { return el(tag || 'td', { text: c, 'class': (clases && clases[i]) || '' }); })); }
+  // Documento del cliente. Aquí nunca entran el costo ni el margen.
+  function documento() {
+    var q = S.q, c = S.cfg, k = calcular(q, c.decimal), cl = ['', 'uni', 'num', 'num', 'num'];
+    var izq = el('div', {}, [c.logo ? el('img', { src: c.logo, alt: 'Logo' }) : null, el('h3', { text: c.nombre || 'Tu negocio' }), el('div', { text: c.contacto }), el('div', { text: c.idFiscal })]);
+    var der = el('div', { 'class': 'der' }, [el('h3', { text: 'Cotización' }), el('div', { text: q.num || 'BORRADOR (sin número)' }), el('div', { text: 'Fecha: ' + fechaTxt(q.fecha) }), el('div', { text: hasta(q) ? 'Válida hasta: ' + hasta(q) : '' })]);
+    var t = el('table', {}, [fila(['Descripción', 'Unidad', 'Cant.', 'Precio', 'Importe'], 'th', cl)]);
+    q.lineas.forEach(function (l, i) { var x = k.lineas[i]; t.appendChild(fila([l.desc, l.unidad, fmt(x.cantidad, 3), fmt(x.precio), fmt(x.importe)], 'td', cl)); });
+    var tot = el('table', { 'class': 'totales' }), par = function (a, b, clase) { var f = fila([a, b], 'td', ['', 'num']); if (clase) f.className = clase; tot.appendChild(f); };
+    par('Subtotal', din(k.subtotal));
+    if (k.descuento) { par('Descuento ' + fmt(k.pctDesc, 2) + ' %', '-' + din(k.descuento)); par('Base', din(k.base)); }
+    if (k.pctImp) par((q.impNombre || 'Impuesto') + ' ' + fmt(k.pctImp, 2) + ' %', din(k.impuesto));
+    par('Total', din(k.total), 'total');
+    return el('div', { 'class': 'doc' }, [el('div', { 'class': 'cab' }, [izq, der]), el('div', {}, [el('strong', { text: 'Cliente: ' }), document.createTextNode(q.cliente)]), el('div', { 'class': 'tabla-scroll' }, [t]), tot, el('p', { text: q.condiciones })]);
+  }
+  function mensaje() {
+    var q = S.q, k = calcular(q, S.cfg.decimal), t = [];
+    t.push('Hola' + (q.cliente.trim() ? ' ' + q.cliente.trim() : '') + ', le comparto la cotización' + (q.num ? ' ' + q.num : '') + (S.cfg.nombre ? ' de ' + S.cfg.nombre : '') + ':');
+    t.push('');
+    q.lineas.forEach(function (l, i) { var x = k.lineas[i]; t.push('• ' + fmt(x.cantidad, 3) + ' ' + (l.unidad ? l.unidad + ' ' : '') + '× ' + l.desc + ': ' + din(x.importe)); });
+    t.push('');
+    if (k.descuento || k.pctImp) t.push('Subtotal: ' + din(k.subtotal));
+    if (k.descuento) t.push('Descuento: -' + din(k.descuento));
+    if (k.pctImp) t.push((q.impNombre || 'Impuesto') + ' ' + fmt(k.pctImp, 2) + ' %: ' + din(k.impuesto));
+    t.push('*Total: ' + din(k.total) + '*');
+    if (hasta(q)) t.push('Válida hasta: ' + hasta(q));
+    if (q.condiciones) t.push('', q.condiciones);
+    return t.join('\n');
+  }
+
+  // ---------------------------------------------------------------- pantalla
+  function resumen() {
+    var q = S.q, k = calcular(q, S.cfg.decimal);
+    $('numero').textContent = q.num ? q.num : '(será ' + numeroLibre(S.cfg.prefijo, S.cfg.siguiente, S.historial).texto + ')';
+    $('total').textContent = din(k.total);
+    $('desglose').textContent = 'Subtotal ' + din(k.subtotal) + (k.descuento ? ' · descuento ' + din(k.descuento) : '') + ' · ' + (q.impNombre || 'impuesto') + ' ' + din(k.impuesto);
+    $('vendedor').textContent = 'costo ' + din(k.costo) + ' · ganancia ' + din(k.ganancia) + ' · margen real ' + fmt(k.margenReal, 1) + ' % ' + (q.modo === 'venta' ? 'sobre la venta' : 'sobre el costo') + (k.ganancia < 0 ? ' · ATENCIÓN: estás vendiendo bajo el costo.' : '');
+    $('qImpNombre').textContent = q.impNombre || 'Impuesto';
+    Array.prototype.forEach.call($('lineas').querySelectorAll('[data-res]'), function (e, i) {
+      var x = k.lineas[i]; if (x) e.textContent = fmt(x.cantidad, 3) + ' ' + (q.lineas[i].unidad || '') + ' × ' + din(x.precio) + ' = ' + din(x.importe);
+    });
+    $('errores').hidden = !k.errores.length; $('errores').textContent = k.errores.join(' ');
+    $('vista').textContent = ''; $('vista').appendChild(documento());
+    $('texto').value = mensaje();
+  }
+  function campoLinea(l, k, etiqueta, i, modo) {
+    var id = 'l' + i + k, inp = el('input', { id: id, inputmode: modo || 'decimal' });
+    inp.value = l[k] == null ? '' : l[k];
+    inp.addEventListener('input', function () { l[k] = inp.value; guardar(); resumen(); });
+    return el('div', { 'class': 'campo' }, [el('label', { 'for': id, text: etiqueta }), inp]);
+  }
+  function pintarLineas() {
+    var caja = $('lineas'); caja.textContent = '';
+    if (!S.q.lineas.length) caja.appendChild(el('p', { 'class': 'tenue', text: 'Aún no hay ítems. Elige uno de tu lista o agrega un ítem libre.' }));
+    S.q.lineas.forEach(function (l, i) {
+      var med = el('details', {}, [el('summary', { text: 'Calcular por medidas y merma' }), el('div', { 'class': 'fila' }, [campoLinea(l, 'largo', 'Largo', i), campoLinea(l, 'ancho', 'Ancho', i), campoLinea(l, 'merma', 'Merma %', i)])]);
+      if (l.largo || l.ancho || l.merma) med.open = true;
+      caja.appendChild(el('div', { 'class': 'linea' }, [
+        campoLinea(l, 'desc', 'Descripción', i, 'text'),
+        el('div', { 'class': 'fila' }, [campoLinea(l, 'cant', 'Cantidad o piezas', i), campoLinea(l, 'unidad', 'Unidad', i, 'text'), campoLinea(l, 'costo', 'Costo', i), campoLinea(l, 'margen', 'Margen %', i)]),
+        med,
+        el('div', { 'class': 'pie-linea' }, [el('strong', { 'data-res': '1' }), el('button', { type: 'button', 'class': 'mini', text: 'Quitar', 'aria-label': 'Quitar línea ' + (i + 1), onclick: function () { S.q.lineas.splice(i, 1); guardar(); pintarLineas(); resumen(); } })])
+      ]));
+    });
+  }
+  function pintarElegir() {
+    var s = $('qElegir'); s.textContent = '';
+    s.appendChild(el('option', { value: '', text: S.lista.length ? 'Elige un ítem…' : 'Tu lista está vacía (paso 2)' }));
+    S.lista.forEach(function (it, i) { s.appendChild(el('option', { value: i, text: (it.codigo ? it.codigo + ' · ' : '') + it.desc + (it.unidad ? ' (' + it.unidad + ')' : '') })); });
+  }
+  function aTexto(n) { return n === '' || n == null ? '' : String(n).replace('.', S.cfg.decimal); }
+  function pintarLista() {
+    $('nItems').textContent = S.lista.length;
+    var f = Tabla.norm($('iBuscar').value), caja = $('tablaLista'); caja.textContent = '';
+    var vistos = S.lista.filter(function (it) { return Tabla.norm(it.codigo + ' ' + it.desc).indexOf(f) > -1; });
+    if (!vistos.length) return;
+    var t = el('table', {}, [fila(['Ítem', 'Costo', 'Margen', ''], 'th', ['', 'num', 'num'])]);
+    vistos.slice(0, 50).forEach(function (it) {
+      var tr = fila([(it.codigo ? it.codigo + ' · ' : '') + it.desc + (it.unidad ? ' (' + it.unidad + ')' : ''), fmt(it.costo), it.margen === '' ? 'defecto' : fmt(it.margen, 2) + ' %'], 'td', ['', 'num', 'num']);
+      tr.appendChild(el('td', {}, [
+        el('button', { type: 'button', 'class': 'mini', text: 'Editar', onclick: function () { $('iCodigo').value = it.codigo; $('iDesc').value = it.desc; $('iUnidad').value = it.unidad; $('iCosto').value = aTexto(it.costo); $('iMargen').value = aTexto(it.margen); editando = it; $('iDesc').focus(); } }),
+        el('button', { type: 'button', 'class': 'mini', text: 'Borrar', onclick: function () { if (confirm('¿Borrar «' + it.desc + '» de tu lista?')) { S.lista.splice(S.lista.indexOf(it), 1); guardar(); pintarLista(); pintarElegir(); } } })
+      ]));
+      t.appendChild(tr);
+    });
+    caja.appendChild(el('div', { 'class': 'tabla-scroll' }, [t]));
+    if (vistos.length > 50) caja.appendChild(el('p', { 'class': 'pequeno tenue', text: 'Se muestran 50 de ' + vistos.length + '. Usa la búsqueda.' }));
+  }
+  function pintarHistorial() {
+    var f = Tabla.norm($('hBuscar').value), caja = $('tablaHist'); caja.textContent = '';
+    var vistos = S.historial.filter(function (h) { return Tabla.norm(h.num + ' ' + h.cliente).indexOf(f) > -1; }).slice().reverse();
+    if (!vistos.length) { caja.appendChild(el('p', { 'class': 'tenue', text: 'Todavía no hay cotizaciones emitidas.' })); return; }
+    var t = el('table', {}, [fila(['Cotización', 'Total', ''], 'th', ['', 'num'])]);
+    vistos.slice(0, 50).forEach(function (h) {
+      var tr = fila([h.num + ' · ' + (h.cliente || 'sin nombre') + ' · ' + fechaTxt(h.fecha), din(calcular(h, S.cfg.decimal).total, h)], 'td', ['', 'num']);
+      tr.appendChild(el('td', {}, [
+        el('button', { type: 'button', 'class': 'mini', text: 'Abrir', onclick: function () { abrir(h, false); } }),
+        el('button', { type: 'button', 'class': 'mini', text: 'Duplicar', onclick: function () { abrir(h, true); } })
+      ]));
+      t.appendChild(tr);
+    });
+    caja.appendChild(el('div', { 'class': 'tabla-scroll' }, [t]));
+    if (vistos.length > 50) caja.appendChild(el('p', { 'class': 'pequeno tenue', text: 'Se muestran las 50 más recientes. Usa la búsqueda.' }));
+  }
+  function copia(o) { return JSON.parse(JSON.stringify(o)); }
+  function pintarCot() { $('qCliente').value = S.q.cliente; $('qTel').value = S.q.tel; $('qFecha').value = S.q.fecha; $('qDesc').value = S.q.descuento; $('qImp').value = S.q.impPct; pintarLineas(); resumen(); }
+  function pintarCfg() {
+    Object.keys(CAMPOS).forEach(function (id) { $(id).value = S.cfg[CAMPOS[id]]; });
+    $('bSinLogo').hidden = !S.cfg.logo;
+  }
+  function todo() { pintarCfg(); pintarLista(); pintarElegir(); pintarCot(); pintarHistorial(); }
+  function decir(t, mal) { $('estado').textContent = t; $('estado').className = 'pequeno ' + (mal ? 'mal' : 'ok'); }
+  function borradorPendiente() { return !S.q.num && S.q.lineas.length; }
+  function abrir(h, duplicar) {
+    if (borradorPendiente() && !confirm('Tienes una cotización sin emitir. ¿Reemplazarla?')) return;
+    S.q = copia(h);
+    if (duplicar) { S.q.num = ''; S.q.fecha = hoy(); }
+    guardar(); pintarCot();
+    decir(duplicar ? 'Copia de ' + h.num + ' lista. Conserva los precios de entonces; el número nuevo se asigna al emitir.' : 'Abriste ' + h.num + '. Si la cambias y la emites, se sobrescribe. Para una versión nueva usa «Duplicar».');
+    $('cotizacion').scrollIntoView();
+  }
+  // Asigna número (si no lo tiene) y guarda en el historial. Devuelve false si falta algo.
+  function emitir() {
+    var q = S.q, k = calcular(q, S.cfg.decimal);
+    if (!q.lineas.length) { decir('Agrega al menos un ítem.', true); return false; }
+    if (k.errores.length) { decir('Corrige antes de emitir: ' + k.errores[0], true); return false; }
+    if (!demo) { // otra pestaña pudo emitir mientras tanto
+      var g = cargar();
+      if (puedeGuardar) { S.historial = g.historial; S.cfg.siguiente = Math.max(num(S.cfg.siguiente, '.') || 1, num(g.cfg.siguiente, '.') || 1); }
+    }
+    // Si el número ya es de otro cliente, no se pisa sin preguntar.
+    var previa0 = q.num ? S.historial.filter(function (h) { return h.num === q.num; })[0] : null;
+    if (previa0 && Tabla.norm(previa0.cliente) && Tabla.norm(previa0.cliente) !== Tabla.norm(q.cliente) &&
+        !confirm(q.num + ' ya está en el historial a nombre de «' + previa0.cliente + '».\n\nAceptar: reemplazar esa cotización.\nCancelar: conservarla y guardar esta con un número nuevo.')) q.num = '';
+    if (!q.num) {
+      var libre = numeroLibre(S.cfg.prefijo, S.cfg.siguiente, S.historial);
+      q.num = libre.texto; S.cfg.siguiente = libre.n + 1;
+    }
+    var i = S.historial.findIndex(function (h) { return h.num === q.num; });
+    if (i > -1) S.historial[i] = copia(q); else S.historial.push(copia(q));
+    guardar(); $('cSiguiente').value = S.cfg.siguiente; resumen(); pintarHistorial();
+    return true;
+  }
+  function prepararImpresion() { $('impresion').textContent = ''; $('impresion').appendChild(documento()); }
+
+  // ---------------------------------------------------------------- eventos
+  var CAMPOS = { cNombre: 'nombre', cContacto: 'contacto', cIdFiscal: 'idFiscal', cMoneda: 'moneda', cDecimal: 'decimal', cImpNombre: 'impNombre', cImpPct: 'impPct', cMargen: 'margen', cModo: 'modo', cValidez: 'validez', cPrefijo: 'prefijo', cSiguiente: 'siguiente', cCondiciones: 'condiciones' };
+  var HEREDA = { moneda: 'moneda', impNombre: 'impNombre', impPct: 'impPct', modo: 'modo', validez: 'validez', condiciones: 'condiciones' };
+  Object.keys(CAMPOS).forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      var k = CAMPOS[id], v = $(id).value;
+      if (k === 'decimal') { // convierte lo ya escrito para que no cambie de valor
+        var viejo = S.cfg.decimal, conv = function (o, c) { var n = num(o[c], viejo); if (!isNaN(n)) o[c] = String(n).replace('.', v); };
+        S.q.lineas.forEach(function (l) { ['cant', 'costo', 'margen', 'largo', 'ancho', 'merma'].forEach(function (c) { conv(l, c); }); });
+        S.historial.forEach(function (h) { h.lineas.forEach(function (l) { ['cant', 'costo', 'margen', 'largo', 'ancho', 'merma'].forEach(function (c) { conv(l, c); }); }); ['descuento', 'impPct'].forEach(function (c) { conv(h, c); }); });
+        ['descuento', 'impPct'].forEach(function (c) { conv(S.q, c); }); ['impPct', 'margen'].forEach(function (c) { conv(S.cfg, c); });
+        S.cfg.decimal = v; guardar(); todo(); return;
+      }
+      S.cfg[k] = v;
+      // La cotización en curso sigue a los ajustes; las ya emitidas conservan los suyos.
+      if (HEREDA[k]) { S.q[HEREDA[k]] = v; if (k === 'impPct') $('qImp').value = v; }
+      guardar(); resumen(); if (k === 'moneda') pintarHistorial();
+    });
+  });
+  $('cLogo').addEventListener('change', function () {
+    var f = $('cLogo').files[0]; if (!f) return;
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var k = Math.min(1, 360 / img.width, 160 / img.height), c = el('canvas', {});
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      S.cfg.logo = c.toDataURL('image/png'); URL.revokeObjectURL(url); guardar(); $('bSinLogo').hidden = false; resumen();
+    };
+    img.onerror = function () { alert('No pude leer esa imagen. Usa PNG o JPG.'); };
+    img.src = url;
+  });
+  $('bSinLogo').addEventListener('click', function () { S.cfg.logo = ''; $('cLogo').value = ''; $('bSinLogo').hidden = true; guardar(); resumen(); });
+
+  [['qCliente', 'cliente'], ['qTel', 'tel'], ['qFecha', 'fecha'], ['qDesc', 'descuento'], ['qImp', 'impPct']].forEach(function (p) {
+    $(p[0]).addEventListener('input', function () { S.q[p[1]] = $(p[0]).value; guardar(); resumen(); });
+  });
+  $('qElegir').addEventListener('change', function () {
+    var it = S.lista[$('qElegir').value]; if (!it) return;
+    S.q.lineas.push({ codigo: it.codigo, desc: it.desc, unidad: it.unidad, cant: '1', costo: aTexto(it.costo), margen: it.margen === '' ? String(S.cfg.margen) : aTexto(it.margen), largo: '', ancho: '', merma: '' });
+    $('qElegir').value = ''; guardar(); pintarLineas(); resumen();
+  });
+  $('bLibre').addEventListener('click', function () {
+    S.q.lineas.push({ codigo: '', desc: '', unidad: 'u', cant: '1', costo: '', margen: String(S.cfg.margen), largo: '', ancho: '', merma: '' });
+    guardar(); pintarLineas(); resumen(); $('l' + (S.q.lineas.length - 1) + 'desc').focus();
+  });
+  $('bPdf').addEventListener('click', function () { if (emitir()) { prepararImpresion(); window.print(); } });
+  var titulo = document.title;
+  window.addEventListener('beforeprint', function () { prepararImpresion(); document.title = ('Cotizacion ' + (S.q.num || 'borrador') + ' ' + S.q.cliente).trim().replace(/[\\\/:*?"<>|]/g, ' '); });
+  window.addEventListener('afterprint', function () { document.title = titulo; });
+  $('bCopiar').addEventListener('click', function () {
+    if (!emitir()) return;
+    var t = $('texto');
+    var manual = function () { t.focus(); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } decir(ok ? 'Texto copiado (' + S.q.num + '). Pégalo en WhatsApp.' : 'Selecciona el texto de abajo y cópialo.', !ok); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(function () { decir('Texto copiado (' + S.q.num + '). Pégalo en WhatsApp.'); }, manual); else manual();
+  });
+  $('bWa').addEventListener('click', function () {
+    if (!emitir()) return;
+    var tel = S.q.tel.replace(/\D/g, '');
+    if (tel && (tel.charAt(0) === '0' || tel.length < 8)) { decir('Escribe el WhatsApp con código de país y sin el cero inicial, o deja el campo vacío para elegir el contacto.', true); return; }
+    window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(mensaje()), '_blank', 'noopener');
+    decir(S.q.num + ' guardada. Se abrió WhatsApp en otra pestaña. Recuerda adjuntar el PDF.');
+  });
+  $('bNueva').addEventListener('click', function () {
+    if (borradorPendiente() && !confirm('Esta cotización no se ha emitido y se perderá. ¿Continuar?')) return;
+    S.q = cotNueva(S.cfg); guardar(); pintarCot(); decir('Cotización nueva.'); $('cotizacion').scrollIntoView();
+  });
+
+  // lista: importar, editar, exportar
+  var editando = null, pegado = null;
+  function leerLista(filas, dec) {
+    var h = filas[0], cd = Tabla.columna(h, ['item', 'descripcion', 'producto', 'servicio', 'nombre', 'detalle']);
+    var cc = Tabla.columna(h, ['codigo', 'cod', 'sku', 'referencia']), cu = Tabla.columna(h, ['unidad', 'und', 'um']);
+    var ck = Tabla.columna(h, ['costo', 'coste', 'costo unitario', 'precio']), cm = Tabla.columna(h, ['margen %', 'margen', 'ganancia']);
+    if (cd === cc) cd = -1;
+    if (cd < 0 || ck < 0) return { falta: 'Necesito una columna «Ítem» (o Descripción) y una «Costo», con esos encabezados en la primera fila.' };
+    var items = [], malas = [];
+    filas.slice(1).forEach(function (f, i) {
+      var desc = String(f[cd]).trim(), costo = num(f[ck], dec), mt = cm < 0 ? '' : String(f[cm]).trim();
+      // En un .xlsx, 30 % llega como 0.3.
+      var margen = mt === '' ? '' : num(f[cm], dec);
+      if (typeof f[cm] === 'number' && f[cm] > 0 && f[cm] < 1) margen = r3(f[cm] * 100);
+      if (!desc || !(costo >= 0) || (margen !== '' && !(margen >= 0))) { malas.push(i + 2); return; }
+      items.push({ codigo: cc < 0 ? '' : String(f[cc]).trim(), desc: desc, unidad: cu < 0 ? '' : String(f[cu]).trim(), costo: costo, margen: margen, crudo: String(f[ck]) });
+    });
+    return { items: items, malas: malas, colCosto: ck };
+  }
+  function previa() {
+    var dec = $('pDec').value, r = leerLista(pegado.filas, dec), a = $('pAviso'), avisos = [];
+    $('pTabla').textContent = '';
+    $('bGuardarLista').disabled = !(r.items && r.items.length);
+    if (r.falta) avisos.push(r.falta);
+    else {
+      if (Tabla.norm(pegado.filas[0][r.colCosto]).indexOf('precio') > -1) avisos.push('Atención: la columna «' + pegado.filas[0][r.colCosto] + '» se toma como costo y se le sumará tu margen. Si ya son precios de venta, pon «Margen por defecto» en 0 en el paso 1.');
+      if (pegado.dudosos.length) avisos.push('Revisa: «' + pegado.dudosos[0] + '» puede leerse de dos formas. Mira la columna «Se leyó como» y cambia el separador si está mal.');
+      if (r.malas.length) avisos.push(r.malas.length + ' fila(s) no se importarán por falta de ítem o número mal escrito (filas ' + r.malas.slice(0, 8).join(', ') + ').');
+      var t = el('table', {}, [fila(['Código', 'Ítem', 'Unidad', 'Costo escrito', 'Se leyó como', 'Margen %'], 'th', ['', '', '', 'num', 'num', 'num'])]);
+      r.items.slice(0, 8).forEach(function (it) { t.appendChild(fila([it.codigo, it.desc, it.unidad, it.crudo, fmt(it.costo), it.margen === '' ? 'defecto' : fmt(it.margen, 2)], 'td', ['', '', '', 'num', 'num', 'num'])); });
+      $('pTabla').appendChild(el('div', { 'class': 'tabla-scroll' }, [t]));
+      $('pTabla').appendChild(el('p', { 'class': 'pequeno tenue', text: r.items.length + ' ítems listos para guardar.' }));
+    }
+    a.hidden = !avisos.length; a.textContent = avisos.join(' ');
+    return r;
+  }
+  Tabla.entrada($('importar'), {
+    ejemplo: 'Código\tÍtem\tUnidad\tCosto\tMargen %\nA1\tTablero melamina\tm2\t14.50\t35\nA2\tTapacanto\tm\t0.60\t\nA3\tMano de obra\thora\t6.00\t50',
+    boton: 'Revisar lista',
+    alCargar: function (filas, origen) {
+      var r = leerLista(filas, S.cfg.decimal);
+      var col = r.colCosto == null ? -1 : r.colCosto;
+      var d = detectarDecimal(col < 0 ? [] : filas.slice(1).map(function (f) { return f[col]; }), S.cfg.decimal);
+      pegado = { filas: filas, dudosos: d.dudosos, ejemplo: origen === 'ejemplo' };
+      $('pDec').value = d.dec; $('previa').hidden = false; previa();
+    }
+  });
+  $('pDec').addEventListener('change', previa);
+  $('bCancelarLista').addEventListener('click', function () { $('previa').hidden = true; pegado = null; });
+  $('bGuardarLista').addEventListener('click', function () {
+    var r = previa(); if (!r.items || !r.items.length) return;
+    if (pegado.ejemplo && !demo && S.lista.length && !confirm('Estos son ítems inventados de ejemplo. ¿Guardarlos en tu lista?')) return;
+    if ($('pModo').value === 'reemplazar') { if (S.lista.length && !confirm('Se borran los ' + S.lista.length + ' ítems actuales. ¿Continuar?')) return; S.lista = []; }
+    r.items.forEach(function (it) {
+      delete it.crudo;
+      var i = S.lista.findIndex(function (x) { return it.codigo ? x.codigo === it.codigo : !x.codigo && x.desc === it.desc; });
+      if (i > -1) S.lista[i] = it; else S.lista.push(it);
+    });
+    guardar(); pintarLista(); pintarElegir(); $('previa').hidden = true; pegado = null;
+    $('iEstado').textContent = r.items.length + ' ítems guardados.'; $('iEstado').className = 'pequeno ok';
+  });
+  $('bItem').addEventListener('click', function () {
+    var dec = S.cfg.decimal, desc = $('iDesc').value.trim(), costo = num($('iCosto').value, dec), m = $('iMargen').value.trim() === '' ? '' : num($('iMargen').value, dec);
+    var est = $('iEstado');
+    if (!desc || !(costo >= 0) || (m !== '' && !(m >= 0))) { est.textContent = 'Escribe el ítem y un costo válido.'; est.className = 'pequeno mal'; return; }
+    var it = { codigo: $('iCodigo').value.trim(), desc: desc, unidad: $('iUnidad').value.trim(), costo: costo, margen: m };
+    var i = editando ? S.lista.indexOf(editando) : S.lista.findIndex(function (x) { return it.codigo && x.codigo === it.codigo; });
+    if (it.codigo && S.lista.some(function (x, j) { return j !== i && x.codigo === it.codigo; })) { est.textContent = 'Ese código ya lo usa otro ítem.'; est.className = 'pequeno mal'; return; }
+    if (i > -1) S.lista[i] = it; else S.lista.push(it);
+    editando = null; ['iCodigo', 'iDesc', 'iUnidad', 'iCosto', 'iMargen'].forEach(function (id) { $(id).value = ''; });
+    guardar(); pintarLista(); pintarElegir(); est.textContent = 'Guardado: ' + desc + ' · costo ' + fmt(costo); est.className = 'pequeno ok';
+  });
+  $('iBuscar').addEventListener('input', pintarLista);
+  $('hBuscar').addEventListener('input', pintarHistorial);
+  function filasLista() { return [['Código', 'Ítem', 'Unidad', 'Costo', 'Margen %']].concat(S.lista.map(function (i) { return [i.codigo, i.desc, i.unidad, i.costo, i.margen]; })); }
+  $('bListaXlsx').addEventListener('click', function () { Tabla.descargarXLSX('lista-de-precios.xlsx', [{ nombre: 'Lista', filas: filasLista() }]); });
+  $('bListaCsv').addEventListener('click', function () {
+    // Con coma decimal el CSV usa punto y coma, como lo espera Excel en esa configuración.
+    var c = S.cfg.decimal === ',', f = filasLista().map(function (r) { return r.map(function (v) { return typeof v === 'number' && c ? String(v).replace('.', ',') : v; }); });
+    Tabla.descargarCSV('lista-de-precios.csv', f, c ? ';' : ',');
+  });
+  $('bRespaldo').addEventListener('click', function () { Tabla.descargar('respaldo-cotizador-' + hoy() + '.json', JSON.stringify(S, null, 1), 'application/json'); });
+  $('fRestaurar').addEventListener('change', function () {
+    var f = $('fRestaurar').files[0]; if (!f) return;
+    f.text().then(function (t) {
+      var o = null; try { o = JSON.parse(t); } catch (e) { o = null; }
+      if (!o || !o.cfg || !Array.isArray(o.lista) || !Array.isArray(o.historial)) { $('rEstado').textContent = 'Ese archivo no es un respaldo de este cotizador.'; $('rEstado').className = 'pequeno mal'; return; }
+      if (!confirm('Se reemplaza tu lista, historial y ajustes por los del respaldo. ¿Continuar?')) return;
+      demo = false; $('demo').hidden = true; S = sanear(o); guardar(); todo();
+      $('rEstado').textContent = 'Respaldo restaurado: ' + S.lista.length + ' ítems y ' + S.historial.length + ' cotizaciones.'; $('rEstado').className = 'pequeno ok';
+    });
+    $('fRestaurar').value = '';
+  });
+
+  // ejemplo: en memoria, sin tocar lo guardado
+  function ejemplo() {
+    var s = base();
+    Object.assign(s.cfg, { nombre: 'Taller de ejemplo', contacto: 'Calle Ejemplo 123 · dato inventado', impPct: '15', decimal: '.', condiciones: 'Anticipo del 50 % y saldo contra entrega.\nDatos de ejemplo: no es una oferta real.' });
+    s.lista = [
+      { codigo: 'A1', desc: 'Tablero melamina cortado', unidad: 'm2', costo: 14.5, margen: 35 },
+      { codigo: 'A2', desc: 'Tapacanto colocado', unidad: 'm', costo: 0.6, margen: '' },
+      { codigo: 'A3', desc: 'Mano de obra de armado', unidad: 'hora', costo: 6, margen: 50 }
+    ];
+    s.q = cotNueva(s.cfg);
+    s.q.cliente = 'Cliente de ejemplo';
+    s.q.lineas = [
+      { codigo: 'A1', desc: 'Tablero melamina cortado', unidad: 'm2', cant: '4', costo: '14.5', margen: '35', largo: '1.2', ancho: '0.6', merma: '10' },
+      { codigo: 'A2', desc: 'Tapacanto colocado', unidad: 'm', cant: '18', costo: '0.6', margen: '30', largo: '', ancho: '', merma: '' },
+      { codigo: 'A3', desc: 'Mano de obra de armado', unidad: 'hora', cant: '5', costo: '6', margen: '50', largo: '', ancho: '', merma: '' }
+    ];
+    return s;
+  }
+  $('bEjemplo').addEventListener('click', function () { demo = true; S = ejemplo(); $('demo').hidden = false; todo(); decir(''); $('dNegocio').open = false; $('dLista').open = false; $('cotizacion').scrollIntoView(); });
+  $('bSalir').addEventListener('click', function () { demo = false; S = cargar(); $('demo').hidden = true; todo(); decir(''); });
+
+  window.__autoprueba = function () {
+    var q = { modo: 'costo', descuento: '10', impPct: '15', lineas: [{ desc: 'x', cant: '4', largo: '1.2', ancho: '0.6', merma: '10', costo: '14.5', margen: '35' }, { desc: 'y', cant: '18', costo: '0.6', margen: '30' }] };
+    // A mano: 4×1.2×0.6×1.1 = 3.168 m2 × 19.58 = 62.03; 18 × 0.78 = 14.04; subtotal 76.07; desc 7.61; base 68.46; 15 % = 10.27; total 78.73; costo 45.94+10.80 = 56.74
+    var k = calcular(q, '.');
+    var casos = [
+      [k.lineas[0].cantidad, 3.168], [k.subtotal, 76.07], [k.total, 78.73], [k.costo, 56.74], [k.ganancia, 11.72],
+      [precioUnit(10, 30, 'costo'), 13], [precioUnit(10, 30, 'venta'), 14.29],
+      [num('1.234,50', ','), 1234.5], [num('1,234.50', '.'), 1234.5], [num('1,5', '.'), 1.5], [num('1.250', ','), 1250], [num('1.250', '.'), 1.25], [num('0.600', ','), 0.6],
+      [numeroLibre('COT-', 1, [{ num: 'COT-0001' }, { num: 'COT-0002' }]).n, 3],
+      [calcular({ modo: 'venta', lineas: [{ desc: 'x', cant: '1', costo: '5', margen: '100' }] }, '.').errores.length > 0 ? 1 : 0, 1]
+    ];
+    var mal = casos.map(function (c, i) { return c[0] === c[1] ? null : 'caso ' + (i + 1) + ': ' + c[0] + ' ≠ ' + c[1]; }).filter(Boolean);
+    return { ok: !mal.length, detalle: mal.join('; ') || casos.length + ' casos correctos' };
+  };
+
+  S = cargar();
+  todo();
+  $('sinGuardar').hidden = puedeGuardar;
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>
