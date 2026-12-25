@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hojas de ejercicios con clave y versiones A y B, para imprimir</title>
+<meta name="description" content="Pega tus preguntas e imprime gratis en A4, o descarga en Word, la hoja, dos versiones barajadas y sus claves. Sin registro.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 30px 0 6px; } .hero h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
+  #herramienta { padding-top: 12px; }
+  #texto { min-height: 230px; font-family: var(--mono); font-size: .9rem; }
+  .barra-botones { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .barra-botones .btn { padding: 10px 18px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .casillas label { display: inline-flex; gap: 6px; align-items: center; margin: 0 14px 8px 0; font-weight: 500; }
+  #avisos { color: var(--rojo); font-size: .9rem; }
+  #lectura-lista { font-size: .88rem; }
+  input[type="file"] { font-size: .85rem; }
+  #salida { max-height: 640px; overflow: auto; background: #efe8da; border-radius: var(--radio); padding: 12px; }
+  .hoja { background: #fff; color: #1d1c1a; max-width: 720px; margin: 0 auto 14px; padding: 26px; border: 1px solid var(--linea); overflow-wrap: anywhere; }
+  .hoja header { display: flex; gap: 14px; align-items: center; border-bottom: 1px solid #999; padding-bottom: 8px; margin-bottom: 14px; }
+  .hoja header img { max-height: 54px; max-width: 160px; }
+  .hoja header span { display: block; font-size: .82rem; color: #555; }
+  .hoja h3 { font-size: 1.2rem; } .hoja h4 { font-size: 1rem; margin: 18px 0 4px; color: var(--naranja-osc); }
+  .hoja p { margin: 0 0 6px; } .hoja .instr { font-style: italic; font-size: .9rem; }
+  .hoja .q { margin-top: 10px; break-inside: avoid; } .hoja .op { padding-left: 26px; margin-bottom: 2px; break-inside: avoid; }
+  .hoja .linea { border-bottom: 1px solid #999; height: 30px; }
+  .hoja .aciertos { text-align: right; font-weight: 650; margin-top: 18px; }
+  .hoja table.unir td { border: 0; padding: 5px 8px 5px 0; width: 50%; font-size: 1em; }
+  #impresion { display: none; }
+  @page { size: A4; margin: 15mm; }
+  @media print {
+    body.hay-hojas > *:not(#impresion) { display: none !important; }
+    body.hay-hojas #impresion { display: block; }
+    .hoja { border: 0; padding: 0; margin: 0; max-width: none; font-size: 11.5pt; break-after: page; }
+    .hoja:last-child { break-after: auto; }
+    .hoja h3, .hoja h4, .hoja .instr { break-after: avoid; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/hojas-de-ejercicios/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Hojas de ejercicios con clave y versiones A y B, para imprimir">
+<meta property="og:description" content="Pega tus preguntas e imprime gratis en A4, o descarga en Word, la hoja, dos versiones barajadas y sus claves. Sin registro.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/hojas-de-ejercicios/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Hoja, clave y dos versiones a partir de tus preguntas</h1>
+  <p class="bajada">Para cursos y comunidades: pega desde Excel o escribe, e imprime en A4 o descarga en Word. Gratis, sin registro.</p>
+</header>
+
+<main id="herramienta" class="contenedor">
+  <div class="dos">
+    <div>
+      <label for="texto">1. Tus preguntas y respuestas</label>
+      <textarea id="texto" spellcheck="true" placeholder="¿Qué función suma un rango?&#10;a) PROMEDIO&#10;*b) SUMA&#10;&#10;Una tabla dinámica resume datos. (V)&#10;El atajo para copiar es [Ctrl+C].&#10;KPI = Indicador clave&#10;CRM = Registro de clientes"></textarea>
+      <div class="barra-botones">
+        <button type="button" class="btn" id="ejemplo">Ver un ejemplo</button>
+        <button type="button" class="btn btn-secundario" id="vaciar">Vaciar</button>
+      </div>
+      <div class="campo"><label for="archivo">O abre un archivo (.xlsx, .csv, .txt)</label><input type="file" id="archivo" accept=".xlsx,.csv,.txt,.tsv"></div>
+      <details>
+        <summary>Cómo escribir cada tipo</summary>
+        <p><strong>Texto:</strong> opciones con a), b) o guion, y <code>*</code> en la correcta. Verdadero o falso: termina con <code>(V)</code> o <code>(F)</code>. Completar: pon la respuesta entre corchetes <code>[así]</code>. Unir: <code>término = definición</code>, una pareja por línea. Respuesta corta: la pregunta y debajo <code>Respuesta: …</code></p>
+        <p><strong>Desde Excel:</strong> una pregunta por fila. Pregunta | respuesta correcta | incorrecta | incorrecta. Con una sola respuesta: V o F es verdadero o falso; un término sin signo de pregunta ni punto final es una pareja para unir. Los encabezados son opcionales.</p>
+      </details>
+    </div>
+    <div>
+      <label for="curso">2. Encabezado (todo opcional)</label>
+      <div class="campo"><input id="curso" placeholder="Nombre del curso o comunidad" maxlength="90"></div>
+      <div class="campo"><input id="titulo" placeholder="Título de la hoja" maxlength="90" aria-label="Título de la hoja"></div>
+      <div class="campo"><input id="enlace" placeholder="Enlace de tu comunidad" maxlength="120" aria-label="Enlace de tu comunidad"></div>
+      <div class="campo"><input id="instrucciones" placeholder="Indicación para el alumno" maxlength="200" aria-label="Indicación para el alumno"></div>
+      <div class="campo"><label for="logo">Logo (PNG o JPG)</label><input type="file" id="logo" accept="image/*"><button type="button" class="btn btn-secundario pequeno" id="quitar-logo" hidden>Quitar logo</button></div>
+      <div class="casillas">
+        <label><input type="checkbox" id="nombre"> Línea de nombre y fecha</label>
+      </div>
+      <p class="pequeno tenue">Se guarda solo en este navegador. Nada se sube a internet.</p>
+      <div class="barra-botones">
+        <button type="button" class="btn btn-secundario" id="respaldo">Guardar respaldo</button>
+      </div>
+      <div class="campo"><label for="restaurar">Restaurar un respaldo</label><input type="file" id="restaurar" accept=".json"></div>
+    </div>
+  </div>
+
+  <p id="resumen" role="status"><strong></strong></p>
+  <ul id="avisos" hidden></ul>
+  <details id="lectura" hidden><summary>Revisa cómo se leyó cada pregunta</summary><ol id="lectura-lista"></ol></details>
+
+  <div id="resultado-zona" hidden>
+    <h2>3. Imprime o descarga</h2>
+    <div class="casillas">
+      <label><input type="checkbox" id="h-Original" checked> Hoja en tu orden</label>
+      <label><input type="checkbox" id="h-A" checked> Versión A</label>
+      <label><input type="checkbox" id="h-B" checked> Versión B</label>
+      <label><input type="checkbox" id="h-claves" checked> Imprimir también las claves</label>
+    </div>
+    <div class="barra-botones">
+      <button type="button" class="btn" id="imprimir">Imprimir o guardar PDF</button>
+      <button type="button" class="btn btn-secundario" id="docx-hojas">Hojas en Word</button>
+      <button type="button" class="btn btn-secundario" id="docx-claves">Claves en Word</button>
+      <button type="button" class="btn btn-secundario" id="rebarajar">Barajar de nuevo</button>
+    </div>
+    <p class="pequeno tenue">Las claves salen en páginas aparte, al final. Si vas a repartir el PDF, desmarca las claves. En el diálogo de impresión, desactiva «Encabezados y pies de página».</p>
+    <div id="salida"></div>
+  </div>
+</main>
+
+<section class="contenedor">
+  <h2>Cómo se arman las versiones</h2>
+  <ul class="limpia">
+    <li>Las preguntas se agrupan por tipo, y la numeración es continua.</li>
+    <li>A y B cambian el orden de las preguntas y de las opciones dentro de cada parte. Cada una tiene su propia clave.</li>
+    <li>«Todas las anteriores» y «Ninguna de las anteriores» quedan al final. Si una opción menciona letras (por ejemplo «a y b»), esa pregunta conserva su orden.</li>
+    <li>En «unir», la columna de la derecha sale mezclada, en grupos de hasta 8 parejas.</li>
+    <li>Las versiones no cambian al recargar. Solo cambian con «Barajar de nuevo» o al editar las preguntas.</li>
+  </ul>
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No escribe ni corrige preguntas: usa las tuyas. Revisa la clave antes de repartirla.</li>
+    <li>No califica en línea ni admite imágenes o fórmulas matemáticas dentro de las preguntas.</li>
+    <li>De un .xlsx lee solo la primera hoja.</li>
+    <li>No probado en Mac, Safari, iPhone ni Google Docs.</li>
+  </ul>
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Es un generador de hojas de trabajo gratis?</summary><p>Sí. Este creador de hojas de ejercicios permite imprimir y descargar en Word sin cuenta y sin marca de agua.</p></details>
+  <details><summary>¿Puedo crear una hoja de trabajo desde Word?</summary><p>Sí: copia las preguntas de tu documento y pégalas en el cuadro. Revisa las opciones: si Word usa numeración automática, puede que tengas que escribir a), b), c) a mano.</p></details>
+  <details><summary>¿Sirve para crear un examen con versiones diferentes?</summary><p>Sirve para pruebas cortas y repasos: genera las versiones A y B con su clave. No es un sistema de examen vigilado.</p></details>
+  <details><summary>¿Cómo saco las hojas de ejercicios para imprimir en PDF?</summary><p>Toca «Imprimir o guardar PDF» y elige «Guardar como PDF» como impresora. El tamaño ya está en A4.</p></details>
+  <p><a data-par>¿Tus lecciones están grabadas y no tienes las preguntas? Mira cómo convertir clases en guías y ejercicios.</a></p>
+</section>
+
+
+
+<div id="impresion"></div>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

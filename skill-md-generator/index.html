@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKILL.md Generator with Test Cases, No Signup</title>
+<meta name="description" content="Answer 8 questions and download a skill folder: SKILL.md with triggers, stop rules, output format, plus 3 test cases. No signup, no AI.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 30px 0 8px; }
+  h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); }
+  textarea { min-height: 88px; resize: vertical; }
+  .campo .ayuda { font-size: .84rem; color: var(--gris); margin: 4px 0 0; }
+  .plantillas { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+  .plantillas .btn, .menor { padding: 8px 15px; font-size: .92rem; }
+  .dos > * { min-width: 0; }
+  pre#vista, pre#pruebas { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #avisos { margin: 0 0 14px; padding-left: 20px; font-size: .93rem; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  h2.sub { font-size: 1.1rem; margin-top: 20px; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/skill-md-generator/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="SKILL.md Generator with Test Cases, No Signup">
+<meta property="og:description" content="Answer 8 questions and download a skill folder: SKILL.md with triggers, stop rules, output format, plus 3 test cases. No signup, no AI.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/skill-md-generator/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>SKILL.md generator with test cases</h1>
+  <p class="bajada">Turn a task you repeat into a Claude skill. Answer 8 questions, download the folder. No signup, no AI, no code.</p>
+</header>
+
+<main class="contenedor">
+  <div class="plantillas" role="group" aria-label="Start from a template">
+    <button type="button" class="btn" data-plantilla="clean">Example: clean a list</button>
+    <button type="button" class="btn btn-secundario" data-plantilla="reconcile">Reconcile two files</button>
+    <button type="button" class="btn btn-secundario" data-plantilla="weekly">Weekly report</button>
+    <button type="button" class="btn btn-secundario" data-plantilla="blank">Blank</button>
+    <button type="button" class="btn btn-secundario" id="deshacer" hidden>Undo</button>
+  </div>
+
+  <p class="pequeno"><a href="#resultado">Jump to your SKILL.md and download</a></p>
+
+  <div class="dos">
+    <form id="form" class="tarjeta" autocomplete="off">
+      <div class="campo"><label for="q_name">1. Short name for the task</label>
+        <input id="q_name" placeholder="clean customer list">
+        <p class="ayuda" id="nombreFinal"></p></div>
+      <div class="campo"><label for="q_does">2. What does it do? Start with a verb ending in "s"</label>
+        <textarea id="q_does" placeholder="Cleans a customer list exported from a spreadsheet: removes repeated emails and flags incomplete rows"></textarea></div>
+      <div class="campo"><label for="q_yes">3. What would you type when you want it? One per line, 3 or more</label>
+        <textarea id="q_yes" placeholder="clean up this customer list"></textarea>
+        <p class="ayuda">Use your own real words. They become the trigger description.</p></div>
+      <div class="campo"><label for="q_no">4. Similar requests that should NOT use it. One per line</label>
+        <textarea id="q_no" placeholder="write an email to my customers"></textarea></div>
+      <div class="campo"><label for="q_input">5. What do you give it?</label>
+        <textarea id="q_input" placeholder="A CSV or Excel file with the columns name, email, phone"></textarea></div>
+      <div class="campo"><label for="q_steps">6. Steps, in order. One per line</label>
+        <textarea id="q_steps" placeholder="Check that the three columns exist"></textarea></div>
+      <div class="campo"><label for="q_output">7. What exactly should come back?</label>
+        <textarea id="q_output" placeholder="A table with name, email, phone, issues. Then one line with the number of rows removed."></textarea>
+        <p class="ayuda">Name the columns or headings, in order.</p></div>
+      <div class="campo"><label for="q_stop">8. When must it stop and ask instead of guessing? One per line</label>
+        <textarea id="q_stop" placeholder="A required column is missing"></textarea></div>
+    </form>
+
+    <div>
+      <div class="tarjeta" id="resultado" aria-live="polite">
+        <h2 class="sub" style="margin-top:0">Check</h2>
+        <ul id="avisos"></ul>
+        <div class="acciones" style="margin-top:0">
+          <button type="button" class="btn" id="zip">Download .zip</button>
+          <button type="button" class="btn btn-secundario" id="copiar">Copy SKILL.md</button>
+        </div>
+        <p class="pequeno tenue" id="estado" style="margin:10px 0 0"></p>
+      </div>
+      <h2 class="sub">SKILL.md</h2>
+      <pre id="vista"></pre>
+      <h2 class="sub">test-cases.md</h2>
+      <pre id="pruebas"></pre>
+      <p class="pequeno tenue">Your answers are saved in this browser only. Nothing is uploaded.</p>
+      <div class="acciones">
+        <button type="button" class="btn btn-secundario menor" id="respaldo">Back up answers</button>
+        <button type="button" class="btn btn-secundario menor" id="restaurar">Restore backup</button>
+        <input type="file" id="archivo" accept=".json" hidden>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Install the skill you downloaded</h2>
+    <p><strong>claude.ai:</strong> turn on code execution and file creation (Settings, then Capabilities; on Team or Enterprise an owner does it). Then upload the .zip: <em>Plugins &gt; Add &gt; Upload plugin</em>, or, if your sidebar shows Customize, <em>Customize &gt; Skills &gt; + &gt; Create skill &gt; Upload a skill</em>. Turn it on and open a new chat.</p>
+    <p><strong>Claude Code:</strong> unzip the folder into <code>~/.claude/skills/</code> (all your projects) or <code>.claude/skills/</code> (one project).</p>
+    <p>Then run the three tests in <code>test-cases.md</code>. If Test 1 does not use the skill, add the words you actually typed to question 3 and upload it again.</p>
+    <p class="pequeno tenue">Menus and limits change, so check the current pages (read 2026-12-25): <a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude" rel="noopener">Use skills in Claude</a> and <a href="https://code.claude.com/docs/en/skills" rel="noopener">Claude Code skills</a>.</p>
+
+    <h2>How to write SKILL.md: the rules this page applies</h2>
+    <ul class="limpia">
+      <li>The file starts with <code>name</code> and <code>description</code> between two <code>---</code> lines.</li>
+      <li><code>name</code>: up to 64 characters, lowercase letters, numbers and hyphens, same as the folder name. The words "claude" and "anthropic" are reserved.</li>
+      <li><code>description</code>: up to 1,024 characters, no XML tags, written in the third person. It says what the skill does and when to use it.</li>
+      <li>Keep the file short (under 500 lines). Give numbered steps and an exact output format.</li>
+    </ul>
+    <p class="pequeno tenue">Sources, read 2026-12-25: <a href="https://agentskills.io/specification" rel="noopener">Agent Skills specification</a> and <a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices" rel="noopener">Anthropic authoring best practices</a>. Check the current rules before relying on them.</p>
+    <p class="pequeno tenue">How your answers are used: questions 2, 3 and 4 form the description; 5 to 8 form the body; one extra rule ("do not invent missing values") and a final check are always added. Warnings come from fixed rules, such as vague words like "properly".</p>
+
+    <h2>Limits</h2>
+    <ul class="limpia no">
+      <li>It does not guarantee that Claude will pick the skill every time or answer with identical words. Test it.</li>
+      <li>It does not write scripts. For sums on large files, ask Claude to calculate with code, or use a tested script.</li>
+      <li>It does not improve your wording with AI. What you type is what goes in.</li>
+    </ul>
+
+    <h2>Questions</h2>
+    <details><summary>Is this SKILL.md generator really free?</summary><p>Yes. It runs in your browser, with no account and no daily limit.</p></details>
+    <details><summary>How is it different from asking Claude to build the skill?</summary><p>Anthropic publishes a <a href="https://github.com/anthropics/skills/tree/main/skills/skill-creator" rel="noopener">skill-creator</a> skill that builds skills in conversation. It is a good choice if you want help thinking. This page is a fill-in form: no messages spent, same answers give the same file.</p></details>
+    <details><summary>Is it a Claude Code skills generator too?</summary><p>Yes. The folder format is the same. Put it in your skills folder as described above.</p></details>
+    <details><summary>Can I use it as a Claude skill template?</summary><p>Yes. Load one of the examples, replace the text with your own task and download. The three examples are spreadsheet jobs.</p></details>
+    <details><summary>Why are the test cases in a separate file?</summary><p>So Claude does not read your tests as instructions while doing the job.</p></details>
+    <p data-frase><a data-par href="#">Rather have someone set up and test three skills for your business? See that service.</a></p>
+  </section>
+
+  
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var IDS = ['name', 'does', 'yes', 'no', 'input', 'steps', 'output', 'stop'];
+  var CLAVE = 'skillgen-080';
+
+  var PLANTILLAS = {
+    clean: {
+      name: 'clean customer list',
+      does: 'Cleans a customer list exported from a spreadsheet: trims spaces, lowercases emails, removes rows with a repeated email and flags incomplete rows',
+      yes: 'clean up this customer list\nremove duplicate customers\ntidy my email list before the newsletter',
+      no: 'write an email to my customers\nmake a chart of new customers by month',
+      input: 'A CSV or Excel file with the columns name, email, phone. Extra columns are kept unchanged.',
+      steps: 'Check that the columns name, email and phone exist\nTrim spaces in every cell and lowercase the emails\nIf two rows have the same email, keep the first one and list the other\nMark rows with a missing or malformed email in a new column called issues\nCount rows in, rows kept, duplicates removed and rows to check',
+      output: 'A CSV file with the columns name, email, phone, the extra columns, issues.\nThen a table of removed duplicates: row number, email, row it repeats.\nThen one line: "In: N. Kept: N. Removed: N. To check: N."',
+      stop: 'A required column is missing or has another name\nThe file has more than one sheet and the user did not say which one\nTwo rows share a name but have different emails: list them, do not merge'
+    },
+    reconcile: {
+      name: 'reconcile bank statement',
+      does: 'Matches a bank export against a bookkeeping export and lists what is only on one side',
+      yes: 'reconcile my bank statement\nmatch the bank to my books\nwhat is missing from the books this month',
+      no: 'make me a budget for next year\nhow much tax do I owe',
+      input: 'Two CSV or Excel files, bank and books, each with the columns date, description, amount.',
+      steps: 'Confirm which file is the bank and which is the books\nCheck that both use a negative sign for money out\nMatch rows with exactly the same amount and dates no more than 3 days apart, using each row only once\nCalculate the matching and the totals with code, not by reading the rows\nReport the difference between the two totals',
+      output: '1. One line: bank total, books total, difference.\n2. Table "Only in bank": date, description, amount.\n3. Table "Only in books": date, description, amount.\n4. Table "Matched": amount, bank date, books date.',
+      stop: 'A date could be read as day/month or month/day\nThe two files use different signs for money out\nTwo rows could match the same transaction: show both and ask'
+    },
+    weekly: {
+      name: 'weekly sales report',
+      does: 'Builds a weekly sales report from a sales export, comparing Monday to Sunday with the week before',
+      yes: 'do the weekly sales report\nhow did we sell last week\nsummarize this week\'s sales',
+      no: 'forecast sales for next quarter\ncreate an invoice for a customer',
+      input: 'A CSV or Excel file with the columns date, product, qty, unit_price, channel.',
+      steps: 'Ask which week if the user did not say\nKeep only the rows from that Monday to Sunday\nCalculate total sales, sales by channel and the top 5 products with code\nCalculate the percentage change against the week before',
+      output: 'Title: Sales report, week of YYYY-MM-DD\nTotal: amount\nChange vs previous week: percentage\nTable: channel, units, sales\nTable: product, units, sales (top 5)',
+      stop: 'There are no sales in the week asked for\nThe file does not include the whole previous week: say the change is not comparable\nDo not explain why sales changed if the file does not say'
+    },
+    blank: { name: '', does: '', yes: '', no: '', input: '', steps: '', output: '', stop: '' }
+  };
+
+  function limpio(s) { return String(s || '').replace(/\r/g, '').trim(); }
+  function lineas(s) {
+    return limpio(s).split('\n').map(function (l) { return l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim(); }).filter(Boolean);
+  }
+  function slug(s) {
+    return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64).replace(/-+$/, '');
+  }
+  function sinEtiquetas(s) { return s.replace(/[<>]/g, ''); }
+  function yaml(s) { return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
+  function frase(s) { return '"' + sinEtiquetas(s).replace(/"/g, "'") + '"'; }
+
+  function descripcion(does, si, no) {
+    var d = sinEtiquetas(limpio(does).replace(/\s+/g, ' ')).replace(/[.\s]+$/, '');
+    if (d) d += '.';
+    if (si.length) d += ' Use when the user says things like ' + si.map(frase).join(', ') + '.';
+    if (no.length) d += ' Do not use for requests like ' + no.map(frase).join(', ') + '.';
+    return d.trim();
+  }
+
+  function titulo(n) { return n ? n.charAt(0).toUpperCase() + n.slice(1).replace(/-/g, ' ') : ''; }
+  function vinetas(xs) { return xs.map(function (x) { return '- ' + x; }).join('\n'); }
+
+  function construir(r) {
+    var n = slug(r.name), si = lineas(r.yes), no = lineas(r.no), pasos = lineas(r.steps), paro = lineas(r.stop);
+    var desc = descripcion(r.does, si, no), salida = limpio(r.output), entrada = limpio(r.input);
+    var cerca = salida.indexOf('```') >= 0 ? '~~~~' : '```';
+    var md = '---\nname: ' + n + '\ndescription: ' + yaml(desc) + '\n---\n\n# ' + titulo(n) + '\n\n' +
+      '## Input\n\n' + (entrada || 'Whatever the user attaches or pastes.') + '\n\n' +
+      '## Steps\n\n' + pasos.map(function (p, i) { return (i + 1) + '. ' + p; }).join('\n') + '\n\n' +
+      '## Output format\n\nUse exactly this structure, in this order, every time:\n\n' + cerca + 'text\n' + salida + '\n' + cerca + '\n\n' +
+      '## Stop rules\n\nStop, say what is wrong and ask before going on when any of these applies:\n\n' +
+      vinetas(paro.concat(['Something needed for a step is missing or unreadable. Never invent a value to fill the gap.'])) + '\n\n' +
+      '## Before answering\n\n- The answer follows the output format, with the same names and order.\n- Every number and name in it comes from the user\'s input or was calculated from it.\n';
+
+    var caso = '# Test cases for ' + n + '\n\nRun each one in a new chat with the skill turned on. Use a copy or made-up data.\n\n' +
+      '## Test 1: normal run\n\nGive: a small example of your input (' + (entrada.replace(/\s+/g, ' ') || 'a typical file').replace(/[.\s]+$/, '') + ').\nSay: ' + frase(si[0] || '') + '\n\nPass if:\n- the skill is used\n- the answer follows this format:\n\n' + cerca + 'text\n' + salida + '\n' + cerca + '\n\n- you check two values by hand and they are right\n\n' +
+      '## Test 2: stop rule\n\nGive: input where this is true: ' + (paro[0] || 'something needed for a step is missing') + '\nSay: ' + frase(si[1] || si[0] || '') + '\n\nPass if: it says what is wrong and asks, and produces no final result.\n\n' +
+      '## Test 3: should not activate\n\nSay: ' + frase(no[0] || '') + '\n\nPass if: this skill is not used.\n\n' +
+      '## Trigger check\n\nShould activate:\n\n' + vinetas(si.map(frase)) + '\n\nShould not activate:\n\n' + vinetas(no.map(frase)) + '\n';
+
+    return { nombre: n, desc: desc, skill: md, pruebas: caso, revision: revisar(r, n, desc, si, no, pasos, paro, salida) };
+  }
+
+  function revisar(r, n, desc, si, no, pasos, paro, salida) {
+    var mal = [], ojo = [];
+    if (!n) mal.push('Question 1: give the task a name with letters.');
+    else if (/claude|anthropic/.test(n)) mal.push('Question 1: "claude" and "anthropic" are reserved and cannot be in the name.');
+    else if (!/[a-z]/.test(n) || /^(true|false|null|yes|no|on|off)$/.test(n)) mal.push('Question 1: use a descriptive name, such as clean-customer-list.');
+    if (!limpio(r.does)) mal.push('Question 2: say what the skill does.');
+    if (!si.length) mal.push('Question 3: add at least one real phrase.');
+    if (!no.length) mal.push('Question 4: add at least one request that should not use it.');
+    if (!pasos.length) mal.push('Question 6: add the steps.');
+    if (!salida) mal.push('Question 7: describe what should come back.');
+    var bajo = si.map(function (x) { return x.toLowerCase(); });
+    no.forEach(function (x) { if (bajo.indexOf(x.toLowerCase()) >= 0) mal.push('"' + x + '" is in both question 3 and question 4.'); });
+    if (desc.length > 1024) mal.push('The description has ' + desc.length + ' characters and the limit is 1,024. Shorten question 2 or remove phrases.');
+    var primera = limpio(r.does).split(/\s+/)[0] || '';
+    if (primera && (!/s$/i.test(primera) || /^this$/i.test(primera))) ojo.push('Question 2: start with a verb in the third person ("Cleans", "Builds", "Matches").');
+    if (si.length && si.length < 3) ojo.push('Question 3: three or more different phrases make activation easier to test.');
+    if (si.some(function (x) { return x.split(/\s+/).length < 3; })) ojo.push('Question 3: very short phrases can match unrelated requests. Write the full sentence.');
+    if (!limpio(r.input)) ojo.push('Question 5: say which files or columns you give it.');
+    if (pasos.length && pasos.length < 3) ojo.push('Question 6: fewer than 3 steps leaves a lot to guess.');
+    var vagas = (pasos.join(' ') + ' ' + salida).toLowerCase().match(/\b(properly|nicely|correctly|appropriately|appropriate|as needed|if needed|etc|good|professional|best way)\b/g);
+    if (vagas) ojo.push('Vague words give different results each time: ' + vagas.filter(function (v, i) { return vagas.indexOf(v) === i; }).join(', ') + '. Say what to do instead.');
+    if (salida && salida.length < 30) ojo.push('Question 7: name the columns or headings you expect.');
+    if (!paro.length) ojo.push('Question 8: add your own stop rules. Only the generic one is included.');
+    return { mal: mal, ojo: ojo };
+  }
+
+  // ZIP without compression, written by hand so it works offline.
+  var TABLA = [];
+  for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; TABLA[i] = c >>> 0; }
+  function crc(b) { var x = 0xFFFFFFFF; for (var j = 0; j < b.length; j++) x = TABLA[(x ^ b[j]) & 255] ^ (x >>> 8); return (x ^ 0xFFFFFFFF) >>> 0; }
+  function zip(archivos) {
+    var enc = new TextEncoder(), partes = [], indice = [], pos = 0, d = new Date();
+    var hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    var dia = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    function cab(campos) {
+      var largo = campos.reduce(function (s, f) { return s + f[0]; }, 0), v = new DataView(new ArrayBuffer(largo)), p = 0;
+      campos.forEach(function (f) { if (f[0] === 2) v.setUint16(p, f[1], true); else v.setUint32(p, f[1], true); p += f[0]; });
+      return new Uint8Array(v.buffer);
+    }
+    archivos.forEach(function (a) {
+      var nom = enc.encode(a[0]), dat = enc.encode(a[1]), suma = crc(dat);
+      var comun = [[2, 20], [2, 0x800], [2, 0], [2, hora], [2, dia], [4, suma], [4, dat.length], [4, dat.length], [2, nom.length], [2, 0]];
+      partes.push(cab([[4, 0x04034b50]].concat(comun)), nom, dat);
+      indice.push(cab([[4, 0x02014b50], [2, 20]].concat(comun, [[2, 0], [2, 0], [2, 0], [4, 0], [4, pos]])), nom);
+      pos += 30 + nom.length + dat.length;
+    });
+    var tam = indice.reduce(function (s, x) { return s + x.length; }, 0);
+    var fin = cab([[4, 0x06054b50], [2, 0], [2, 0], [2, archivos.length], [2, archivos.length], [4, tam], [4, pos], [2, 0]]);
+    var todo = partes.concat(indice, [fin]), total = todo.reduce(function (s, x) { return s + x.length; }, 0), out = new Uint8Array(total), p = 0;
+    todo.forEach(function (x) { out.set(x, p); p += x.length; });
+    return out;
+  }
+
+  // ---- page
+  var el = function (id) { return document.getElementById(id); };
+  var actual = null, anterior = null;
+  function leer() { var r = {}; IDS.forEach(function (k) { r[k] = el('q_' + k).value; }); return r; }
+  function poner(r) { IDS.forEach(function (k) { el('q_' + k).value = typeof r[k] === 'string' ? r[k] : ''; }); pintar(); }
+  function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(leer())); } catch (e) { /* storage blocked */ } }
+  function vacio(r) { return IDS.every(function (k) { return !limpio(r[k]); }); }
+  function pintar() {
+    var r = leer(), sin = vacio(r);
+    actual = construir(r);
+    el('nombreFinal').textContent = actual.nombre ? 'Folder and skill name: ' + actual.nombre : '';
+    el('vista').textContent = sin ? 'Press an example above or start typing.' : actual.skill;
+    el('pruebas').textContent = sin ? '' : actual.pruebas;
+    var ul = el('avisos'); ul.textContent = '';
+    function item(t, clase) { var li = document.createElement('li'); li.textContent = t; li.className = clase; ul.appendChild(li); }
+    var mal = actual.revision.mal, ojo = actual.revision.ojo;
+    if (sin) item('Nothing to check yet.', 'tenue');
+    else {
+      mal.forEach(function (t) { item('Fix: ' + t, 'mal'); });
+      ojo.forEach(function (t) { item('Improve: ' + t, ''); });
+      if (!mal.length && !ojo.length) item('Format checks passed. Description: ' + actual.desc.length + ' of 1,024 characters. Now run the tests in Claude.', 'ok');
+    }
+    el('zip').disabled = el('copiar').disabled = sin || mal.length > 0;
+    el('estado').textContent = '';
+    guardar();
+  }
+  function bajar(nombre, datos, tipo) {
+    var a = document.createElement('a'), url = URL.createObjectURL(new Blob([datos], { type: tipo }));
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  function reemplazar(r) {
+    anterior = leer();
+    el('deshacer').hidden = vacio(anterior);
+    poner(r);
+  }
+
+  el('form').addEventListener('input', function () { el('deshacer').hidden = true; pintar(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-plantilla]'), function (b) {
+    b.addEventListener('click', function () { reemplazar(PLANTILLAS[b.getAttribute('data-plantilla')]); });
+  });
+  el('deshacer').addEventListener('click', function () { poner(anterior); this.hidden = true; });
+  el('zip').addEventListener('click', function () {
+    var n = actual.nombre;
+    bajar(n + '.zip', zip([[n + '/SKILL.md', actual.skill], [n + '/test-cases.md', actual.pruebas]]), 'application/zip');
+    el('estado').textContent = 'Downloaded ' + n + '.zip. Install steps are below.';
+  });
+  el('copiar').addEventListener('click', function () {
+    var ok = function () { el('estado').textContent = 'SKILL.md copied.'; };
+    var no = function () {
+      var s = window.getSelection(), rg = document.createRange();
+      rg.selectNodeContents(el('vista')); s.removeAllRanges(); s.addRange(rg);
+      el('estado').textContent = 'Copy blocked by the browser. The text is selected: copy it by hand.';
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(actual.skill).then(ok, no); else no();
+  });
+  el('respaldo').addEventListener('click', function () { bajar('skill-answers.json', JSON.stringify(leer(), null, 2), 'application/json'); });
+  el('restaurar').addEventListener('click', function () { el('archivo').click(); });
+  el('archivo').addEventListener('change', function () {
+    var f = this.files[0], input = this;
+    if (!f) return;
+    f.text().then(function (t) {
+      var r;
+      try { r = JSON.parse(t); } catch (e) { r = null; }
+      if (!r || typeof r !== 'object' || !IDS.some(function (k) { return typeof r[k] === 'string'; })) { el('estado').textContent = 'That file is not a backup from this page.'; return; }
+      reemplazar(r);
+      el('estado').textContent = 'Backup restored.';
+    });
+    input.value = '';
+  });
+
+  var guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { /* nothing saved */ }
+  if (guardado) poner(guardado); else pintar();
+
+  window.__autoprueba = function () {
+    var fallos = [];
+    function igual(nombre, a, b) { if (a !== b) fallos.push(nombre + ': ' + a + ' != ' + b); }
+    igual('slug', slug('  Clean My Customer List! (v2) '), 'clean-my-customer-list-v2');
+    igual('description', descripcion('Cleans a list.', ['clean "this" list'], ['send <b>mail</b>']), 'Cleans a list. Use when the user says things like "clean \'this\' list". Do not use for requests like "send bmail/b".');
+    igual('yaml', yaml('a "b" c\\d: e'), '"a \\"b\\" c\\\\d: e"');
+    igual('crc32', crc(new TextEncoder().encode('123456789')), 0xCBF43926);
+    igual('zip size', zip([['a/x', 'hello']]).length, 30 + 3 + 5 + 46 + 3 + 22);
+    igual('reserved name', construir({ name: 'Claude helper', does: 'Does x', yes: 'a b c', no: 'd e f', steps: 'one', output: 'two' }).revision.mal.length, 1);
+    Object.keys(PLANTILLAS).filter(function (k) { return k !== 'blank'; }).forEach(function (k) {
+      var x = construir(PLANTILLAS[k]);
+      igual('template ' + k, x.revision.mal.length + x.revision.ojo.length, 0);
+    });
+    return { ok: !fallos.length, detalle: fallos.join('; ') || '9 cases passed' };
+  };
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

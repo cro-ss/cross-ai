@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drywall &amp; Paint Calculator by Room + Shopping List</title>
+<meta name="description" content="Enter your rooms once and get sheets, mud, tape, screws, primer and paint, per room and as one printable shopping list.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+ .hero{padding:26px 0 8px}.hero h1{font-size:clamp(1.6rem,4.5vw,2.4rem)}
+ section{padding:18px 0}
+ .room{margin-bottom:14px}
+ .room .fila{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+ .checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px}
+ .checks label{font-weight:500;display:flex;gap:6px;align-items:center;margin:0}
+ .mini{padding:7px 14px;font-size:.88rem}
+ #msg{color:var(--rojo);font-weight:600}
+ td.num{white-space:nowrap}
+ #list td.num{white-space:normal;text-align:left}
+ @media (max-width:560px){#list th,#list td{padding:7px 4px;font-size:.82rem}}
+ @media print{body>*:not(#results){display:none!important}#results .no-imprimir,#results .acciones{display:none!important}#results{width:100%}.tabla-scroll{overflow:visible}table{font-size:9.5pt}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/drywall-paint-calculator/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Drywall &amp; Paint Calculator by Room + Shopping List">
+<meta property="og:description" content="Enter your rooms once and get sheets, mud, tape, screws, primer and paint, per room and as one printable shopping list.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/drywall-paint-calculator/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Drywall &amp; paint calculator by room</h1>
+  <p class="bajada">Type each room once. Get sheets, mud, tape, screws, corner bead, primer and paint, room by room and as one shopping list.</p>
+  <div class="acciones no-imprimir">
+    <button class="btn" type="button" id="example">Try a 3-room example</button>
+    <button class="btn btn-secundario" type="button" id="clear">Start empty</button>
+  </div>
+</header>
+
+<section class="contenedor no-imprimir">
+  <h2>Rooms</h2>
+  <p class="tenue pequeno">US units. Lengths in feet: type <code>12.5</code> or <code>12'6</code>. Your work is saved in this browser only.</p>
+  <div id="rooms"></div>
+  <button class="btn btn-secundario" type="button" id="add">+ Add room</button>
+
+  <details id="settings">
+    <summary>Coverage rates, package sizes and waste (check them against your labels)</summary>
+    <div class="fila" id="cfg" style="margin-top:14px"></div>
+    <div class="checks"><label><input type="checkbox" id="deduct"> Deduct openings from drywall area</label>
+    <label><input type="checkbox" id="jobround"> Round sheets on the job total instead of per room</label></div>
+    <button class="btn btn-secundario mini" type="button" id="defaults">Restore default rates</button>
+  </details>
+</section>
+
+<section class="contenedor" id="results">
+  <h2>Shopping list</h2>
+  <p id="msg" role="status"></p>
+  <div id="jobname" class="campo no-imprimir"><label for="job">Job name (printed on the list)</label><input id="job" maxlength="80"></div>
+  <p id="printhead"></p>
+  <div class="tabla-scroll"><table id="list"></table></div>
+  <h3>By room</h3>
+  <div class="tabla-scroll"><table id="byroom"></table></div>
+  <p class="pequeno tenue">Planning estimate. Verify measurements on site and check coverage on the product you buy. Board type, thickness, fire rating and fastening follow your local code and the manufacturer's instructions.</p>
+  <div class="acciones">
+    <button class="btn" type="button" id="print">Print / save as PDF</button>
+    <button class="btn btn-secundario" type="button" id="csv">Download CSV</button>
+    <button class="btn btn-secundario" type="button" id="backup">Back up rooms</button>
+    <button class="btn btn-secundario" type="button" id="restore">Restore backup</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+</section>
+
+<section class="contenedor no-imprimir">
+  <h2>How it is calculated</h2>
+  <ul>
+    <li><b>Wall area</b> = 2 × (length + width) × height, minus doors, windows and other openings. <b>Ceiling</b> = length × width.</li>
+    <li><b>Sheets</b> = area × (1 + waste) ÷ sheet area, rounded up per room (or once on the job total if you choose).</li>
+    <li><b>Mud, tape, screws</b> use the square feet of sheets you buy, then round up to pails, rolls and boxes on the job total.</li>
+    <li><b>Paint</b> = area × coats ÷ coverage, plus the extra %. Openings are always deducted. <b>Primer</b> is one coat on the painted area.</li>
+    <li><b>Corner bead</b> = outside corners × sticks needed to reach the wall height.</li>
+  </ul>
+  <h3>Where the default rates come from</h3>
+  <p>USG installation guide <a href="https://images.finehomebuilding.com/app/uploads/2006/12/27185634/USG_Drywall_Finishing.pdf" target="_blank" rel="noopener">J371, rev. 2-03 (2003; copy hosted by Fine Homebuilding)</a>, per 1,000 sq ft of board: joint tape 370 ft; lightweight all-purpose ready-mixed compound 9.4 gal; First Coat primer 2.9 gal (about 345 sq ft per gallon). A USG submittal sheet for its ultra-lightweight compound gives <a href="https://images.homedepot-static.com/catalog/pdfImages/98/98cff922-2956-4d53-a3ca-44225327019e.pdf" target="_blank" rel="noopener">9 to 10 gal per 1,000 sq ft</a>. These are old documents: your product's current label wins.</p>
+  <p>Screws are <b>our planning allowance</b>, not a manufacturer figure: 1.0 per sq ft on walls and 1.25 on ceilings. Paint at 350 sq ft per gallon is also a starting value; Behr, for example, states a range of <a href="https://www.behr.com/how-to/interior/determine-how-much-interior-paint-to-buy" target="_blank" rel="noopener">250 to 400 sq ft per gallon</a> depending on the surface. Sources checked December 25, 2026.</p>
+  <h3>Limits</h3>
+  <ul class="limpia no">
+    <li>Rectangular rooms only. For an L-shaped room, split it into two and enter the shared open side as "other openings" (its width × height) in both.</li>
+    <li>No sloped or vaulted ceilings, no sheet-by-sheet cut layout, no metric units.</li>
+    <li>No framing, insulation, sanding supplies or trim paint.</li>
+  </ul>
+  <h2>Questions</h2>
+  <details><summary>Can a drywall calculator handle multiple rooms?</summary><p>Yes. Add as many rooms as you need. Each keeps its own size, openings and scope, and they add up into one list.</p></details>
+  <details><summary>How does this work as a drywall mud and tape calculator?</summary><p>It multiplies the square feet of board by the compound and tape rates, then rounds to the pail and roll sizes you set.</p></details>
+  <details><summary>Is it a drywall and paint calculator in one?</summary><p>Yes. The same room measurements feed the board list and the primer and paint list. Untick the drywall boxes for a paint-only room.</p></details>
+  <details><summary>Can I get a paint estimate by room?</summary><p>The "By room" table shows painted area, wall paint and ceiling paint for each room, before rounding to cans.</p></details>
+  <p>Working from PDF drawings instead of a tape measure? <a data-par href="#">See the takeoff-from-your-plans service</a>.</p>
+</section>
+
+
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function(){
+'use strict';
+var KEY='drywallPaint068';
+var DEF={waste:10,paintExtra:5,doorW:36,doorH:80,winW:36,winH:48,wallSheet:32,ceilSheet:32,mud:9.4,pail:4.5,tape:370,roll:500,scrW:1,scrC:1.25,box:1000,bead:10,primerCov:345,wallCov:350,ceilCov:350,wallCoats:2,ceilCoats:2,deduct:true,jobround:false};
+var SHEETS=[[32,'4×8 (32 sq ft)'],[40,'4×10 (40 sq ft)'],[48,'4×12 (48 sq ft)'],[54,'54 in × 12 ft (54 sq ft)']];
+var FIELDS=[['waste','Drywall waste %'],['paintExtra','Paint & primer extra %'],['wallSheet','Wall sheet','s'],['ceilSheet','Ceiling sheet','s'],['doorW','Door width (in)'],['doorH','Door height (in)'],['winW','Window width (in)'],['winH','Window height (in)'],['mud','Mud gal per 1,000 sq ft'],['pail','Mud pail size (gal)'],['tape','Tape ft per 1,000 sq ft'],['roll','Tape roll (ft)'],['scrW','Screws per sq ft, walls'],['scrC','Screws per sq ft, ceiling'],['box','Screws per box (see label)'],['bead','Corner bead stick (ft)'],['primerCov','Primer sq ft per gal'],['wallCov','Wall paint sq ft per gal'],['ceilCov','Ceiling paint sq ft per gal'],['wallCoats','Wall paint coats'],['ceilCoats','Ceiling paint coats']];
+var POSITIVE=['wallSheet','ceilSheet','pail','roll','box','bead','primerCov','wallCov','ceilCov'];
+var $=function(id){return document.getElementById(id)};
+function blank(n){return {name:'Room '+n,L:'',W:'',H:'8',dw:true,dc:true,pw:true,pc:true,doors:'1',wins:'1',other:'0',corners:'0'}}
+var EXAMPLE={job:'Example: ground floor',cfg:{},rooms:[
+ {name:'Living room',L:'16',W:'14',H:'9',dw:true,dc:true,pw:true,pc:true,doors:'2',wins:'3',other:'0',corners:'2'},
+ {name:'Bedroom',L:'12',W:"11'6",H:'8',dw:true,dc:true,pw:true,pc:true,doors:'2',wins:'1',other:'0',corners:'0'},
+ {name:'Hallway (paint only)',L:'14',W:'4',H:'8',dw:false,dc:false,pw:true,pc:true,doors:'4',wins:'0',other:'0',corners:'0'}]};
+var state={job:'',cfg:{},rooms:[blank(1)]};
+
+/* feet: 12 | 12.5 | 12'6 | 12' 6" | 12 ft 6 in */
+function feet(v){
+  var s=String(v).trim().toLowerCase().replace(/[’′]/g,"'").replace(/[”″]/g,'"');
+  if(/^(\d+(\.\d*)?|\.\d+)$/.test(s))return +s;
+  var m=s.match(/^(\d+)\s*(?:'|ft\.?|feet)\s*-?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in\.?|inches)?)?$/);
+  if(m&&(!m[2]||+m[2]<12))return +m[1]+(m[2]?+m[2]/12:0);
+  return NaN;
+}
+function nn(v){var s=String(v).trim();if(s==='')return 0;return /^(\d+(\.\d*)?|\.\d+)$/.test(s)?+s:NaN}
+function up(x){return Math.ceil(x-1e-9)+0}
+function cans(g){var p=Math.floor((g+1e-9)/5),c=up(g-5*p);if(c<0)c=0;if(c>=4){p++;c=0}return {pails:p,cans:c}}
+function f1(x){return (Math.round(x*10+1e-9)/10).toLocaleString('en-US')}
+function f0(x){return Math.round(x).toLocaleString('en-US')}
+
+function calc(rooms,c){
+  var x=1+c.waste/100,px=1+c.paintExtra/100,out={rooms:[],errors:[],sheets:{}};
+  var T={area:0,sheets:0,screws:0,bead:0,board:0,pWall:0,pCeil:0},exact={};
+  rooms.forEach(function(r,i){
+    var name=r.name||('Room '+(i+1)),L=feet(r.L),W=feet(r.W),H=feet(r.H);
+    if(String(r.L).trim()===''&&String(r.W).trim()==='')return;
+    var d=nn(r.doors),w=nn(r.wins),o=nn(r.other),k=nn(r.corners);
+    if(!(L>0&&W>0&&H>0)){out.errors.push(name+': check length, width and height (use 12.5 or 12\'6).');return}
+    if([d,w,o,k].some(isNaN)||d%1||w%1||k%1){out.errors.push(name+': doors, windows and corners must be whole numbers; other openings a number of sq ft.');return}
+    var gross=2*(L+W)*H,open=d*c.doorW*c.doorH/144+w*c.winW*c.winH/144+o,ceil=L*W;
+    if(open>=gross){out.errors.push(name+': openings are larger than the walls.');return}
+    var net=gross-open,dwArea=r.dw?(c.deduct?net:gross):0,dcArea=r.dc?ceil:0;
+    var exW=dwArea*x/c.wallSheet,exC=dcArea*x/c.ceilSheet;
+    var sw=c.jobround?exW:up(exW),sc=c.jobround?exC:up(exC);
+    var board=sw*c.wallSheet+sc*c.ceilSheet;
+    var R={name:name,wall:net,ceil:ceil,sw:sw,sc:sc,board:board,
+      screws:sw*c.wallSheet*c.scrW+sc*c.ceilSheet*c.scrC,
+      bead:r.dw?k*up(H/c.bead):0,
+      pWall:r.pw?net:0,pCeil:r.pc?ceil:0};
+    R.gWall=R.pWall*c.wallCoats/c.wallCov*px;
+    R.gCeil=R.pCeil*c.ceilCoats/c.ceilCov*px;
+    out.rooms.push(R);
+    exact[c.wallSheet]=(exact[c.wallSheet]||0)+sw;
+    exact[c.ceilSheet]=(exact[c.ceilSheet]||0)+sc;
+    T.board+=board;T.screws+=R.screws;T.bead+=R.bead;T.pWall+=R.pWall;T.pCeil+=R.pCeil;
+  });
+  if(c.jobround){ // round once per sheet size, then recompute board-based materials
+    T.board=0;T.screws=0;
+    var wallEx=0,ceilEx=0;out.rooms.forEach(function(R){wallEx+=R.sw;ceilEx+=R.sc});
+    var by={};
+    if(c.wallSheet===c.ceilSheet){by[c.wallSheet]=up(wallEx+ceilEx)}else{by[c.wallSheet]=up(wallEx);by[c.ceilSheet]=up(ceilEx)}
+    out.sheets=by;
+    Object.keys(by).forEach(function(s){T.board+=by[s]*s});
+    var ex=wallEx*c.wallSheet+ceilEx*c.ceilSheet;
+    if(ex>0)T.screws=T.board*(wallEx*c.wallSheet*c.scrW+ceilEx*c.ceilSheet*c.scrC)/ex;
+  }else out.sheets=exact;
+  T.mudGal=T.board*c.mud/1000;T.tapeFt=T.board*c.tape/1000;T.screws=up(T.screws);
+  T.pails=up(T.mudGal/c.pail);T.rolls=up(T.tapeFt/c.roll);T.boxes=up(T.screws/c.box);
+  T.primer=(T.pWall+T.pCeil)/c.primerCov*px;
+  T.wallPaint=T.pWall*c.wallCoats/c.wallCov*px;
+  T.ceilPaint=T.pCeil*c.ceilCoats/c.ceilCov*px;
+  out.total=T;return out;
+}
+
+function settings(){
+  var c={},k,bad=[];
+  for(k in DEF)c[k]=DEF[k];
+  FIELDS.forEach(function(f){
+    var v=state.cfg[f[0]];if(v===undefined)return;
+    var n=nn(v);
+    if(String(v).trim()===''||isNaN(n)||(POSITIVE.indexOf(f[0])>-1&&n<=0))bad.push(f[1]);else c[f[0]]=n;
+  });
+  ['deduct','jobround'].forEach(function(k){if(state.cfg[k]!==undefined)c[k]=!!state.cfg[k]});
+  return {c:c,bad:bad};
+}
+function gal(g){var q=cans(g),a=[];if(q.pails)a.push(q.pails+' × 5-gal pail');if(q.cans)a.push(q.cans+' × 1-gal can');return a.join(' + ')||'0'}
+function shopping(res,c){
+  var T=res.total,rows=[];
+  Object.keys(res.sheets).sort().forEach(function(s){
+    var n=res.sheets[s];if(!n)return;
+    var label=SHEETS.filter(function(a){return a[0]==s})[0];
+    rows.push(['Drywall sheets '+(label?label[1]:s+' sq ft'),n+' sheets',f0(n*s)+' sq ft incl. '+c.waste+'% waste']);
+  });
+  if(T.board){
+    rows.push(['Joint compound',T.pails+' pail(s) of '+c.pail+' gal',f1(T.mudGal)+' gal needed']);
+    rows.push(['Joint tape',T.rolls+' roll(s) of '+c.roll+' ft',f0(T.tapeFt)+' ft needed']);
+    rows.push(['Drywall screws',T.boxes+' box(es) of '+f0(c.box),f0(T.screws)+' screws needed']);
+  }
+  if(T.bead)rows.push(['Corner bead',T.bead+' stick(s) of '+c.bead+' ft','Outside corners']);
+  if(T.primer)rows.push(['Primer',gal(T.primer),f1(T.primer)+' gal needed']);
+  if(T.wallPaint)rows.push(['Wall paint',gal(T.wallPaint),f1(T.wallPaint)+' gal, '+c.wallCoats+' coat(s)']);
+  if(T.ceilPaint)rows.push(['Ceiling paint',gal(T.ceilPaint),f1(T.ceilPaint)+' gal, '+c.ceilCoats+' coat(s)']);
+  return rows;
+}
+
+function el(t,a,txt){var e=document.createElement(t),k;for(k in a||{})e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;return e}
+function table(node,head,rows){
+  node.textContent='';
+  if(!rows.length)return;
+  var tr=node.createTHead().insertRow();head.forEach(function(h){tr.appendChild(el('th',{},h))});
+  var b=node.createTBody();
+  rows.forEach(function(r){var row=b.insertRow();r.forEach(function(v,i){var td=row.insertCell();td.textContent=v;if(i)td.className='num'})});
+}
+var current={list:[],rooms:[]};
+var BYHEAD=['Room','Wall sq ft (net)','Ceiling sq ft','Wall sheets','Ceiling sheets','Screws','Bead sticks','Wall paint gal','Ceiling paint gal'];
+function render(){
+  var s=settings(),c=s.c,res=calc(state.rooms,c),msg=res.errors.slice();
+  if(s.bad.length)msg.push('Check these rates (default used): '+s.bad.join(', ')+'.');
+  current.list=res.rooms.length?shopping(res,c):[];
+  current.rooms=res.rooms.map(function(R){return [R.name,f0(R.wall),f0(R.ceil),c.jobround?f1(R.sw):R.sw,c.jobround?f1(R.sc):R.sc,f0(R.screws),R.bead,f1(R.gWall),f1(R.gCeil)]});
+  if(!res.rooms.length&&!res.errors.length)msg.push('Enter the length and width of a room, or try the example.');
+  $('msg').textContent=msg.join(' ');
+  table($('list'),['Item','Buy','Detail'],current.list);
+  table($('byroom'),BYHEAD,current.rooms);
+  $('printhead').textContent=state.job||'';
+  try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}
+}
+function field(label,value,on,extra){
+  var d=el('div',{'class':'campo'}),l=el('label',{},label),i=el('input',extra||{inputmode:'decimal'});
+  i.value=value;i.addEventListener('input',function(){on(i.value);render()});
+  l.appendChild(i);d.appendChild(l);return d;
+}
+function drawRooms(){
+  var box=$('rooms');box.textContent='';
+  state.rooms.forEach(function(r,i){
+    var card=el('div',{'class':'tarjeta room'}),g=el('div',{'class':'fila'});
+    [['name','Room name',{maxlength:'40'}],['L','Length (ft)',{}],['W','Width (ft)',{}],['H','Wall height (ft)',{}],['doors','Doors',{inputmode:'numeric'}],['wins','Windows',{inputmode:'numeric'}],['other','Other openings (sq ft)',{inputmode:'decimal'}],['corners','Outside corners',{inputmode:'numeric'}]].forEach(function(f){
+      g.appendChild(field(f[1],r[f[0]],function(v){r[f[0]]=v},f[2]));
+    });
+    card.appendChild(g);
+    var ch=el('div',{'class':'checks'});
+    [['dw','Drywall walls'],['dc','Drywall ceiling'],['pw','Paint walls'],['pc','Paint ceiling']].forEach(function(f){
+      var l=el('label'),x=el('input',{type:'checkbox'});x.checked=!!r[f[0]];
+      x.addEventListener('change',function(){r[f[0]]=x.checked;render()});
+      l.appendChild(x);l.appendChild(document.createTextNode(f[1]));ch.appendChild(l);
+    });
+    card.appendChild(ch);
+    var dup=el('button',{type:'button','class':'btn btn-secundario mini'},'Duplicate'),del=el('button',{type:'button','class':'btn btn-secundario mini'},'Remove');
+    dup.addEventListener('click',function(){var n=JSON.parse(JSON.stringify(r));n.name=(r.name+' copy').slice(0,40);state.rooms.splice(i+1,0,n);drawRooms();render()});
+    del.addEventListener('click',function(){if((r.L||r.W)&&!confirm('Remove '+(r.name||'this room')+'?'))return;state.rooms.splice(i,1);if(!state.rooms.length)state.rooms=[blank(1)];drawRooms();render()});
+    card.appendChild(dup);card.appendChild(document.createTextNode(' '));card.appendChild(del);
+    box.appendChild(card);
+  });
+}
+function drawCfg(){
+  var box=$('cfg');box.textContent='';
+  var c=settings().c;
+  FIELDS.forEach(function(f){
+    var k=f[0],v=state.cfg[k]!==undefined?state.cfg[k]:DEF[k];
+    if(f[2]){
+      var d=el('div',{'class':'campo'}),l=el('label',{},f[1]),s=el('select');
+      SHEETS.forEach(function(a){s.appendChild(el('option',{value:a[0]},a[1]))});s.value=c[k];
+      s.addEventListener('change',function(){state.cfg[k]=+s.value;render()});
+      l.appendChild(s);d.appendChild(l);box.appendChild(d);
+    }else box.appendChild(field(f[1],v,function(val){state.cfg[k]=val}));
+  });
+  $('deduct').checked=c.deduct;$('jobround').checked=c.jobround;
+}
+function load(data){
+  if(!data||!Array.isArray(data.rooms)||!data.rooms.length)throw new Error('bad');
+  state={job:String(data.job||''),cfg:Object.assign({},data.cfg||{}),rooms:data.rooms.slice(0,100).map(function(r,i){
+    var b=blank(i+1),k;for(k in b)if(r&&r[k]!==undefined)b[k]=typeof b[k]==='boolean'?!!r[k]:String(r[k]);return b})};
+  $('job').value=state.job;drawCfg();drawRooms();render();
+}
+['deduct','jobround'].forEach(function(k){$(k).addEventListener('change',function(){state.cfg[k]=$(k).checked;render()})});
+$('job').addEventListener('input',function(){state.job=$('job').value;render()});
+$('add').addEventListener('click',function(){state.rooms.push(blank(state.rooms.length+1));drawRooms();render()});
+function dirty(){return state.rooms.some(function(r){return r.L||r.W})&&state.job!==EXAMPLE.job}
+$('example').addEventListener('click',function(){if(dirty()&&!confirm('Replace your rooms with the example?'))return;load({job:EXAMPLE.job,cfg:state.cfg,rooms:EXAMPLE.rooms});$('results').scrollIntoView({behavior:'smooth'})});
+$('clear').addEventListener('click',function(){if(dirty()&&!confirm('Delete all rooms?'))return;load({job:'',cfg:state.cfg,rooms:[blank(1)]})});
+$('defaults').addEventListener('click',function(){state.cfg={};drawCfg();render()});
+$('print').addEventListener('click',function(){window.print()});
+$('csv').addEventListener('click',function(){
+  if(!current.list.length){$('msg').textContent='Nothing to download yet: enter a room first.';return}
+  var safe=function(rows){return rows.map(function(r){return r.map(function(v){return typeof v==='string'&&/^[=+\-@]/.test(v)?"'"+v:v})})};
+  Tabla.descargarCSV('drywall-paint-list.csv',safe([['Item','Buy','Detail']].concat(current.list,[[''],BYHEAD],current.rooms)));
+});
+$('backup').addEventListener('click',function(){
+  var a=el('a',{download:'drywall-paint-rooms.json'});
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));
+  document.body.appendChild(a);a.click();a.remove();
+});
+$('restore').addEventListener('click',function(){$('file').click()});
+$('file').addEventListener('change',function(){
+  var f=$('file').files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){try{load(JSON.parse(rd.result))}catch(e){$('msg').textContent='That file is not a backup from this calculator.'}};
+  rd.readAsText(f);$('file').value='';
+});
+
+window.__autoprueba=function(){
+  var fail=[];function eq(n,a,b){if(Math.abs(a-b)>0.005)fail.push(n+' '+a+' != '+b)}
+  var room={name:'t',L:'12',W:'10',H:'8',dw:true,dc:true,pw:true,pc:true,doors:'1',wins:'1',other:'0',corners:'1'};
+  var r=calc([room],DEF),T=r.total; /* 352-32=320 walls, 120 ceiling */
+  eq('wall sheets',r.rooms[0].sw,11);eq('ceiling sheets',r.rooms[0].sc,5);eq('screws',T.screws,552);eq('pails',T.pails,2);
+  eq('rolls',T.rolls,1);eq('bead',T.bead,1);eq('wall gal',T.wallPaint,1.92);eq('ceil gal',T.ceilPaint,0.72);eq('primer',T.primer,1.3391);
+  eq('feet',feet("11'6"),11.5);eq('feet2',feet('12 ft 3 in'),12.25);if(!isNaN(feet('12,5')))fail.push('comma accepted');
+  var a=cans(4.2),b=cans(6.1);eq('pail',a.pails,1);eq('cans0',a.cans,0);eq('pail2',b.pails,1);eq('cans2',b.cans,2);
+  var p=calc([Object.assign({},room,{dw:false,dc:false})],DEF);eq('paint only sheets',p.total.board,0);
+  var j=calc([room,room],Object.assign({},DEF,{jobround:true}));eq('job round',j.sheets[32],31); /* 2*(11+4.125)=30.25 */
+  return {ok:!fail.length,detalle:fail.join('; ')||'all cases match'};
+};
+
+try{var saved=JSON.parse(localStorage.getItem(KEY));if(saved)load(saved);else load(state)}catch(e){load({rooms:[blank(1)]})}
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

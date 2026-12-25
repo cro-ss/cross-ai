@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisor de planilla de avance de obra: revisa antes de pagar</title>
+<meta name="description" content="Pega la planilla y marca excedidos sobre lo contratado, acumulados y multiplicaciones que no cuadran y rubros sin contrato.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 30px 0 8px; } .hero h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); }
+#revisor { padding-top: 14px; }
+.cifras { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 18px; }
+.cifras .tarjeta { padding: 16px; } .cifras .resultado { font-size: 1.5rem; }
+td.obs { font-weight: 650; color: var(--rojo); }
+#tabla-obs td, #tabla-lineas td, #leido td { white-space: nowrap; }
+#tabla-obs td:last-child { font-weight: 650; }
+.tarjeta + .tarjeta { margin-top: 16px; }
+#informe { font-family: var(--mono); font-size: .82rem; white-space: pre; overflow-x: auto; }
+[hidden] { display: none !important; }
+.explica{display:block;white-space:normal;width:310px;max-width:60vw;font-size:.82rem;margin-top:3px;font-weight:400;color:var(--gris);line-height:1.4}
+@media screen and (max-width: 600px) {
+  #tabla-obs table, #tabla-obs tbody, #tabla-obs tr, #tabla-obs td, #tabla-lineas table, #tabla-lineas tbody, #tabla-lineas tr, #tabla-lineas td { display: block; width: auto; }
+  #tabla-obs tr:first-child, #tabla-lineas tr:first-child { display: none; }
+  #tabla-obs tr, #tabla-lineas tr { border-bottom: 2px solid var(--linea); padding: 10px 0; }
+  #tabla-obs td, #tabla-lineas td { border: 0; padding: 1px 0; text-align: left; white-space: normal; }
+  .explica { width: auto !important; max-width: none !important; }
+  #tabla-obs td:empty, #tabla-lineas td:empty { display: none; }
+  #tabla-obs td:first-child, #tabla-lineas td:first-child { font-weight: 650; }
+  #tabla-obs td:nth-child(3)::before { content: "Recibido: "; } #tabla-obs td:nth-child(4)::before { content: "Recalculado: "; }
+  #tabla-obs td:nth-child(5)::before { content: "Diferencia: "; } #tabla-obs td:nth-child(6)::before { content: "En dinero: "; }
+  #tabla-lineas td:nth-child(2)::before { content: "Cobrado: "; } #tabla-lineas td:nth-child(3)::before { content: "Admisible: "; } #tabla-lineas td:nth-child(4)::before { content: "Diferencia: "; }
+}
+@media print { body * { visibility: hidden; } #imprimible, #imprimible * { visibility: visible; } #imprimible { display: block !important; position: absolute; left: 0; top: 0; width: 100%; white-space: pre-wrap; font: 9.5pt/1.45 var(--mono); } }
+#imprimible { display: none; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/revisor-planilla-de-obra/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Revisor de planilla de avance de obra: revisa antes de pagar">
+<meta property="og:description" content="Pega la planilla y marca excedidos sobre lo contratado, acumulados y multiplicaciones que no cuadran y rubros sin contrato.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/revisor-planilla-de-obra/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Revisa la planilla de obra antes de pagarla</h1>
+  <p class="bajada">Pega lo que te cobra el contratista. Verás qué excede lo contratado, qué acumulado o multiplicación no cuadra, qué rubro no tiene contrato y cuánto dinero está en juego.</p>
+</header>
+
+<main class="contenedor">
+<section id="revisor" aria-label="Revisor de planillas">
+  <div class="tarjeta">
+    <h2>1. La planilla que te presentaron</h2>
+    <p class="pequeno tenue">Con encabezados. Columnas útiles: código, rubro, unidad, cantidad contratada, precio unitario, anterior, actual, acumulado e importe. ¿Primera vez? Toca «Probar con el ejemplo».</p>
+    <div id="entrada"></div>
+    <details id="det-ant">
+      <summary>2. Planilla anterior aprobada (opcional)</summary>
+      <p class="pequeno">Comprueba que el «anterior» de hoy sea igual al acumulado que ya aprobaste. Basta código y acumulado.</p>
+      <div id="entrada-ant"></div>
+    </details>
+    <details id="det-con">
+      <summary>3. Cantidades y precios del contrato (opcional)</summary>
+      <p class="pequeno">Úsalo si desconfías de la cantidad contratada o del precio que trae la planilla. Columnas: código, cantidad contratada y precio unitario.</p>
+      <div id="entrada-con"></div>
+    </details>
+    <details id="det-aj">
+      <summary>Ajustes: decimales, redondeo y tolerancia</summary>
+      <div class="fila" style="margin-top:14px">
+        <div class="campo"><label for="aj-decimal">Separador decimal</label><select id="aj-decimal"><option value="auto">Detectar</option><option value="punto">Punto (1,250.50)</option><option value="coma">Coma (1.250,50)</option></select></div>
+        <div class="campo"><label for="aj-redondeo">Cómo se redondea el importe</label><select id="aj-redondeo"><option value="redondear">Redondeo normal</option><option value="truncar">Se truncan los decimales</option><option value="ambos">Acepto cualquiera de los dos</option></select></div>
+        <div class="campo"><label for="aj-decDinero">Decimales del dinero</label><select id="aj-decDinero"><option>0</option><option selected>2</option><option>3</option><option>4</option></select></div>
+        <div class="campo"><label for="aj-decCant">Decimales de cantidades</label><select id="aj-decCant"><option>2</option><option>3</option><option selected>4</option></select></div>
+        <div class="campo"><label for="aj-tolDinero">Tolerancia en dinero</label><input id="aj-tolDinero" inputmode="decimal" value="0.01"></div>
+        <div class="campo"><label for="aj-tolCant">Tolerancia en cantidad</label><input id="aj-tolCant" inputmode="decimal" value="0.005"></div>
+        <div class="campo"><label for="aj-holgura">Holgura sobre lo contratado (%)</label><input id="aj-holgura" inputmode="decimal" value="0"></div>
+        <div class="campo"><label for="aj-total">Total de la planilla, sin impuestos</label><input id="aj-total" inputmode="decimal" placeholder="Solo si no está en la tabla"></div>
+      </div>
+      <p class="pequeno tenue">Pon holgura solo si tu contrato permite pasar de la cantidad sin autorización. Lo normal es 0.</p>
+    </details>
+  </div>
+
+  <div id="salida" hidden style="margin-top:22px" aria-live="polite">
+    <div class="tarjeta">
+      <h2>Resultado</h2>
+      <p id="error" class="mal" hidden></p>
+      <div id="avisos"></div>
+      <details id="det-col"><summary>Columnas reconocidas (corrige si hace falta)</summary><div class="fila" id="columnas" style="margin-top:14px"></div></details>
+      <details><summary>Así se leyó tu planilla</summary><div id="leido"></div></details>
+    </div>
+    <div id="cuerpo">
+      <div class="cifras" style="margin-top:16px">
+        <div class="tarjeta"><div class="pequeno tenue">Total observado</div><div class="resultado mal" id="c-obs"></div></div>
+        <div class="tarjeta" style="margin-top:0"><div class="pequeno tenue">Cobrado en los rubros</div><div class="resultado" id="c-cob"></div></div>
+        <div class="tarjeta" style="margin-top:0"><div class="pequeno tenue">Admisible en los rubros</div><div class="resultado ok" id="c-adm"></div></div>
+        <div class="tarjeta" style="margin-top:0"><div class="pequeno tenue">Observaciones</div><div class="resultado" id="c-n"></div></div>
+      </div>
+      <p class="pequeno tenue">Todos los valores van sin impuestos ni retenciones.</p>
+      <div class="tarjeta">
+        <h3>Observaciones</h3>
+        <div id="tabla-obs"></div>
+      </div>
+      <div class="tarjeta">
+        <h3>Dinero observado por rubro</h3>
+        <p class="pequeno tenue">De aquí sale el total observado. Ningún importe se cuenta dos veces, aunque el rubro tenga dos observaciones.</p>
+        <div id="tabla-lineas"></div>
+      </div>
+      <div class="tarjeta">
+        <h3>Informe para enviar</h3>
+        <div class="fila">
+          <div class="campo"><label for="inf-obra">Obra o contrato</label><input id="inf-obra" placeholder="Nombre de la obra"></div>
+          <div class="campo"><label for="inf-num">Planilla N.º o periodo</label><input id="inf-num" placeholder="3"></div>
+        </div>
+        <div class="campo"><label for="informe">Texto del informe (puedes editarlo)</label><textarea id="informe" rows="14" spellcheck="false"></textarea></div>
+        <div class="acciones">
+          <button type="button" class="btn" id="copiar">Copiar informe</button>
+          <button type="button" class="btn btn-secundario" id="xlsx">Descargar en Excel</button>
+          <button type="button" class="btn btn-secundario" id="imprimir">Imprimir o guardar PDF</button>
+        </div>
+        <p class="pequeno tenue" id="estado-inf" role="status"></p>
+      </div>
+    </div>
+  </div>
+
+  <p class="pequeno tenue" style="margin-top:16px">La revisión queda guardada en este navegador para que no la pierdas.
+    <button type="button" class="btn btn-secundario" id="respaldo" style="padding:7px 14px">Descargar respaldo</button>
+    <label class="btn btn-secundario" style="display:inline-flex;padding:7px 14px;margin:0">Restaurar<input type="file" id="restaurar" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    <button type="button" class="btn btn-secundario" id="borrar" style="padding:7px 14px">Borrar datos</button>
+    <span id="estado-resp" role="status"></span></p>
+</section>
+
+<section>
+  <h2>Cómo se calcula</h2>
+  <div class="tabla-scroll"><table>
+    <tr><th>Revisión</th><th>Regla</th></tr>
+    <tr><td>Multiplicación</td><td>Importe del periodo = cantidad actual × precio unitario, con el redondeo que elijas.</td></tr>
+    <tr><td>Acumulado</td><td>Acumulado = anterior + actual.</td></tr>
+    <tr><td>Anterior</td><td>El «anterior» de hoy = el acumulado de la planilla anterior.</td></tr>
+    <tr><td>Excedido</td><td>Anterior + actual no puede pasar de la cantidad contratada (más la holgura).</td></tr>
+    <tr><td>Sin contrato</td><td>Rubro sin cantidad contratada, o que no está en el contrato pegado.</td></tr>
+    <tr><td>Precio</td><td>El precio de la planilla = el precio del contrato.</td></tr>
+    <tr><td>Totales</td><td>Cada total o subtotal = suma de los importes de sus rubros.</td></tr>
+    <tr><td>Dinero observado</td><td>Por rubro: lo cobrado menos (cantidad admisible × precio del contrato). Se suma lo que un total escriba de más.</td></tr>
+  </table></div>
+
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No sabe si la obra se hizo. Las cantidades se comprueban midiendo en sitio y con anexos.</li>
+    <li>No calcula impuestos, retenciones, anticipos, multas ni reajustes de precios. Los totales escritos después de esas filas no se comparan.</li>
+    <li>No decide si un excedido está autorizado. Puede haber una orden de cambio que lo respalde.</li>
+    <li>No lee PDF ni fotos. Pega la tabla o abre un .xlsx o .csv.</li>
+    <li>Los nombres y las reglas de una planilla cambian según el país y el contrato. Verifica el contrato y la norma vigente.</li>
+  </ul>
+
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Tengo que usar una plantilla de planilla de avance de obra en Excel?</summary><p>No. Pega la planilla de avance de obra tal como te llegó. La herramienta reconoce los encabezados y puedes corregir las columnas a mano.</p></details>
+  <details><summary>Mi contratista la llama valorización o certificación. ¿Sirve?</summary><p>Sí, si trae cantidades por rubro o partida. Una plantilla de valorización de obra o una certificación de obra en Excel tienen las mismas piezas: contratado, anterior, actual y precio.</p></details>
+  <details><summary>¿Cómo llevo el control de avance de obra en Excel entre varias planillas?</summary><p>Aquí revisas una planilla a la vez y, si quieres, contra la anterior. Guarda cada planilla aprobada: será la «anterior» de la siguiente.</p></details>
+  <details><summary>Salen diferencias de un centavo que no son errores.</summary><p>Cambia el redondeo o sube la tolerancia en Ajustes. Hay planillas que truncan en lugar de redondear.</p></details>
+  <details><summary>¿Se suben mis datos?</summary><p>No. Todo se calcula en tu navegador y la página funciona sin internet una vez abierta desde tu equipo.</p></details>
+  <p style="margin-top:18px"><a data-par href="#">¿Prefieres que alguien más compare tu planilla con el contrato y las mediciones? Mira el servicio de revisión.</a></p>
+</section>
+
+
+</main>
+<div id="imprimible"></div>
+
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Stage Plot Maker with Input List PDF | No account</title>
+<meta name="description" content="Place your band on a stage, get the input list filled in for you and download a one-page PDF for the sound engineer. No account.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .top { padding: 26px 0 6px; } .top h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); margin-bottom: .25em; }
+  .tool { padding: 10px 0 30px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+  .chips button, .bt button { font: inherit; font-size: .9rem; background: var(--papel); border: 1.5px solid var(--linea); border-radius: 999px; padding: 7px 13px; cursor: pointer; color: inherit; }
+  .chips button:hover, .bt button:hover { border-color: var(--naranja); }
+  .chips button:disabled { opacity: .45; cursor: default; }
+  .stagewrap { position: relative; background: #fff; border: 2px solid #8a8178; border-radius: 10px; }
+  #stage { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+  .it { cursor: grab; outline: none; } .it text { pointer-events: none; }
+  .it .hit { fill: transparent; stroke: none; }
+  .it.sel .hit, .it:focus-visible .hit { stroke: var(--naranja); stroke-width: 2; stroke-dasharray: 5 4; }
+  .stagewrap, .side { max-width: 760px; margin-inline: auto; }
+  .side { display: flex; justify-content: space-between; font-size: .72rem; letter-spacing: .06em; color: var(--gris); margin-block: 4px; }
+  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; color: var(--gris); pointer-events: none; }
+  #selbox { margin-top: 12px; } #selbox .campo { margin-bottom: 10px; }
+  #status { min-height: 1.6em; margin: 10px 0; font-weight: 600; color: var(--naranja-osc); }
+  .ch { display: grid; grid-template-columns: 28px 1.4fr 1.1fr .9fr auto 1.2fr auto; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--linea); }
+  .ch input, .ch select { padding: 6px 8px; font-size: .92rem; min-width: 0; }
+  .ch .p48 { margin: 0; white-space: nowrap; font-weight: 500; font-size: .85rem; }
+  .bt { display: flex; gap: 4px; } .bt button { padding: 4px 10px; }
+  .card2 { margin-top: 22px; }
+  @media (max-width: 760px) {
+    .ch { grid-template-columns: 24px minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas: "n src src" "n mic std" "n p48 bt" "n nt nt"; }
+    .ch .n { grid-area: n; align-self: start; padding-top: 8px; } .ch .src { grid-area: src; } .ch .mic { grid-area: mic; }
+    .ch .std { grid-area: std; } .ch .p48 { grid-area: p48; } .ch .nt { grid-area: nt; } .ch .bt { grid-area: bt; justify-content: flex-end; }
+    #palette { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+    #palette button { flex: none; }
+    .top { padding-top: 14px; } .top p { font-size: .95rem; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/stage-plot-maker/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Free Stage Plot Maker with Input List PDF | No account">
+<meta property="og:description" content="Place your band on a stage, get the input list filled in for you and download a one-page PDF for the sound engineer. No account.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/stage-plot-maker/">
+</head>
+<body>
+<header class="contenedor top">
+  <h1>Free stage plot maker with input list PDF</h1>
+  <p class="tenue">Put your band on the stage. The input list fills itself in. Download one page for the sound engineer. No account.</p>
+</header>
+
+<main class="contenedor tool">
+  <div class="pequeno tenue">Start from a preset, or add people and gear one by one:</div>
+  <div class="chips">
+    <button type="button" data-preset="duo">Acoustic duo</button>
+    <button type="button" data-preset="church">Church worship band</button>
+    <button type="button" data-preset="wedding">Wedding band</button>
+    <button type="button" data-preset="rock">Rock four-piece</button>
+    <button type="button" id="clear">Empty stage</button>
+    <button type="button" id="undo" disabled>Undo</button>
+  </div>
+  <div class="chips" id="palette" aria-label="Add to the stage (scroll sideways on a phone)"></div>
+
+  <div class="side"><span></span><span>UPSTAGE (BACK)</span><span></span></div>
+  <div class="stagewrap">
+    <svg id="stage" viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg" aria-label="Stage plot"><g id="layer"></g></svg>
+    <div id="empty">Tap a preset or a "+" button. Then drag each icon where it goes.</div>
+  </div>
+  <div class="side"><span>STAGE RIGHT</span><span>AUDIENCE</span><span>STAGE LEFT</span></div>
+
+  <p class="pequeno tenue" id="selhint">Tap an icon to rename it, change its mics or remove it.</p>
+  <div class="tarjeta" id="selbox" hidden>
+    <div class="fila">
+      <div class="campo"><label for="sel-label">Name on the plot</label><input id="sel-label" maxlength="28"></div>
+      <div class="campo" id="sel-variant-box"><label for="sel-variant">Mics / inputs</label><select id="sel-variant"></select></div>
+      <div class="campo" id="sel-mix-box"><label for="sel-mix">What goes in this monitor</label><input id="sel-mix" maxlength="80" placeholder="Lead vocal, keys, click"></div>
+    </div>
+    <div class="chips" style="margin:0"><button type="button" id="sel-rotate">Rotate 45&deg;</button><button type="button" id="sel-delete">Remove from stage</button></div>
+  </div>
+
+  <div class="tarjeta card2">
+    <h2>Input list <span class="pequeno tenue" id="chcount"></span></h2>
+    <div id="channels"></div>
+    <datalist id="mics"><option value="Vocal dynamic"><option value="Wireless handheld"><option value="Instrument dynamic"><option value="Kick mic"><option value="Clip-on mic"><option value="Small condenser"><option value="Condenser"><option value="DI"><option value="Our own mic"></datalist>
+    <div class="chips"><button type="button" id="addch">+ Add channel</button><button type="button" id="sort">Sort in a common order</button></div>
+    <h3>Monitor mixes</h3>
+    <ul id="mixlist" class="pequeno"></ul>
+  </div>
+
+  <div class="tarjeta card2">
+    <h2>Header of the sheet</h2>
+    <div class="fila">
+      <div class="campo"><label for="f-band">Band name</label><input id="f-band" maxlength="60"></div>
+      <div class="campo"><label for="f-event">Venue / event</label><input id="f-event" maxlength="80"></div>
+      <div class="campo"><label for="f-date">Date</label><input id="f-date" maxlength="30"></div>
+      <div class="campo"><label for="f-contact">Contact for the engineer</label><input id="f-contact" maxlength="100" placeholder="Name, phone or email"></div>
+    </div>
+    <div class="campo"><label for="f-notes">Notes (what you bring, what you need, set times)</label><textarea id="f-notes" rows="3" maxlength="600" placeholder="We bring our own in-ear system. We need 4 power drops. Soundcheck 30 min."></textarea></div>
+    <div class="campo" style="max-width:220px"><label for="f-paper">Paper size</label><select id="f-paper"><option value="letter">US Letter</option><option value="a4">A4</option></select></div>
+    <div class="acciones">
+      <button type="button" class="btn" id="pdf">Download one-page PDF</button>
+      <button type="button" class="btn btn-secundario" id="csv">Input list as CSV</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <h3>Keep it for the next gig</h3>
+    <p class="pequeno tenue">Your plot is kept in this browser. To move it to another device or to be safe, save the file or copy the link.</p>
+    <div class="chips"><button type="button" id="savefile">Save file</button><button type="button" id="openfile">Open file</button><button type="button" id="link">Copy link</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <div id="linkbox" hidden><input id="linkfield" readonly aria-label="Link to this plot"></div>
+  </div>
+  <p class="pequeno"><a href="sample-stage-plot.pdf" data-cta="muestra">See a sample PDF made with this tool</a> (invented band).</p>
+</main>
+
+<section class="estrecho">
+  <h2>How it works</h2>
+  <ul class="limpia">
+    <li>Each performer icon adds its channels. Stereo keys add L and R. A drum kit adds 5 channels, and you can switch to 7, 3, 1 or none.</li>
+    <li>Channel numbers are the position in the list, so they never repeat. Move rows with the arrows.</li>
+    <li>Rename an icon and its channels follow, unless you already typed your own channel name.</li>
+    <li>Every wedge or in-ear icon is one monitor mix, numbered in the order you added them.</li>
+    <li>"Sort in a common order" puts drums first and vocals near the end. It is a habit many crews use, not a rule. Follow the venue if it asks for something else.</li>
+    <li>"48V" marks a channel that needs phantom power. The presets tick it for condenser mics. Check your own mics and DI boxes.</li>
+  </ul>
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>One page, up to 48 channels. Long notes get cut and the tool tells you.</li>
+    <li>The PDF uses Western European characters. Other alphabets and emoji print as "?".</li>
+    <li>No 3D view, no scale drawing in feet or metres, no accounts, no shared editing.</li>
+    <li>Tested in a desktop Chromium browser, including a phone-sized window. Not tested on a real iPhone or Android phone.</li>
+    <li>It does not know your venue. The engineer has the last word on mics, stands and patching.</li>
+  </ul>
+  <h2>Questions</h2>
+  <details><summary>Is this stage plot maker free?</summary><p>Yes. The maker, the input list, the PDF, the CSV and the saved files are free, with no account.</p></details>
+  <details><summary>Is there a band stage plot template to start from?</summary><p>There are four presets at the top: acoustic duo, church worship band, wedding band and rock four-piece, with monitors or in-ears already placed. Load one and change it.</p></details>
+  <details><summary>What goes in an input list template?</summary><p>One row per channel: number, source, mic or DI, stand, phantom power and a short note. This tool fills the first five when you place an icon.</p></details>
+  <details><summary>What is the difference between a stage plot and a tech rider?</summary><p>The stage plot shows where people and gear stand. A tech rider is the longer document: inputs, monitors, what the band brings, what the venue provides, power and timing. This page makes the plot and the lists, plus a short notes box.</p></details>
+  <details><summary>Where can I find free stage plot templates?</summary><p>The four presets here are free. Each one can be saved as a file and reused.</p></details>
+  <details><summary>Does my band data leave my device?</summary><p>What you type is not uploaded. It stays in your browser and in the files you download. A copied link carries the whole plot inside the link, so share it only with people who should see it.</p></details>
+  <details><summary>The link does not open on another computer.</summary><p>The link only works if this page is open from a web address. If you opened it from a file on your computer, send the saved .json file instead.</p></details>
+  <p><a data-par href="#">Rather not build it yourself? Answer a short questionnaire and get your stage plot, input list and rider put together for you.</a></p>
+</section>
+
+
+
+<script src="../comun/tabla.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

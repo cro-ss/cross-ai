@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisor de calcos del inglés: corrige tu traducción</title>
+<meta name="description" content="Pega tu traducción y revisa calcos, falsos amigos, comillas, decimales y gerundios. El texto no sale de tu equipo.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding-bottom: 6px; }
+  textarea { resize: vertical; line-height: 1.5; }
+  #salida { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+  mark { border-radius: 3px; padding: 0 1px; cursor: pointer; color: inherit; }
+  mark.error { background: #f7c9c4; border-bottom: 2px solid var(--rojo); }
+  mark.revisar { background: #fde9b8; border-bottom: 2px dashed #b98400; }
+  mark.foco { outline: 3px solid var(--naranja); }
+  .h { border-left: 5px solid #b98400; margin: 0 0 12px; padding: 12px 14px; }
+  .h.error { border-left-color: var(--rojo); }
+  .h p { margin: 4px 0; overflow-wrap: anywhere; }
+  .h .btn { padding: 4px 12px; font-size: .82rem; }
+  .mini { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .filtros .btn { padding: 7px 14px; font-size: .88rem; }
+  .filtros .btn[aria-pressed="true"] { background: var(--tinta); color: #fff; }
+  .acciones .btn { padding: 11px 20px; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/revisor-calcos-del-ingles/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Revisor de calcos del inglés: corrige tu traducción">
+<meta property="og:description" content="Pega tu traducción y revisa calcos, falsos amigos, comillas, decimales y gerundios. El texto no sale de tu equipo.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/revisor-calcos-del-ingles/">
+</head>
+<body>
+<header class="hero estrecho">
+  <span class="etiqueta">Para manuales, fichas técnicas y textos de oficina</span>
+  <h1>Revisor de calcos del inglés</h1>
+  <p class="bajada">Pega tu traducción. Te marca qué suena a inglés, por qué y cómo decirlo. El texto no sale de tu equipo.</p>
+</header>
+
+<main class="estrecho">
+  <div class="tarjeta">
+    <div class="campo">
+      <label for="texto">Tu texto en español</label>
+      <textarea id="texto" rows="8" placeholder="Pega aquí la traducción"></textarea>
+    </div>
+    <details id="det-original">
+      <summary>Comparar con el original en inglés (opcional)</summary>
+      <p class="pequeno">Compara cifras, unidades, líneas y palabras sin traducir, y afina los falsos amigos.</p>
+      <textarea id="original" rows="6" aria-label="Original en inglés" placeholder="Paste the English source here"></textarea>
+    </details>
+    <details id="det-glosario">
+      <summary>Cargar mi glosario (opcional)</summary>
+      <p class="pequeno">Tabla con los encabezados <code>Inglés</code>, <code>Español</code> y, si quieres, <code>Evitar</code>. Varias formas se separan con «;». Pégala desde una hoja de cálculo o abre un .xlsx o .csv.</p>
+      <textarea id="glosario" rows="4" aria-label="Glosario propio" placeholder="Inglés&#9;Español&#9;Evitar"></textarea>
+      <p class="pequeno" style="margin:8px 0 4px"><label for="archivo">O abre un archivo</label><input type="file" id="archivo" accept=".xlsx,.csv,.tsv,.txt"></p>
+      <p class="pequeno tenue" id="estado-glosario">Sin glosario cargado.</p>
+    </details>
+    <div class="campo" style="margin-top:14px">
+      <label for="decimal">Separador decimal de tu documento</label>
+      <select id="decimal">
+        <option value="auto">Detectar (avisa si mezclas los dos)</option>
+        <option value="coma">Coma: 2,5</option>
+        <option value="punto">Punto: 2.5</option>
+      </select>
+    </div>
+    <div class="acciones">
+      <button class="btn" id="revisar" type="button">Revisar</button>
+      <button class="btn btn-secundario" id="ejemplo" type="button">Probar con un ejemplo</button>
+      <button class="btn btn-secundario" id="limpiar" type="button">Borrar todo</button>
+    </div>
+  </div>
+
+  <section id="resultados" hidden aria-live="polite">
+    <p class="resultado" id="resumen"></p>
+    <p class="pequeno tenue" id="detalle"></p>
+    <div class="tarjeta" id="salida"></div>
+    <div class="filtros">
+      <button class="btn btn-secundario" type="button" data-f="todo" aria-pressed="true">Todo</button>
+      <button class="btn btn-secundario" type="button" data-f="error" aria-pressed="false">Error seguro</button>
+      <button class="btn btn-secundario" type="button" data-f="revisar" aria-pressed="false">Revisar</button>
+      <button class="btn btn-secundario" type="button" id="csv">Descargar informe (.csv)</button>
+      <button class="btn btn-secundario" type="button" id="restaurar" hidden>Recuperar ignorados</button>
+    </div>
+    <div id="lista"></div>
+  </section>
+
+  <p class="nota">Son reglas fijas, no un corrector con contexto. «Error seguro» es lo que casi nunca está bien; «Revisar» depende del sentido. Que no salga ningún aviso <strong>no</strong> significa que el texto esté correcto.</p>
+
+  <section>
+    <h2>Cómo decide cada aviso</h2>
+    <div class="tabla-scroll"><table>
+      <thead><tr><th>Qué mira</th><th>Ejemplo</th><th>Mejor</th></tr></thead>
+      <tbody>
+        <tr><td>Calcos</td><td>hace sentido; aplicar para el puesto</td><td>tiene sentido; solicitar el puesto</td></tr>
+        <tr><td>Falsos amigos</td><td>eventualmente (por <em>eventually</em>)</td><td>finalmente</td></tr>
+        <tr><td><a href="https://www.rae.es/dpd/comillas">Comillas</a></td><td>"Inicio."</td><td>«Inicio».</td></tr>
+        <tr><td><a href="https://www.rae.es/dpd/n%C3%BAmeros">Decimales y millares</a></td><td>1,250.50</td><td>1250,50 (o 1250.50); desde cinco cifras, 12 500,50</td></tr>
+        <tr><td><a href="https://www.rae.es/dpd/porcentajes">Porcentaje</a> y <a href="https://www.rae.es/dpd/s%C3%ADmbolo">símbolos</a></td><td>15%; 5 Kgs</td><td>15 %; 5 kg</td></tr>
+        <tr><td><a href="https://www.rae.es/espanol-al-dia/mayuscula-o-minuscula-en-los-meses-los-dias-de-la-semana-y-las-estaciones-del-ano">Meses y días</a></td><td>4 de Julio</td><td>4 de julio</td></tr>
+        <tr><td><a href="https://www.rae.es/buen-uso-espa%C3%B1ol/las-may%C3%BAsculas-en-los-t%C3%ADtulos">Títulos</a></td><td>Guía de Instalación Rápida</td><td>Guía de instalación rápida</td></tr>
+        <tr><td><a href="https://www.rae.es/dpd/gerundio">Gerundios</a></td><td>una caja conteniendo pernos</td><td>una caja que contiene pernos</td></tr>
+      </tbody>
+    </table></div>
+    <p class="pequeno tenue">Los enlaces llevan a páginas de la Real Academia Española, consultadas en buscador el 25 de diciembre de 2026. Son información general: verifica la norma vigente y la guía de estilo de tu cliente. Los avisos sin enlace son criterio de redacción, no una norma citada.</p>
+
+    <h3>Qué no hace</h3>
+    <ul class="limpia no">
+      <li>No entiende el contexto ni detecta la mayoría de los calcos sintácticos (orden de palabras, pasivas largas).</li>
+      <li>No es un corrector ortográfico: no busca tildes ni erratas.</li>
+      <li>No abre Word ni PDF: se pega el texto.</li>
+      <li>No traduce ni reescribe por ti.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Preguntas frecuentes</h2>
+    <details><summary>¿Qué son los calcos del inglés?</summary><p>Palabras o construcciones copiadas del inglés que en español suenan raras o cambian de sentido: «en adición» por «además», «hacer sentido» por «tener sentido».</p></details>
+    <details><summary>¿Hay una lista de falsos amigos inglés español?</summary><p>Algunos frecuentes en trabajo técnico: <em>actually</em> (en realidad, no «actualmente»), <em>eventually</em> (finalmente), <em>library</em> (biblioteca), <em>to support</em> (admitir), <em>to remove</em> (quitar), <em>sensible</em> (sensato), <em>large</em> (grande), <em>exit</em> (salida).</p></details>
+    <details><summary>¿Sirve para revisar una traducción automática?</summary><p>Sirve como segunda pasada: pega el original en inglés y revisa cifras, unidades, líneas omitidas y palabras sin traducir. No sustituye a la lectura de una persona.</p></details>
+    <details><summary>¿Es un corrector de estilo online?</summary><p>Funciona en el navegador, pero el análisis se hace en tu equipo. No envía ni guarda el texto. Si la página se publica con estadísticas de visitas, estas no incluyen lo que escribes.</p></details>
+    <details><summary>¿Los anglicismos léxicos y sintácticos se tratan igual?</summary><p>No. Los léxicos (palabras y expresiones) se detectan bastante bien. De los sintácticos solo cubre patrones concretos: pasiva con «está siendo», gerundios, posesivos repetidos y coma serial.</p></details>
+    <p data-par-caja><a data-par>¿Tu documento técnico se tradujo del inglés con IA y prefieres que lo revise una persona? Mira la revisión de español para textos técnicos.</a></p>
+  </section>
+
+  
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="ui.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

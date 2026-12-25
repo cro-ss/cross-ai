@@ -1,0 +1,1 @@
+window.CFG = {"marca": "CROSS-AI", "slug": "085_free-stage-plot-maker-with-input-list-pdf", "servicio": false, "pago_url": "", "par_url": "", "contacto_url": "", "hub_url": "../", "goatcounter": ""};

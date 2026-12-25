@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contractor Proposal Builder with Trade Exclusions, No Signup</title>
+<meta name="description" content="Build a contractor proposal with trade-specific exclusions and a payment schedule that adds up, then print or copy it. No signup.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 8px}.hero h1{font-size:clamp(1.7rem,4vw,2.4rem)}
+section{padding:14px 0}.tarjeta{margin-bottom:16px}
+.chk{display:flex;gap:9px;align-items:flex-start;font-weight:400;font-size:.92rem;margin:0 0 7px}
+.chk input{margin-top:5px;flex:none}
+.row{display:grid;gap:6px;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.3fr) 34px;margin-bottom:6px}
+.row.pay{grid-template-columns:minmax(0,2.6fr) minmax(0,1.5fr) minmax(0,1fr) 34px;align-items:center}
+.row.pay select{width:62px;flex:none}
+.row input,.row select{padding:8px 6px;min-width:0;font-size:.92rem}
+.x{border:1px solid var(--linea);background:var(--papel);border-radius:8px;cursor:pointer;min-height:36px}
+@media(max-width:600px){.row{grid-template-columns:1fr 1fr 1.3fr 34px}.row>input:first-child{grid-column:1/-1}.row.pay{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 34px;margin-bottom:12px}}
+.mini{padding:8px 15px;font-size:.9rem}
+textarea{min-height:74px}
+#doc{background:#fff;border:1px solid var(--linea);border-radius:8px;padding:28px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#doc td.num{white-space:nowrap;overflow-wrap:normal}#doc th{letter-spacing:0;overflow-wrap:normal}
+#doc h2{font-size:1.35rem;margin:10px 0 6px}#doc h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--naranja-osc);margin:14px 0 6px;border-bottom:1px solid var(--linea);padding-bottom:3px;break-after:avoid}
+#doc p{margin:0 0 6px}#doc ul,#doc ol{margin:0;padding-left:18px}#doc li{margin-bottom:2px}#doc table{font-size:.9em}#doc th,#doc td{padding:4px 6px}
+#doc .sig{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px;break-inside:avoid}#doc .sig div{border-top:1px solid #444;padding-top:4px;font-size:.85em}
+@media(max-width:600px){#doc{padding:10px;font-size:13px}#doc table{font-size:11px}#doc th{font-size:10px;text-transform:none}#doc th,#doc td{padding:4px 2px}}
+@media print{@page{margin:13mm}body>*:not(#out),#out>*:not(#doc){display:none!important}#out{width:auto;margin:0;padding:0;display:block}#doc{border:0;padding:0;font-size:9.8pt;line-height:1.35}#doc h3{margin-top:9px}#doc tr{break-inside:avoid}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/contractor-proposal-builder/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Contractor Proposal Builder with Trade Exclusions, No Signup">
+<meta property="og:description" content="Build a contractor proposal with trade-specific exclusions and a payment schedule that adds up, then print or copy it. No signup.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/contractor-proposal-builder/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Contractor proposal builder with exclusions</h1>
+  <p class="bajada">Scope, price, payment schedule and trade-by-trade exclusions on one or two pages. Print to PDF or copy the text. No signup; what you type stays in this browser.</p>
+  <div class="acciones">
+    <button class="btn" type="button" data-ex="excavation">Try a driveway example</button>
+    <button class="btn btn-secundario" type="button" data-ex="remodel">Try a bathroom example</button>
+    <button class="btn btn-secundario" type="button" id="new">Start blank</button>
+  </div>
+  <p class="pequeno tenue" id="msg" role="status"></p>
+</header>
+
+<section class="contenedor" id="form">
+  <div class="tarjeta"><h2>1. Your company <span class="pequeno tenue">(saved for next time)</span></h2>
+    <div class="fila">
+      <div class="campo"><label for="c_name">Company name</label><input id="c_name" data-c="name"></div>
+      <div class="campo"><label for="c_lic">License no. (optional)</label><input id="c_lic" data-c="license"></div>
+      <div class="campo"><label for="c_phone">Phone</label><input id="c_phone" data-c="phone"></div>
+      <div class="campo"><label for="c_email">Email</label><input id="c_email" data-c="email"></div>
+    </div></div>
+
+  <div class="tarjeta"><h2>2. Client and job</h2>
+    <div class="fila">
+      <div class="campo"><label for="p_client">Client name</label><input id="p_client" data-p="client"></div>
+      <div class="campo"><label for="p_address">Job address</label><input id="p_address" data-p="address"></div>
+      <div class="campo"><label for="p_title">Project title</label><input id="p_title" data-p="title"></div>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="p_number">Proposal no.</label><input id="p_number" data-p="number"></div>
+      <div class="campo"><label for="p_date">Date</label><input id="p_date" type="date" data-p="date"></div>
+      <div class="campo"><label for="p_valid">Price valid (days)</label><input id="p_valid" type="number" min="1" data-p="valid"></div>
+    </div>
+    <div class="campo"><label for="p_scope">Scope of work</label><textarea id="p_scope" data-p="scope" placeholder="What you will do, where, and the finished result"></textarea></div>
+  </div>
+
+  <div class="tarjeta"><h2>3. Line items and price</h2>
+    <div id="items"></div>
+    <div class="acciones" style="margin-top:8px"><button type="button" class="btn btn-secundario mini" id="addItem">Add line</button></div>
+    <details><summary>Paste line items from Excel or Sheets</summary>
+      <p>Columns in this order: description, quantity, unit, unit price. Or just two columns: description and amount. A header row is fine. Use a dot for decimals (1,250.50).</p>
+      <textarea id="paste" aria-label="Pasted line items" placeholder="Demolition&#9;1&#9;LS&#9;1200"></textarea>
+      <div class="acciones" style="margin-top:8px"><button type="button" class="btn mini" id="doPaste">Replace lines with pasted rows</button></div>
+    </details>
+    <div class="fila" style="margin-top:14px">
+      <div class="campo"><label for="p_tax">Tax % (0 if none)</label><input id="p_tax" type="number" min="0" step="any" data-p="tax"></div>
+      <div class="campo"><label for="p_fixed">Fixed price before tax (optional)</label><input id="p_fixed" inputmode="decimal" data-p="fixed" placeholder="Uses the line total"></div>
+      <div class="campo"><label class="chk" style="margin-top:28px"><input type="checkbox" data-p="hidePrices"> Show only the total, not line prices</label></div>
+    </div>
+    <p>Total price</p><p class="resultado" id="total">$0.00</p>
+  </div>
+
+  <div class="tarjeta"><h2>4. Payment schedule</h2>
+    <p class="pequeno tenue">Each line is a percent of the total or a dollar amount. The check below tells you if the payments add up to the price.</p>
+    <div id="pays"></div>
+    <div class="acciones" style="margin-top:8px">
+      <button type="button" class="btn btn-secundario mini" id="addPay">Add payment</button>
+      <button type="button" class="btn btn-secundario mini" id="balance">Put the difference on the last payment</button>
+    </div>
+    <p id="check" role="status" style="margin-top:12px"><b></b></p>
+    <label class="chk"><input type="checkbox" data-p="california"> This is a California home improvement job (check the down payment limit)</label>
+    <p class="nota" id="ca" hidden></p>
+  </div>
+
+  <div class="tarjeta"><h2>5. Schedule and warranty</h2>
+    <div class="fila">
+      <div class="campo"><label for="p_start">Planned start</label><input id="p_start" data-p="start" placeholder="Week of May 4"></div>
+      <div class="campo"><label for="p_duration">Duration</label><input id="p_duration" data-p="duration" placeholder="5 working days"></div>
+      <div class="campo"><label for="p_warranty">Workmanship warranty</label><input id="p_warranty" data-p="warranty" placeholder="12 months"></div>
+    </div></div>
+
+  <div class="tarjeta"><h2>6. Exclusions and assumptions</h2>
+    <p class="pequeno tenue">Pick your trades. Common items come already checked; read each one and keep only what is true for this job.</p>
+    <div id="trades" class="fila"></div>
+    <div id="lists"></div>
+    <div class="campo"><label for="p_exc">Your own exclusions (one per line)</label><textarea id="p_exc" data-p="customExc"></textarea></div>
+    <div class="campo"><label for="p_asm">Your own assumptions (one per line)</label><textarea id="p_asm" data-p="customAsm"></textarea></div>
+  </div>
+
+  <div class="tarjeta"><h2>7. Terms</h2>
+    <div id="terms"></div>
+    <div class="campo"><label for="p_extra">Additional terms (one per line)</label><textarea id="p_extra" data-p="customTerms"></textarea></div>
+    <p class="nota">These clauses are a general starting point, not legal advice. Have a lawyer licensed where you work review them. Contract, deposit, lien and cancellation rules differ by place. Example: in the US, the FTC says the <a href="https://consumer.ftc.gov/articles/buyers-remorse-ftcs-cooling-rule-may-help" target="_blank" rel="noopener">Cooling-Off Rule</a> can give a buyer until midnight of the third business day to cancel certain sales made at their home, with exceptions (checked 2026-12-25). Verify the rule that applies to you.</p>
+  </div>
+
+  <div class="tarjeta"><h2>Saved proposals</h2>
+    <div class="acciones" style="margin-top:0">
+      <button type="button" class="btn mini" id="save">Save</button>
+      <button type="button" class="btn btn-secundario mini" id="dup">Duplicate as new</button>
+      <button type="button" class="btn btn-secundario mini" id="backup">Download backup</button>
+      <label class="btn btn-secundario mini" style="margin:0">Restore backup<input type="file" id="restore" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    </div>
+    <div id="saved" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section class="contenedor" id="out">
+  <h2>Your proposal</h2>
+  <p class="nota" id="warn" hidden></p>
+  <div class="acciones" style="margin:0 0 14px">
+    <button type="button" class="btn" id="print">Print or save as PDF</button>
+    <button type="button" class="btn btn-secundario" id="copy">Copy text</button>
+    <button type="button" class="btn btn-secundario" id="txt">Download .txt</button>
+  </div>
+  <p class="pequeno tenue">In the print window choose "Save as PDF" and turn off "Headers and footers".</p>
+  <div id="doc"></div>
+</section>
+
+<section class="estrecho">
+  <h2>How the numbers work</h2>
+  <ul>
+    <li>Line amount = quantity x unit price, rounded to cents.</li>
+    <li>Subtotal = sum of line amounts, or your fixed price if you type one.</li>
+    <li>Total = subtotal + tax % of the subtotal. Whether your work is taxable depends on where you work.</li>
+    <li>Percent payment = total x percent, rounded to cents. If the percentages add up to 100, the last percent line absorbs the rounding cents.</li>
+  </ul>
+  <h2>Before you dig</h2>
+  <p>For excavation, paving, concrete or utility work in the US: <a href="https://primis.phmsa.dot.gov/stakeholder-comms/cbyd/" target="_blank" rel="noopener">PHMSA says</a> every digging project needs a call to the one-call center (811) first, generally 48 to 72 hours ahead, with the exact lead time set by state law (checked 2026-12-25). Do not assume private lines will be marked; that is why the builder has a separate exclusion for them. Verify your state's current rule.</p>
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>No e-signature, sending, invoicing or client tracking.</li>
+    <li>No market prices: you enter your own.</li>
+    <li>It does not know your local law and does not replace a lawyer.</li>
+    <li>Data lives only in this browser. Clearing browser data erases it, so download a backup.</li>
+    <li>Tested in Microsoft Edge on a computer, including a phone-sized window. Not tested on a real phone, Safari or Firefox.</li>
+  </ul>
+  <h2>Questions</h2>
+  <details><summary>Is this contractor proposal template free?</summary><p>Yes. The builder on this page is free to use, with no account. It prints a clean PDF and copies the proposal as plain text.</p></details>
+  <details><summary>Can I use it as a construction proposal generator for civil work?</summary><p>Yes. There are lists for excavation and grading, asphalt paving, concrete and underground utilities, covering rock, buried lines, permits, traffic control and surface restoration.</p></details>
+  <details><summary>Does it work as a handyman estimate template?</summary><p>Yes. Choose "Handyman &amp; general repairs", add your lines and remove the payment rows you do not need.</p></details>
+  <details><summary>What is the difference between an estimate and a proposal?</summary><p>An estimate works out quantities and cost. A proposal tells the client what they get, what they do not get, when they pay and how they accept. In some places a signed proposal becomes a binding contract, so read it before sending.</p></details>
+  <details><summary>Why do exclusions matter?</summary><p>Arguments often start over something one side assumed was included. Writing "rock removal not included" next to the price lets both sides settle it before work starts.</p></details>
+  <details><summary>Can I get a construction proposal template to download, or a contractor proposal template in Word?</summary><p>Print it or copy the text here for free. To edit it in Word, use Copy text and paste it into a blank document, then add your logo.</p></details>
+  <p><a data-par href="#">Want this set up as a Word proposal and linked Excel estimate with your own logo and line items? See the bid kit service.</a></p>
+</section>
+
+
+
+<script src="datos.js"></script>
+<script>
+(function(){
+'use strict';
+var D=window.DATOS, KEY='cpb078_v1';
+var $=function(id){return document.getElementById(id)};
+var clean=function(s){return s.replace(/^\*/,'')};
+var lines=function(s){return String(s||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)};
+function el(tag,attrs,kids){var e=document.createElement(tag);for(var k in attrs||{}){if(k==='text')e.textContent=attrs[k];else e.setAttribute(k,attrs[k])}(kids||[]).forEach(function(c){if(c)e.appendChild(c)});return e}
+function num(v){var n=parseFloat(String(v==null?'':v).replace(/[$,\s]/g,''));return isFinite(n)?n:0}
+function cents(n){return Math.round(n*100+(n>=0?1e-7:-1e-7))}
+function money(c){return (c<0?'-$':'$')+(Math.abs(c)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function defaults(list){return list.filter(function(x){return x[0]==='*'}).map(clean)}
+
+/* ---------- pure calculations ---------- */
+function calc(p){
+  var sub=p.items.reduce(function(a,i){return a+cents(num(i.q)*num(i.p))},0);
+  var lineSum=sub;
+  if(String(p.fixed||'').trim()!=='')sub=cents(num(p.fixed));
+  var tax=Math.round(sub*num(p.tax)/100), total=sub+tax;
+  var pcts=p.pays.filter(function(x){return x.type==='pct'}), lastPct=pcts[pcts.length-1];
+  var allPct=pcts.length===p.pays.length&&Math.abs(pcts.reduce(function(a,x){return a+num(x.v)},0)-100)<1e-6;
+  var run=0;
+  var amounts=p.pays.map(function(x){
+    var a=x.type==='pct'?Math.round(total*num(x.v)/100):cents(num(x.v));
+    if(allPct&&x===lastPct)a=total-run;
+    run+=a;return a});
+  var paid=amounts.reduce(function(a,b){return a+b},0);
+  return {lineSum:lineSum,sub:sub,tax:tax,total:total,amounts:amounts,paid:paid,diff:total-paid}
+}
+function caLimit(totalCents){return Math.min(100000,Math.floor(totalCents/10))}
+function parsePaste(text){
+  var rows=String(text).split(/\r?\n/).filter(function(l){return l.trim()}).map(function(l){
+    if(l.indexOf('\t')>-1)return l.split('\t').map(function(c){return c.trim()});
+    var sep=l.indexOf(';')>-1?';':',', out=[], cur='', q=false;
+    for(var i=0;i<l.length;i++){var ch=l[i];if(ch==='"'){q=!q}else if(ch===sep&&!q){out.push(cur.trim());cur=''}else cur+=ch}
+    out.push(cur.trim());return out});
+  var isNum=function(s){return /^-?\$?\s*[\d,]*\.?\d+$/.test(String(s).trim())};
+  var items=[],skipped=[];
+  rows.forEach(function(r,n){
+    while(r.length&&r[r.length-1]==='')r.pop();
+    var it=null;
+    if(r.length===2&&isNum(r[1]))it={d:r[0],q:1,u:'LS',p:num(r[1])};
+    else if(r.length===3&&isNum(r[1])&&isNum(r[2]))it={d:r[0],q:num(r[1]),u:'',p:num(r[2])};
+    else if(r.length>=4&&isNum(r[1])&&isNum(r[3]))it={d:r[0],q:num(r[1]),u:r[2],p:num(r[3])};
+    if(it)items.push(it);else if(!(n===0&&/desc|item|qty|price|amount/i.test(r.join(' '))))skipped.push(n+1)});
+  return {items:items,skipped:skipped}
+}
+
+/* ---------- state ---------- */
+function blank(){return {id:uid(),client:'',address:'',title:'',number:'P-001',date:today(),valid:30,scope:'',items:[{d:'',q:1,u:'LS',p:''}],tax:0,fixed:'',hidePrices:false,
+  pays:[{label:'Deposit on acceptance',type:'pct',v:30},{label:'Midpoint',type:'pct',v:30},{label:'Completion',type:'pct',v:40}],california:false,start:'',duration:'',warranty:'',
+  trades:[],exc:defaults(D.general.exc),asm:defaults(D.general.asm),customExc:'',customAsm:'',terms:defaults(D.terms),customTerms:''}}
+var S={company:{name:'',license:'',phone:'',email:''},current:null,saved:[]}, storageOK=true;
+try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);if(o&&o.current)S=o}}catch(e){storageOK=false}
+if(!S.current)S.current=blank();
+var P=S.current;
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storageOK=false;say('This browser is not saving data. Download a backup before closing.')}}
+function say(t){$('msg').textContent=t}
+
+/* ---------- form ---------- */
+function field(obj,k,attrs){var i=el('input',attrs);i.value=obj[k]==null?'':obj[k];i.addEventListener('input',function(){obj[k]=i.value;update()});return i}
+function removeBtn(list,n,draw){var b=el('button',{type:'button','class':'x','aria-label':'Remove line',text:'✕'});b.addEventListener('click',function(){list.splice(n,1);draw();update()});return b}
+function drawItems(){var box=$('items');box.textContent='';P.items.forEach(function(it,n){box.appendChild(el('div',{'class':'row'},[
+  field(it,'d',{placeholder:'Description','aria-label':'Description'}),field(it,'q',{inputmode:'decimal',placeholder:'Qty','aria-label':'Quantity'}),
+  field(it,'u',{placeholder:'Unit','aria-label':'Unit'}),field(it,'p',{inputmode:'decimal',placeholder:'Unit price','aria-label':'Unit price'}),removeBtn(P.items,n,drawItems)]))})}
+var payOut=[];
+function drawPays(){var box=$('pays');box.textContent='';payOut=[];P.pays.forEach(function(x,n){
+  var sel=el('select',{'aria-label':'Type'},[el('option',{value:'pct',text:'%'}),el('option',{value:'usd',text:'$'})]);sel.value=x.type;
+  sel.addEventListener('change',function(){x.type=sel.value;update()});
+  var out=el('span',{'class':'pequeno'});payOut.push(out);
+  var v=el('div',{style:'display:flex;gap:4px;min-width:0'},[field(x,'v',{inputmode:'decimal','aria-label':'Value',style:'width:100%'}),sel]);
+  box.appendChild(el('div',{'class':'row pay'},[field(x,'label',{placeholder:'When it is due','aria-label':'When it is due'}),v,out,removeBtn(P.pays,n,drawPays)]))});
+}
+function check(list,text,label){var c=el('input',{type:'checkbox'});c.checked=list.indexOf(text)>-1;
+  c.addEventListener('change',function(){var i=list.indexOf(text);if(c.checked&&i<0)list.push(text);if(!c.checked&&i>-1)list.splice(i,1);update()});
+  return el('label',{'class':'chk'},[c,el('span',{text:label||text})])}
+function drawLists(){
+  var box=$('lists');box.textContent='';
+  var groups=[['All jobs',D.general]].concat(P.trades.map(function(k){return [D.trades[k].name,D.trades[k]]}));
+  groups.forEach(function(g,n){
+    var d=el('details',n?{open:''}:{},[el('summary',{text:g[0]+': exclusions and assumptions'})]);
+    d.appendChild(el('h3',{text:'Not included',style:'margin-top:10px'}));
+    g[1].exc.forEach(function(x){d.appendChild(check(P.exc,clean(x)))});
+    d.appendChild(el('h3',{text:'Assumptions'}));
+    g[1].asm.forEach(function(x){d.appendChild(check(P.asm,clean(x)))});
+    box.appendChild(d)});
+  var t=$('terms');t.textContent='';D.terms.forEach(function(x){t.appendChild(check(P.terms,clean(x)))});
+}
+function setTrade(k,on){
+  var t=D.trades[k], i=P.trades.indexOf(k);
+  if(on&&i<0){P.trades.push(k);defaults(t.exc).forEach(function(x){if(P.exc.indexOf(x)<0)P.exc.push(x)});defaults(t.asm).forEach(function(x){if(P.asm.indexOf(x)<0)P.asm.push(x)})}
+  if(!on&&i>-1){P.trades.splice(i,1);var ex=t.exc.map(clean),as=t.asm.map(clean);
+    var keep=[D.general].concat(P.trades.map(function(o){return D.trades[o]}));
+    keep.forEach(function(g){g.exc.map(clean).forEach(function(x){var n=ex.indexOf(x);if(n>-1)ex.splice(n,1)});g.asm.map(clean).forEach(function(x){var n=as.indexOf(x);if(n>-1)as.splice(n,1)})});
+    P.exc=P.exc.filter(function(x){return ex.indexOf(x)<0});P.asm=P.asm.filter(function(x){return as.indexOf(x)<0})}
+}
+function drawTrades(){var box=$('trades');box.textContent='';Object.keys(D.trades).forEach(function(k){
+  var c=el('input',{type:'checkbox'});c.checked=P.trades.indexOf(k)>-1;
+  c.addEventListener('change',function(){setTrade(k,c.checked);
+    if(c.checked&&P.trades.length===1&&!P.items.some(function(i){return num(i.p)})){P.pays=D.trades[k].pay.map(function(x){return {label:x.label,type:'pct',v:x.pct}});drawPays()}
+    drawLists();update()});
+  box.appendChild(el('label',{'class':'chk'},[c,el('span',{text:D.trades[k].name})]))})}
+function drawSaved(){var box=$('saved');box.textContent='';
+  if(!S.saved.length){box.appendChild(el('p',{'class':'pequeno tenue',text:'Nothing saved yet. Your current draft is kept automatically.'}));return}
+  S.saved.forEach(function(s,n){
+    var o=el('button',{type:'button','class':'btn btn-secundario mini',text:'Open'}),r=el('button',{type:'button','class':'btn btn-secundario mini',text:'Delete'});
+    o.addEventListener('click',function(){load(JSON.parse(JSON.stringify(s)));say('Opened '+s.number+'.')});
+    r.addEventListener('click',function(){if(confirm('Delete '+s.number+' '+(s.title||'')+'?')){S.saved.splice(n,1);persist();drawSaved()}});
+    box.appendChild(el('p',{style:'display:flex;gap:8px;flex-wrap:wrap;align-items:center'},[el('span',{text:s.number+' · '+(s.title||'Untitled')+' · '+(s.client||'no client')+' · '+money(calc(s).total),style:'flex:1;min-width:180px'}),o,r]))})}
+function syncFields(){
+  document.querySelectorAll('[data-p]').forEach(function(i){if(i.type==='checkbox')i.checked=!!P[i.dataset.p];else i.value=P[i.dataset.p]});
+  document.querySelectorAll('[data-c]').forEach(function(i){i.value=S.company[i.dataset.c]||''})}
+function load(p){P=S.current=p;syncFields();drawItems();drawPays();drawTrades();drawLists();drawSaved();update()}
+
+/* ---------- document ---------- */
+function model(){
+  var c=calc(P), C=S.company;
+  var items=P.items.filter(function(i){return String(i.d).trim()||num(i.p)});
+  var fixed=String(P.fixed||'').trim()!=='';
+  return {c:c,items:items,hide:P.hidePrices||fixed,
+    company:C.name||'[Your company name]',
+    contact:[C.license?'License '+C.license:'',C.phone,C.email].filter(Boolean).join(' · '),
+    head:['Proposal '+P.number,'Date: '+P.date,'Valid for '+(P.valid||30)+' days'].join(' · '),
+    exc:P.exc.concat(lines(P.customExc)),asm:P.asm.concat(lines(P.customAsm)),terms:P.terms.concat(lines(P.customTerms)),
+    sched:[P.start?'Planned start: '+P.start:'',P.duration?'Estimated duration: '+P.duration:'',P.warranty?'Workmanship warranty: '+P.warranty+' from completion':''].filter(Boolean)}
+}
+function drawDoc(){
+  var m=model(),d=$('doc');d.textContent='';
+  var add=function(tag,text,attrs){var e=el(tag,attrs);if(text!=null)e.textContent=text;d.appendChild(e);return e};
+  var list=function(tag,arr){d.appendChild(el(tag,{},arr.map(function(x){return el('li',{text:x})})))};
+  add('p',m.company,{style:'font-size:1.15em;font-weight:700'});if(m.contact)add('p',m.contact);
+  add('h2','Proposal: '+(P.title||'[Project title]'));add('p',m.head);
+  add('p','Prepared for: '+(P.client||'[Client name]')+' · Job address: '+(P.address||'[Job address]'));
+  if(P.scope){add('h3','Scope of work');add('p',P.scope,{style:'white-space:pre-wrap'})}
+  add('h3','Price');
+  var cols=m.hide?['Description','Qty','Unit']:['Description','Qty','Unit','Unit price','Amount'];
+  var tb=el('table',{},[el('tr',{},cols.map(function(x,i){return el('th',{text:x,'class':i&&i!==2?'num':''})}))]);
+  m.items.forEach(function(i){var r=[i.d,i.q,i.u];if(!m.hide)r.push(money(cents(num(i.p))),money(cents(num(i.q)*num(i.p))));
+    tb.appendChild(el('tr',{},r.map(function(x,k){return el('td',{text:x,'class':k&&k!==2?'num':''})})))});
+  if(m.items.length)d.appendChild(tb);
+  if(m.c.tax){add('p','Subtotal: '+money(m.c.sub)+' · Tax ('+num(P.tax)+'%): '+money(m.c.tax),{style:'text-align:right;margin-top:6px'})}
+  add('p','Total price: '+money(m.c.total),{style:'text-align:right;font-weight:700;font-size:1.15em;margin-top:4px'});
+  if(P.pays.length){add('h3','Payment schedule');var pt=el('table',{},[el('tr',{},[el('th',{text:'Due'}),el('th',{text:'Amount','class':'num'})])]);
+    P.pays.forEach(function(x,n){pt.appendChild(el('tr',{},[el('td',{text:(x.label||'[Milestone]')+(x.type==='pct'?' ('+num(x.v)+'%)':'')}),el('td',{text:money(m.c.amounts[n]),'class':'num'})]))});d.appendChild(pt)}
+  if(m.sched.length){add('h3','Schedule and warranty');m.sched.forEach(function(x){add('p',x)})}
+  if(m.exc.length){add('h3','Not included (exclusions)');list('ul',m.exc)}
+  if(m.asm.length){add('h3','Assumptions');list('ul',m.asm)}
+  if(m.terms.length){add('h3','Terms');list('ol',m.terms)}
+  add('h3','Acceptance');add('p','By signing, the client accepts the scope, price, payment schedule, exclusions, assumptions and terms above.');
+  d.appendChild(el('div',{'class':'sig'},[el('div',{text:'Client signature, name and date'}),el('div',{text:'Contractor signature, name and date'})]));
+}
+function asText(){
+  var m=model(),o=[m.company];if(m.contact)o.push(m.contact);
+  o.push('','PROPOSAL: '+(P.title||'[Project title]'),m.head,'Prepared for: '+(P.client||'[Client name]'),'Job address: '+(P.address||'[Job address]'));
+  var sec=function(h,a,pre){if(a.length){o.push('',h);a.forEach(function(x,n){o.push((pre==='n'?(n+1)+'. ':pre||'')+x)})}};
+  if(P.scope)sec('SCOPE OF WORK',[P.scope]);
+  sec('PRICE',m.items.map(function(i){return i.d+' ('+i.q+' '+i.u+')'+(m.hide?'':' @ '+money(cents(num(i.p)))+' = '+money(cents(num(i.q)*num(i.p))))}),'- ');
+  if(m.c.tax)o.push('Subtotal: '+money(m.c.sub),'Tax ('+num(P.tax)+'%): '+money(m.c.tax));
+  o.push('TOTAL PRICE: '+money(m.c.total));
+  sec('PAYMENT SCHEDULE',P.pays.map(function(x,n){return (x.label||'[Milestone]')+': '+money(m.c.amounts[n])}),'- ');
+  sec('SCHEDULE AND WARRANTY',m.sched);sec('NOT INCLUDED (EXCLUSIONS)',m.exc,'- ');sec('ASSUMPTIONS',m.asm,'- ');sec('TERMS',m.terms,'n');
+  o.push('','ACCEPTANCE','By signing, the client accepts the scope, price, payment schedule, exclusions, assumptions and terms above.','',
+    'Client signature: ______________________  Date: ________','','Contractor signature: __________________  Date: ________');
+  return o.join('\n')
+}
+function update(){
+  var c=calc(P);
+  $('total').textContent=money(c.total);
+  P.pays.forEach(function(x,n){if(payOut[n])payOut[n].textContent=money(c.amounts[n])});
+  var msg=!c.total?'Add prices to check the schedule.':!P.pays.length?'No payment schedule in this proposal.':c.diff===0?'✓ Payments add up to the price: '+money(c.paid):
+    '✕ Payments total '+money(c.paid)+', '+money(Math.abs(c.diff))+(c.diff>0?' less':' more')+' than the price.';
+  var k=$('check');k.textContent=msg;k.className=c.total&&P.pays.length?(c.diff?'mal':'ok'):'tenue';k.style.fontWeight='650';
+  var ca=$('ca');ca.hidden=!P.california;
+  if(P.california){var lim=caLimit(c.total),first=c.amounts[0]||0;
+    ca.textContent=(first>lim?'Warning: your first payment is '+money(first)+', above the limit of '+money(lim)+'. ':'First payment '+money(first)+' is within '+money(lim)+'. ')+
+    'The California Contractors State License Board states that a home improvement down payment cannot exceed $1,000 or 10% of the contract price, whichever is less (an exception applies to contractors with a certain bond on file). Checked 2026-12-25; verify the current rule: ';
+    ca.appendChild(el('a',{href:'https://www.cslb.ca.gov/consumers/hire_a_contractor/Contracts_And_Binding_Agreements.aspx',target:'_blank',rel:'noopener',text:'cslb.ca.gov'}))}
+  var w=[];
+  if(c.total&&P.pays.length&&c.diff)w.push('The payment schedule does not match the price.');
+  if(String(P.fixed||'').trim()!==''&&c.lineSum&&c.lineSum!==cents(num(P.fixed)))w.push('Your fixed price differs from the line total ('+money(c.lineSum)+'); line prices are hidden in the proposal.');
+  if(!S.company.name||!P.client||!P.title)w.push('Fill company, client and project title to replace the [bracket] text.');
+  $('warn').textContent=w.join(' ');$('warn').hidden=!w.length;
+  drawDoc();persist();
+}
+function download(name,text,type){var a=el('a',{href:URL.createObjectURL(new Blob([text],{type:type})),download:name});document.body.appendChild(a);a.click();a.remove()}
+function nextNumber(){var max=0;S.saved.concat(hasWork()?[P]:[]).forEach(function(s){var m=/(\d+)\s*$/.exec(s.number||'');if(m)max=Math.max(max,+m[1])});return 'P-'+String(max+1).padStart(3,'0')}
+function saveCurrent(){var copy=JSON.parse(JSON.stringify(P)),i=S.saved.findIndex(function(s){return s.id===P.id});if(i>-1)S.saved[i]=copy;else S.saved.unshift(copy);persist();drawSaved()}
+function hasWork(){return !!(P.client||P.title||P.scope||P.items.some(function(i){return i.d||num(i.p)}))}
+function keepDraft(){if(hasWork()){saveCurrent();return ' Your previous draft was saved below.'}return ''}
+function example(k){
+  var ex=D.examples[k],t=D.trades[k],p=blank();var note=keepDraft();
+  p.number=nextNumber();p.client='Sample Client';p.address='100 Sample Street';p.title=ex.title+' (example)';p.scope=ex.scope;p.duration=ex.duration;p.warranty='12 months';
+  p.items=ex.items.map(function(i){return {d:i.d,q:i.q,u:i.u,p:i.p}});p.pays=t.pay.map(function(x){return {label:x.label,type:'pct',v:x.pct}});
+  P=p;setTrade(k,true);ex.extra.forEach(function(x){p.exc.unshift(x)});
+  p.customExc=ex.extra.join('\n');p.exc=p.exc.filter(function(x){return ex.extra.indexOf(x)<0});
+  load(p);say('Example loaded with invented prices.'+note+' See the finished proposal under "Your proposal".');
+  if(window.innerWidth<700)$('out').scrollIntoView();
+}
+
+document.querySelectorAll('[data-p]').forEach(function(i){i.addEventListener(i.type==='checkbox'?'change':'input',function(){P[i.dataset.p]=i.type==='checkbox'?i.checked:i.value;update()})});
+document.querySelectorAll('[data-c]').forEach(function(i){i.addEventListener('input',function(){S.company[i.dataset.c]=i.value;update()})});
+document.querySelectorAll('[data-ex]').forEach(function(b){b.addEventListener('click',function(){example(b.dataset.ex)})});
+$('new').addEventListener('click',function(){var note=keepDraft(),p=blank();p.number=nextNumber();load(p);say('Blank proposal ready.'+note)});
+$('addItem').addEventListener('click',function(){P.items.push({d:'',q:1,u:'LS',p:''});drawItems();update()});
+$('addPay').addEventListener('click',function(){P.pays.push({label:'',type:'pct',v:0});drawPays();update()});
+$('balance').addEventListener('click',function(){if(!P.pays.length)return;var c=calc(P),n=P.pays.length-1,v=c.amounts[n]+c.diff;
+  if(v<0){say('');$('check').textContent='The earlier payments already exceed the price. Lower one of them.';return}
+  P.pays[n].type='usd';P.pays[n].v=(v/100).toFixed(2);drawPays();update()});
+$('doPaste').addEventListener('click',function(){var r=parsePaste($('paste').value);
+  if(!r.items.length){say('');alert('No rows could be read. Use: description, quantity, unit, unit price.');return}
+  P.items=r.items;P.fixed='';syncFields();drawItems();update();
+  alert(r.items.length+' lines read'+(r.skipped.length?'. Not read, check row(s): '+r.skipped.join(', '):'')+'. Review them above.')});
+$('save').addEventListener('click',function(){saveCurrent();say('Saved '+P.number+'.');alert('Saved '+P.number+' in this browser.')});
+$('dup').addEventListener('click',function(){saveCurrent();var p=JSON.parse(JSON.stringify(P));p.id=uid();p.number=nextNumber();p.date=today();load(p);saveCurrent();alert('Copy created as '+p.number+'. Change the client and job details.')});
+$('backup').addEventListener('click',function(){download('proposals-backup-'+today()+'.json',JSON.stringify(S),'application/json')});
+$('restore').addEventListener('change',function(){var f=this.files[0];this.value='';if(!f)return;f.text().then(function(t){
+  var o=JSON.parse(t);if(!o||!o.current||!Array.isArray(o.current.items)||!Array.isArray(o.saved))throw 0;
+  if(!confirm('Replace the data in this browser with the backup?'))return;
+  S=o;load(S.current);say('Backup restored.')}).catch(function(){alert('That file is not a backup from this builder.')})});
+$('print').addEventListener('click',function(){window.print()});
+function copied(){$('copy').textContent='Copied';setTimeout(function(){$('copy').textContent='Copy text'},1800)}
+$('copy').addEventListener('click',function(){var t=asText(),fallback=function(){var a=el('textarea');a.value=t;document.body.appendChild(a);a.select();var ok=document.execCommand('copy');a.remove();if(ok)copied();else alert('Copy did not work here. Use Download .txt.')};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(copied,fallback);else fallback()});
+$('txt').addEventListener('click',function(){download('proposal-'+(P.number||'draft')+'.txt',asText(),'text/plain')});
+
+window.__autoprueba=function(){
+  var fails=[],eq=function(a,b,n){if(JSON.stringify(a)!==JSON.stringify(b))fails.push(n+': '+JSON.stringify(a)+' != '+JSON.stringify(b))};
+  var a=calc({items:[{q:3,p:19.99},{q:1,p:100}],tax:8.25,fixed:'',pays:[{type:'pct',v:50},{type:'pct',v:50}]});
+  eq([a.sub,a.tax,a.total,a.amounts,a.diff],[15997,1320,17317,[8659,8658],0],'tax and rounding');
+  var b=calc({items:[],tax:0,fixed:'1,000',pays:[{type:'pct',v:33.33},{type:'pct',v:33.33},{type:'pct',v:33.34}]});
+  eq([b.total,b.amounts,b.diff],[100000,[33330,33330,33340],0],'fixed price');
+  var c=calc({items:[{q:1,p:5000}],tax:0,fixed:'',pays:[{type:'usd',v:1000},{type:'pct',v:50}]});
+  eq([c.paid,c.diff],[350000,150000],'mismatch');
+  eq([caLimit(500000),caLimit(5000000)],[50000,100000],'California limit');
+  var r=parsePaste('Description\tQty\tUnit\tUnit price\nPipe\t80\tLF\t$1,250.50\nPermit\t300\nbad row');
+  eq([r.items.length,r.items[0].p,r.items[1].q,r.skipped],[2,1250.5,1,[4]],'paste');
+  return {ok:!fails.length,detalle:fails.join('; ')||'5 checks passed'};
+};
+load(P);
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

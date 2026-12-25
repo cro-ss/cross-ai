@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Table to Excel: Fix Columns and Check the Totals</title>
+<meta name="description" content="Paste text copied from a PDF table, rebuild the columns, check that totals add up and download Excel. Nothing is uploaded.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero { padding: 30px 0 14px; } .hero h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); } .hero p.bajada { margin: 0; }
+#tool { padding-top: 6px; }
+#src { font-family: var(--mono); font-size: .85rem; white-space: pre; overflow-x: auto; }
+.opciones { margin-top: 16px; }
+#grid { max-height: 460px; overflow: auto; background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; }
+#grid table { font-size: .86rem; } #grid td { cursor: pointer; } #grid td.num { white-space: nowrap; }
+#grid td.bad { background: #f8d7d4; color: #7d130d; font-weight: 700; } #grid td.warn { background: #fff2cc; }
+#grid td.sel { outline: 2px solid var(--naranja); outline-offset: -2px; }
+#grid tr.k-subtotal td, #grid tr.k-total td { font-weight: 700; }
+#editor { margin: 12px 0; } .editline { display: flex; gap: 8px; margin-bottom: 8px; } .editline input { min-width: 0; }
+.mini { font: inherit; font-size: .82rem; background: var(--papel); border: 1px solid var(--linea); border-radius: 8px; padding: 6px 10px; cursor: pointer; color: inherit; white-space: nowrap; }
+.mini:hover { border-color: var(--naranja); } .mini:disabled { opacity: .45; cursor: default; }
+.grupo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; } .grupo b { font-size: .82rem; min-width: 98px; }
+.splitter span { display: inline-block; padding: 2px 3px; } .cutbtn { padding: 2px 9px; color: var(--naranja-osc); font-weight: 700; }
+#cutview { font-family: var(--mono); font-size: 13px; white-space: pre; overflow-x: auto; background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; padding: 10px; cursor: col-resize; }
+#cutview span.cut { box-shadow: inset 2px 0 0 var(--naranja); background: var(--naranja-suave); }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/pdf-table-paste-fixer/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="PDF Table to Excel: Fix Columns and Check the Totals">
+<meta property="og:description" content="Paste text copied from a PDF table, rebuild the columns, check that totals add up and download Excel. Nothing is uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/pdf-table-paste-fixer/">
+</head>
+<body>
+<header class="contenedor hero">
+  <h1>PDF table to Excel, with the totals checked</h1>
+  <p class="bajada">Paste text copied from a PDF table. Get the columns back, see which figures do not add up, and download Excel. Nothing is uploaded.</p>
+</header>
+
+<main class="contenedor">
+<section id="tool" class="tarjeta">
+  <label for="src">1. Paste the copied table (in the PDF: select it, Ctrl+C; here: Ctrl+V)</label>
+  <textarea id="src" rows="8" spellcheck="false" placeholder="FX-0012 Hex bolt M8 x 30 200 0.12 24.00"></textarea>
+  <div class="acciones" style="margin-top:12px">
+    <button type="button" class="btn" id="go">Rebuild and check</button>
+    <button type="button" class="btn btn-secundario" id="ex">Try the example</button>
+    <button type="button" class="btn btn-secundario" id="clear">Clear</button>
+  </div>
+  <p id="msg" class="pequeno tenue" role="status" style="margin-top:10px">Your text stays in this browser tab. It is not sent or saved.</p>
+  <div class="fila opciones">
+    <div class="campo"><label for="fmt">Number format</label><select id="fmt"><option value="auto">Auto</option><option value="dot">1,234.56</option><option value="comma">1.234,56</option></select></div>
+    <div class="campo"><label for="layout">How the text is laid out</label><select id="layout"><option value="auto">Auto</option><option value="spaces">Words with single spaces</option><option value="wide">Wide gaps between columns</option><option value="tabs">Tabs</option><option value="vertical">One cell per line</option><option value="fixed">Fixed width: I set the cuts</option></select></div>
+    <div class="campo"><label for="ncols">Number columns</label><select id="ncols" title="Single spaces: number columns at the end of each line. One cell per line: total columns."><option value="0">Auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+  </div>
+  <p class="pequeno tenue">"Number columns" means the numbers at the end of each line. With "One cell per line" it means all the columns.</p>
+  <div id="cutbox" hidden>
+    <p class="pequeno"><b>Column cuts.</b> Click a character to add or remove a cut before it. The table below updates at once. <button type="button" class="mini" id="cutauto">Guess cuts again</button></p>
+    <div id="cutview"></div>
+  </div>
+
+  <div id="out" hidden>
+    <h2 style="margin-top:24px">2. Check and fix</h2>
+    <div id="verdict" aria-live="polite"></div>
+    <div class="fila">
+      <div class="campo"><label for="rq">Quantity column</label><select id="rq"></select></div>
+      <div class="campo"><label for="rp">Unit price column</label><select id="rp"></select></div>
+      <div class="campo"><label for="ra">Amount column</label><select id="ra"></select></div>
+      <div class="campo"><label for="tol">Rounding tolerance</label><input id="tol" value="0.01" inputmode="decimal"></div>
+    </div>
+    <div id="grid"></div>
+    <p class="pequeno tenue" style="margin-top:8px">Red: the arithmetic fails. Yellow: could not be read or checked. A star next to a row number: the tool changed something there.</p>
+    <button type="button" class="mini" id="undo">Undo last edit</button>
+    <div id="editor"></div>
+    <details id="notesbox"><summary id="notescount"></summary><ul id="notes" class="pequeno"></ul></details>
+    <h2 style="margin-top:24px">3. Take it with you</h2>
+    <div class="acciones" style="margin-top:0">
+      <button type="button" class="btn" id="xlsx">Download Excel</button>
+      <button type="button" class="btn btn-secundario" id="csv">Download CSV</button>
+      <button type="button" class="btn btn-secundario" id="copy">Copy table</button>
+      <button type="button" class="btn btn-secundario" id="copylines">Copy as clean lines</button>
+    </div>
+    <p class="pequeno tenue" style="margin-top:10px"><span id="copymsg" role="status"></span> The Excel file keeps codes such as 00457 as text and adds a check report with formulas. CSV and pasting into Excel may drop leading zeros.</p>
+  </div>
+</section>
+
+<section>
+  <h2>How the columns are rebuilt</h2>
+  <ul class="limpia">
+    <li><b>Single spaces</b> (the usual case): the numbers at the end of each line become the numeric columns. A first word with digits becomes the code. The rest is the description. Common units (pcs, m, kg, box) get their own column when at least half the rows have one.</li>
+    <li><b>Glued decimals</b> such as <code>0.6015.00</code> are split into 0.60 and 15.00.</li>
+    <li><b>Glued quantity and price</b> such as <code>101.85</code> with amount 18.50 is split into 10 and 1.85, only when exactly one split makes the multiplication work.</li>
+    <li><b>Everything in one column</b> (one cell per line): the tool guesses how many columns there are. You can set the number.</li>
+    <li><b>Repeated headers and "Page 1 of 2"</b> are left out, and listed so you can see them.</li>
+  </ul>
+  <h2>How the totals are checked</h2>
+  <div class="tabla-scroll"><table>
+    <tr><th>Line</th><th>Rule</th></tr>
+    <tr><td>Each item</td><td>quantity x unit price, rounded to 2 decimals = amount</td></tr>
+    <tr><td>Subtotal</td><td>sum of the items since the previous subtotal, or of all items above</td></tr>
+    <tr><td>VAT, tax or discount with a %</td><td>percentage of the item sum (tax may also be taken after the discount)</td></tr>
+    <tr><td>Total</td><td>items + tax + shipping - discount</td></tr>
+  </table></div>
+  <p class="pequeno tenue" style="margin-top:10px">The difference must be within the tolerance you set (0.01 by default).</p>
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>It does not read PDF files or scans. You paste text that you can already select and copy.</li>
+    <li>It does not handle per-line discounts or per-line tax. Those rows will show as not adding up.</li>
+    <li>Spaces as thousand separators (1 234,56) are not supported: the number is read in two pieces, and the checks can still agree by accident. The tool warns when a subtotal or total line shows it. Remove those spaces and rebuild.</li>
+    <li>A check that passes means the figures agree with each other, not that they match the PDF. A row lost while copying shows only if a total is present. Compare the row count.</li>
+  </ul>
+  <p style="margin-top:18px"><a data-par>Working from a scanned page or a photo, where no text can be selected? See the scanned tables to Excel service.</a></p>
+</section>
+
+<section class="estrecho">
+  <h2>Questions</h2>
+  <details><summary>How to copy a table from PDF to Excel</summary><p>Select the table in your PDF reader and copy it. Paste it in the box above, check the result, then download the Excel file. This works when the PDF contains real text.</p></details>
+  <details><summary>How to copy from PDF to Excel and keep columns</summary><p>A PDF usually stores text by position, not as cells, so the columns are often lost on the clipboard. This tool rebuilds them from the pattern of each line. If your copy keeps the spacing, choose "Fixed width" and click where each column starts.</p></details>
+  <details><summary>PDF to Excel: everything pastes into one column</summary><p>If each cell is on its own line, the tool detects it and folds the lines back into rows. If the count is wrong, set "Number columns". A blank cell in the PDF can shift the rows after it, so check them.</p></details>
+  <details><summary>Can Excel do this by itself?</summary><p>Often yes. Excel for Microsoft 365 on Windows can import tables from a PDF file (Data &gt; Get Data &gt; From File &gt; From PDF). Microsoft's <a href="https://support.microsoft.com/en-us/excel/power-query-data-sources-in-excel-versions" target="_blank" rel="noopener">version table</a> does not list that PDF connector for Office 2016 or 2019 (checked 2026-12-25; verify the current table). Text to Columns also splits pasted text. Use this page when you only have the copied text, or when you want the totals checked.</p></details>
+  <details><summary>Is my data private?</summary><p>The page works inside your browser. The text you paste is not sent anywhere and is gone when you close the tab.</p></details>
+</section>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

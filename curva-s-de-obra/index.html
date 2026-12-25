@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curva S de obra: planificado vs ejecutado y días de atraso</title>
+<meta name="description" content="Pega montos por mes y obtén la curva S planificada contra ejecutada, el atraso en días y dinero, y la imagen.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:30px 0 6px}.hero h1{font-size:clamp(1.7rem,4vw,2.5rem)}
+#herramienta{padding-top:14px}
+.ind{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:14px 0}
+.ind .tarjeta{padding:16px}
+#grafico{width:100%;display:block;background:#fff;border:1px solid var(--linea);border-radius:12px}
+#avisos li{margin:4px 0}
+#parrafo{font-size:.95rem}
+.acciones .btn{font-size:.95rem;padding:11px 18px}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/curva-s-de-obra/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Curva S de obra: planificado vs ejecutado y días de atraso">
+<meta property="og:description" content="Pega montos por mes y obtén la curva S planificada contra ejecutada, el atraso en días y dinero, y la imagen.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/curva-s-de-obra/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>Curva S de obra: planificado contra ejecutado</h1>
+  <p class="bajada">Copie su cronograma valorado desde Excel, péguelo y obtenga la curva, el atraso en días y en dinero, y el párrafo para el informe.</p>
+  <div class="acciones"><button type="button" class="btn" id="bEjemplo">Ver con un ejemplo</button><button type="button" class="btn btn-secundario" id="bLimpiar">Borrar todo</button></div>
+</header>
+
+<section id="herramienta" class="contenedor">
+  <div class="dos">
+    <div class="tarjeta"><h2>1. Planificado</h2><p class="pequeno tenue">Actividad × mes, o fecha y monto. Con encabezados.</p><div id="ePlan"></div></div>
+    <div class="tarjeta"><h2>2. Ejecutado</h2><p class="pequeno tenue">Mismo formato. Solo los meses que ya tienen dato.</p><div id="eEjec"></div></div>
+  </div>
+  <details id="dRepro"><summary>3. Reprogramación (opcional): segunda línea base sin borrar la original</summary>
+    <p>Pegue el cronograma reprogramado. Si empieza después del primer mes (por ejemplo, en el Mes 5), los meses anteriores se toman de lo ejecutado.</p><div id="eRepro"></div></details>
+
+  <details id="dOpc"><summary>Opciones: fechas, mes de corte, parciales o acumulados</summary>
+    <div class="fila" style="margin-top:12px">
+      <div class="campo"><label for="oNombre">Nombre de la obra</label><input id="oNombre" type="text" placeholder="Para el párrafo y la imagen"></div>
+      <div class="campo"><label for="oInicio">Fecha de inicio</label><input id="oInicio" type="date"></div>
+      <div class="campo"><label for="oPeriodo">Cada columna es</label><select id="oPeriodo"><option value="mes">Un mes</option><option value="15">15 días</option><option value="7">Una semana</option></select></div>
+      <div class="campo"><label for="oUnidad">Los valores son</label><select id="oUnidad"><option value="auto">Detectar solo</option><option value="dinero">Dinero</option><option value="pct">Porcentaje de la obra</option></select></div>
+    </div>
+    <div class="fila">
+      <div class="campo"><label for="oTPlan">Planificado viene en</label><select id="oTPlan"><option value="auto">Detectar solo</option><option value="par">Valores parciales</option><option value="acu">Valores acumulados</option></select></div>
+      <div class="campo"><label for="oTEjec">Ejecutado viene en</label><select id="oTEjec"><option value="auto">Detectar solo</option><option value="par">Valores parciales</option><option value="acu">Valores acumulados</option></select></div>
+      <div class="campo"><label for="oTRepro">Reprogramado viene en</label><select id="oTRepro"><option value="auto">Detectar solo</option><option value="par">Valores parciales</option><option value="acu">Valores acumulados</option></select></div>
+      <div class="campo"><label for="oDec">Decimales escritos con</label><select id="oDec"><option value="auto">Detectar solo</option><option value=",">Coma (1.250,50)</option><option value=".">Punto (1,250.50)</option></select></div>
+    </div>
+  </details>
+
+  <div id="salida" hidden aria-live="polite">
+    <div class="fila" style="margin-top:20px">
+      <div class="campo"><label for="oCorte">Mes o periodo de corte</label><select id="oCorte"></select></div>
+      <div class="campo"><label for="oFCorte">Fecha de corte exacta (opcional)</label><input id="oFCorte" type="date"></div>
+    </div>
+    <div class="ind">
+      <div class="tarjeta"><div class="pequeno tenue">Atraso o adelanto en tiempo</div><div class="resultado" id="rDias"></div><div class="pequeno tenue" id="rDiasSub"></div></div>
+      <div class="tarjeta"><div class="pequeno tenue">Diferencia contra lo planificado</div><div class="resultado" id="rDinero"></div><div class="pequeno tenue" id="rDineroSub"></div></div>
+      <div class="tarjeta"><div class="pequeno tenue">Avance ejecutado / planificado</div><div class="resultado" id="rAvance"></div><div class="pequeno tenue" id="rAvanceSub"></div></div>
+    </div>
+    <canvas id="grafico" role="img" aria-label="Curva S de avance acumulado"></canvas>
+    <div class="acciones"><button type="button" class="btn" id="bPNG">Descargar imagen (PNG)</button><button type="button" class="btn btn-secundario" id="bXLSX">Descargar tabla en Excel</button><button type="button" class="btn btn-secundario" id="bCopiar">Copiar párrafo</button></div>
+    <h3 style="margin-top:22px">Párrafo para el informe</h3>
+    <p class="nota" id="parrafo"></p>
+    <h3>Cómo se leyeron sus datos</h3>
+    <ul id="avisos" class="pequeno"></ul>
+    <h3>Tabla por periodo</h3>
+    <div id="tabla"></div>
+  </div>
+  <p class="nota" id="falta" hidden></p>
+  <div class="acciones"><button type="button" class="btn btn-secundario" id="bRespaldo">Guardar respaldo</button><label class="btn btn-secundario" style="margin:0">Restaurar respaldo<input type="file" id="fRespaldo" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>
+  <p class="pequeno tenue">Lo que pega queda guardado solo en este navegador. No se sube nada.</p>
+</section>
+
+<section class="estrecho">
+  <h2>Cómo se calcula</h2>
+  <p><strong>Curva S:</strong> es el avance acumulado periodo a periodo. Si pega valores parciales, la herramienta los suma. Si pega acumulados, los usa tal cual.</p>
+  <p><strong>Diferencia en dinero:</strong> ejecutado acumulado al corte − planificado acumulado a la fecha de corte.</p>
+  <p><strong>Atraso en días:</strong> se busca en qué día la curva planificada debía llegar a lo que hoy está ejecutado, interpolando en línea recta entre dos cierres de periodo.</p>
+  <pre>t* = t(i-1) + (E − P(i-1)) / (P(i) − P(i-1)) × (t(i) − t(i-1))
+Atraso = fecha de corte − t*        (negativo = adelanto)</pre>
+  <p>E es lo ejecutado acumulado, P lo planificado acumulado y t los días desde el inicio. Ejemplo: planificado acumulado 100 al día 30 y 300 al día 60; ejecutado 230 al día 60. t* = 30 + (230 − 100) / 200 × 30 = 49,5. Atraso: 10,5 días. Este enfoque se conoce como cronograma ganado (<em>earned schedule</em>).</p>
+  <p><strong>Fin proyectado:</strong> plazo planificado × fecha de corte / t*. Supone que el ritmo medio hasta hoy se mantiene. Es una referencia, no un pronóstico.</p>
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No calcula ruta crítica ni holguras. Un atraso en la curva no dice qué actividad lo causa.</li>
+    <li>No determina multas, ampliaciones de plazo ni responsabilidades. Eso depende del contrato y de la norma que aplique: verifique la norma vigente.</li>
+    <li>Sin fecha de inicio, cada mes se cuenta como 30 días.</li>
+    <li>No lee Microsoft Project ni archivos .xls antiguos. Acepta texto pegado, .xlsx y .csv.</li>
+  </ul>
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Cómo hacer una curva S en Excel?</summary><p>Ponga las actividades en filas y los meses en columnas, con el monto de cada mes. Sume cada columna, acumule las sumas y grafique el acumulado con un gráfico de líneas. Repita con lo ejecutado. Aquí basta con copiar la matriz y pegarla.</p></details>
+  <details><summary>¿Para qué sirve la curva S en obra civil?</summary><p>Muestra de un vistazo si la obra va por delante o por detrás del cronograma valorado, y cuánto. Suele adjuntarse al informe mensual de residencia o fiscalización.</p></details>
+  <details><summary>¿Qué diferencia hay entre avance físico y financiero de obra?</summary><p>El físico es el valor del trabajo hecho en sitio. El financiero es lo planillado o cobrado. Pueden no coincidir. Para la curva física, pegue en «Ejecutado» el valor del trabajo hecho. Para la financiera, pegue lo planillado.</p></details>
+  <details><summary>¿Sirve como plantilla de curva S de obra?</summary><p>Sirve para sacar la curva sin armar plantilla. Prepare en su Excel una tabla con las columnas Actividad, Mes 1, Mes 2, Mes 3… y péguela. La descarga en Excel trae la tabla por periodo, sin gráfico: la imagen se baja aparte en PNG.</p></details>
+  <details><summary>¿Cómo sabe si mis valores son parciales o acumulados?</summary><p>Mira si alguna fila baja, si hay una columna Total y qué dicen los encabezados. Cuando los números no bastan para decidir, lo dice en «Cómo se leyeron sus datos» y usted lo cambia en Opciones.</p></details>
+  <p style="margin-top:18px"><a data-par href="#">¿Prefiere que le armen el control de avance físico y financiero de su obra en Excel?</a></p>
+</section>
+
+
+
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var CLAVE = 'curvaS-obra-v1';
+var SERIES = ['plan', 'ejec', 'repro'];
+var NOMBRE = { plan: 'Planificado', ejec: 'Ejecutado', repro: 'Reprogramado' };
+var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+var datos = { plan: null, ejec: null, repro: null };
+var cajas = {};
+var ultimo = null;
+
+/* ---------- lectura ---------- */
+function detectarDecimal(tablas) {
+  var coma = 0, punto = 0, dudoso = 0;
+  tablas.forEach(function (t) { (t || []).forEach(function (f, r) { if (!r) return; f.forEach(function (c) {
+    if (typeof c === 'number') return;
+    var s = String(c).replace(/US\$|USD|[$€%\s\u00A0()+\-]/gi, '');
+    if (!/^\d[\d.,]*$/.test(s) || /^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(s)) return;
+    if (/\..*,\d*$/.test(s) || /\..*\./.test(s) || /,(\d{1,2}|\d{4,})$/.test(s) || /^0,\d+$/.test(s)) coma++;
+    else if (/,.*\.\d*$/.test(s) || /,.*,/.test(s) || /\.(\d{1,2}|\d{4,})$/.test(s) || /^0\.\d+$/.test(s)) punto++;
+    else if (/[.,]\d{3}$/.test(s)) dudoso++;
+  }); }); });
+  return { dec: coma > punto ? ',' : punto > coma ? '.' : '', dudoso: dudoso, mezcla: coma > 0 && punto > 0 };
+}
+function num(v, dec) {
+  if (typeof v === 'number') return v;
+  var s = String(v == null ? '' : v).trim();
+  if (s === '' || s === '-' || s === '—') return NaN;
+  var limpio = s.replace(/US\$|USD|[$€%\s\u00A0]/gi, ''), neg = /^\(.*\)$|^-|-$/.test(limpio);
+  limpio = limpio.replace(/[()\-+]/g, '');
+  if (!/^[\d.,]+$/.test(limpio) || !/\d/.test(limpio)) return NaN;
+  if (dec === ',') limpio = limpio.replace(/\./g, '').replace(',', '.');
+  else if (dec === '.') limpio = limpio.replace(/,/g, '');
+  else limpio = limpio.replace(/[.,]/g, ''); /* solo quedan separadores de miles */
+  var n = Number(limpio);
+  return isNaN(n) ? NaN : (neg ? -n : n);
+}
+/* Clave de periodo de un encabezado: {t:'n', k:3} (Mes 3) o {t:'m', k:año*12+mes} (mar-26, 31/03/2026) */
+function clavePeriodo(v) {
+  var s = Tabla.norm(v), m, f;
+  if (!s) return null;
+  if ((m = s.match(/^(?:mes|m|periodo|per|semana|sem|s|quincena|q)\s*[.#-]?\s*(\d{1,3})$/)) || (m = s.match(/^(\d{1,2})$/))) return { t: 'n', k: +m[1] };
+  f = Tabla.fecha(s.split(' ')[0]);
+  if (f) return { t: 'm', k: +f.slice(0, 4) * 12 + (+f.slice(5, 7)) - 1 };
+  if ((m = s.match(/^(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\.?[\s\-\/]*(?:de )?(\d{2}|\d{4})$/))) {
+    var mes = m[1] === 'set' ? 8 : MESES.indexOf(m[1]), a = +m[2];
+    return { t: 'm', k: (a < 100 ? a + 2000 : a) * 12 + mes };
+  }
+  if ((m = s.match(/^(\d{1,2})[\/-](\d{4})$/)) && +m[1] >= 1 && +m[1] <= 12) return { t: 'm', k: +m[2] * 12 + (+m[1]) - 1 };
+  return null;
+}
+var RE_RESUMEN = /^(total|totales|subtotal|sub total|sumas?\b|acumulad|parcial|avance|inversion (parcial|mensual|acumulada)|monto (parcial|acumulado|mensual)|%|porcentaje)/;
+var RE_NOPERIODO = /(total|presupuesto|monto|importe|costo|cantidad|cant\b|precio|p\. ?u|unitario|unidad|^und|^u$|item|codigo|^no\.?$|^n$|peso|incidencia|%)/;
+
+/* Convierte una tabla en {filas:[{nombre, v:[...], total}], claves:[...]} */
+function interpretar(tabla, dec, notas, quien) {
+  var h = 0, i, r;
+  /* la primera fila es encabezado de una lista si dice «Mes/Fecha» y debajo hay periodos; si no, se busca la fila con periodos seguidos */
+  var c0 = tabla[0].map(String), j0 = Tabla.columna(c0, ['fecha', 'mes', 'periodo', 'semana']);
+  if (!(j0 > -1 && tabla.length > 1 && clavePeriodo(tabla[1][j0]))) for (i = 0; i < Math.min(10, tabla.length); i++) {
+    var ks0 = tabla[i].map(clavePeriodo).filter(Boolean);
+    if (ks0.length >= 2 && ks0.every(function (k, j) { return !j || (k.t === ks0[j - 1].t && k.k > ks0[j - 1].k && k.k - ks0[j - 1].k <= 3); })) { h = i; break; }
+  }
+  var cab = tabla[h].map(function (c) { return String(c); }), cuerpo = tabla.slice(h + 1);
+  var per = [], claves = cab.map(clavePeriodo);
+  claves.forEach(function (k, j) { if (k) per.push(j); });
+  /* formato largo: una columna de fecha o periodo y una de monto */
+  var colF = Tabla.columna(cab, ['fecha', 'mes', 'periodo', 'semana']);
+  if (per.length < 2 && colF > -1 && cuerpo.filter(function (f) { return clavePeriodo(f[colF]); }).length >= Math.max(1, cuerpo.length * 0.6)) {
+    var colM = Tabla.columna(cab, [quien === 'ejec' ? 'ejecutado' : quien === 'repro' ? 'reprogramado' : 'planificado', 'programado', 'monto', 'valor', 'importe', 'total', 'avance']);
+    if (colM < 0 || colM === colF) colM = cab.findIndex(function (_, j) { return j !== colF && cuerpo.some(function (f) { return !isNaN(num(f[j], dec)); }); });
+    if (colM > -1) {
+      var suma = {}, tipo = null, malas = 0;
+      cuerpo.forEach(function (f) {
+        var k = clavePeriodo(f[colF]), v = num(f[colM], dec);
+        if (!k) { if (!isNaN(v)) malas++; return; }
+        if (isNaN(v)) return;
+        tipo = tipo || k.t; suma[k.k] = (suma[k.k] || 0) + v;
+      });
+      var ks = Object.keys(suma).map(Number).sort(function (a, b) { return a - b; });
+      if (ks.length) {
+        var lista = [];
+        for (i = ks[0]; i <= ks[ks.length - 1]; i++) lista.push(i);
+        if (malas) notas.push(NOMBRE[quien] + ': ' + malas + ' fila(s) sin fecha reconocible no se sumaron.');
+        notas.push(NOMBRE[quien] + ': leído como lista de fecha y monto (columna «' + cab[colM] + '»).');
+        return { claves: lista.map(function (k) { return { t: tipo, k: k }; }), filas: [{ nombre: cab[colM], v: lista.map(function (k) { return k in suma ? suma[k] : null; }), total: null }], largo: true };
+      }
+    }
+  }
+  if (!per.length) {
+    per = cab.map(function (_, j) { return j; }).filter(function (j) {
+      return !RE_NOPERIODO.test(Tabla.norm(cab[j])) && cuerpo.some(function (f) { return !isNaN(num(f[j], dec)); });
+    });
+  }
+  if (!per.length) throw new Error(NOMBRE[quien] + ': no encontré columnas de meses. Use encabezados como «Mes 1, Mes 2» o «ene-26, feb-26».');
+  var colNom = Tabla.columna(cab, ['actividad', 'rubro', 'descripcion', 'partida', 'concepto']);
+  if (colNom < 0 || per.indexOf(colNom) > -1) {
+    colNom = cab.findIndex(function (_, j) { return per.indexOf(j) < 0 && cuerpo.some(function (f) { return f[j] !== '' && isNaN(num(f[j], dec)); }); });
+  }
+  var colTot = cab.findIndex(function (c, j) { var n = Tabla.norm(c); return per.indexOf(j) < 0 && j !== colNom && /(^total|total$|presupuesto|monto|importe)/.test(n) && !/unit/.test(n); });
+  var colCant = Tabla.columna(cab, ['cantidad', 'cant']), colPU = Tabla.columna(cab, ['p. unitario', 'precio unitario', 'p.unitario', 'p. unit', 'p.u.']);
+  var filas = [], resumen = [], noNum = 0;
+  for (r = 0; r < cuerpo.length; r++) {
+    var f = cuerpo[r], nombre = colNom > -1 ? String(f[colNom]).trim() : 'Fila ' + (r + 1);
+    var v = per.map(function (j) { var x = num(f[j], dec); if (isNaN(x)) { if (String(f[j]).trim() && !/^[-—]$/.test(String(f[j]).trim())) noNum++; return null; } return x; });
+    if (v.every(function (x) { return x === null; })) continue;
+    var escritas = per.map(function (j) { return String(f[j]).trim(); }).filter(function (c) { return c && !/^[-—]$/.test(c); });
+    var etiqueta = Tabla.norm(nombre) || Tabla.norm(f.filter(function (c) { return isNaN(num(c, dec)); }).join(' '));
+    var fila = { nombre: nombre, v: v, total: colTot > -1 && !isNaN(num(f[colTot], dec)) ? num(f[colTot], dec) : null };
+    fila.esPct = escritas.every(function (c) { return /%$/.test(c); });
+    if (fila.total === null && colTot < 0 && colCant > -1 && colPU > -1) { var tq = num(f[colCant], dec) * num(f[colPU], dec); if (tq > 0) fila.total = tq; }
+    if (RE_RESUMEN.test(etiqueta)) { if (!nombre) fila.nombre = String(f.filter(function (c) { return c !== '' && isNaN(num(c, dec)); })[0] || ''); resumen.push(fila); } else filas.push(fila);
+  }
+  /* cronogramas con una fila de % bajo cada rubro: no son dinero */
+  var soloPct = filas.filter(function (x) { return x.esPct; }).length;
+  if (soloPct && soloPct < filas.length) {
+    filas = filas.filter(function (x) { return !x.esPct; });
+    notas.push(NOMBRE[quien] + ': se ignoraron ' + soloPct + ' fila(s) escritas en % porque las demás vienen en montos.');
+  }
+  if (!filas.length && resumen.length) {
+    var acu = resumen.filter(function (x) { return /acumulad/.test(Tabla.norm(x.nombre)); });
+    filas = [(acu[0] || resumen[0])];
+    notas.push(NOMBRE[quien] + ': solo había filas de resumen; se usó «' + filas[0].nombre + '».');
+  } else if (resumen.length) notas.push(NOMBRE[quien] + ': se ignoraron ' + resumen.length + ' fila(s) de total o resumen (' + resumen.map(function (x) { return x.nombre || 'sin nombre'; }).join(', ') + ').');
+  if (!filas.length) throw new Error(NOMBRE[quien] + ': no hay filas con números.');
+  if (noNum) notas.push(NOMBRE[quien] + ': ' + noNum + ' celda(s) con texto en columnas de meses se trataron como vacías.');
+  var ks2 = per.map(function (j) { return claves[j]; });
+  if (!ks2.every(function (k) { return k && k.t === ks2[0].t; })) ks2 = per.map(function (_, n) { return { t: 'n', k: n + 1 }; });
+  return { claves: ks2, filas: filas, encabezados: per.map(function (j) { return cab[j]; }) };
+}
+
+/* ¿parciales o acumulados? Devuelve {tipo:'par'|'acu'|'', razon} */
+function detectarTipo(s, unidad, referencia) {
+  var baja = false, porTot = 0, porUlt = 0, nombres = s.filas.map(function (f) { return Tabla.norm(f.nombre); }).join(' ') + ' ' + Tabla.norm((s.encabezados || []).join(' '));
+  if (/acumulad/.test(nombres)) return { tipo: 'acu', razon: 'los nombres dicen «acumulado»' };
+  if (/parcial|(inversion|avance|monto) mensual/.test(nombres)) return { tipo: 'par', razon: 'los nombres dicen «parcial» o «mensual»' };
+  if (s.largo) return { tipo: '', razon: '' };
+  var finales = 0, sumas = 0;
+  s.filas.forEach(function (f) {
+    var prev = null, ult = 0, suma = 0;
+    f.v.forEach(function (x) { if (x === null) return; if (prev !== null && x < prev - 1e-9) baja = true; prev = x; ult = x; suma += x; });
+    finales += ult; sumas += suma;
+    if (f.total && Math.abs(suma - ult) > 1e-9) {
+      var tol = Math.abs(f.total) * 0.005;
+      if (Math.abs(suma - f.total) <= tol) porTot++; else if (Math.abs(ult - f.total) <= tol) porUlt++;
+    }
+  });
+  if (baja) return { tipo: 'par', razon: 'hay valores que bajan de un periodo a otro' };
+  if (porTot > porUlt) return { tipo: 'par', razon: 'la suma de cada fila coincide con su columna Total' };
+  if (porUlt > porTot) return { tipo: 'acu', razon: 'el último valor de cada fila coincide con su columna Total' };
+  var ref = referencia || (unidad === 'pct' || Math.abs(finales - 100) <= 0.5 ? 100 : 0);
+  if (ref && Math.abs(sumas - finales) > 1e-9) {
+    if (Math.abs(sumas - ref) <= ref * 0.005) return { tipo: 'par', razon: 'los valores suman el total' };
+    if (Math.abs(finales - ref) <= ref * 0.005) return { tipo: 'acu', razon: 'el último periodo llega al total' };
+  }
+  return { tipo: '', razon: '' };
+}
+
+/* Acumulado por periodo, ubicado en el eje común: devuelve {acu:[..], ini, fin, finDato} */
+function acumular(s, tipo, base, n) {
+  var idx = s.claves.map(function (c) { return c.k - base; }), acu = [], i;
+  for (i = 0; i < n; i++) acu.push(0);
+  var finDato = -1;
+  s.filas.forEach(function (f) {
+    var porP = {};
+    f.v.forEach(function (x, j) { if (x === null) return; porP[idx[j]] = (porP[idx[j]] || 0) + x; if (tipo === 'acu' || x !== 0) finDato = Math.max(finDato, idx[j]); });
+    var c = 0;
+    for (var p = 0; p < n; p++) {
+      if (p in porP) c = tipo === 'acu' ? porP[p] : c + porP[p];
+      acu[p] += c;
+    }
+  });
+  return { acu: acu.map(function (x) { return Math.round(x * 1e6) / 1e6; }), ini: Math.min.apply(null, idx), finDato: finDato };
+}
+
+/* ---------- cálculo (puro) ---------- */
+/* t: días acumulados [0, t1, t2...]; P: planificado acumulado [0, P1, P2...] */
+function valorEn(t, P, dia) {
+  if (dia <= 0) return 0;
+  for (var i = 1; i < t.length; i++) if (dia <= t[i]) return P[i - 1] + (P[i] - P[i - 1]) * (dia - t[i - 1]) / (t[i] - t[i - 1]);
+  return P[P.length - 1];
+}
+/* Día en que el plan debía alcanzar E. Si el plan es plano justo en E, se toma el punto del tramo más cercano al corte. */
+function diaPlan(t, P, E, corte) {
+  var B = P[P.length - 1], e = Math.min(E, B), tol = Math.max(B, 1) * 1e-9, i, min = null, max = null;
+  for (i = 1; i < t.length; i++) if (P[i] >= e - tol) {
+    min = P[i] === P[i - 1] || e <= P[i - 1] + tol ? t[i - 1] : t[i - 1] + (e - P[i - 1]) / (P[i] - P[i - 1]) * (t[i] - t[i - 1]);
+    break;
+  }
+  if (e <= tol) min = 0;
+  if (min === null) min = t[t.length - 1];
+  if (e >= B - tol) return min;
+  max = min;
+  for (i = min === 0 ? 1 : 0; i < t.length; i++) if (Math.abs(P[i] - e) <= tol) max = Math.max(max, t[i]);
+  return Math.min(Math.max(corte, min), max);
+}
+function indicadores(t, P, E, corte) {
+  var PV = valorEn(t, P, corte), td = diaPlan(t, P, E, corte), B = P[P.length - 1], i, plazo = t[t.length - 1];
+  for (i = 0; i < P.length; i++) if (P[i] >= B - B * 1e-9) { plazo = t[i]; break; }
+  return { PV: PV, E: E, B: B, dif: E - PV, td: td, atraso: corte - td, plazo: plazo, finProy: td > 0 && E < B ? plazo * corte / td : null };
+}
+
+/* ---------- construcción del modelo ---------- */
+function opciones() {
+  return { unidad: $('oUnidad').value, periodo: $('oPeriodo').value, dec: $('oDec').value, inicio: $('oInicio').value,
+    tipos: { plan: $('oTPlan').value, ejec: $('oTEjec').value, repro: $('oTRepro').value }, corte: $('oCorte').value, fcorte: $('oFCorte').value, nombre: $('oNombre').value.trim() };
+}
+function utc(iso) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+function masMeses(ms, k) {
+  var d = new Date(ms), y = d.getUTCFullYear(), m = d.getUTCMonth() + k, ult = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return Date.UTC(y, m, Math.min(d.getUTCDate(), ult));
+}
+function fechaTxt(ms) { var d = new Date(ms); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear(); }
+
+function modelo(tablas, op) {
+  var notas = [], dec = op.dec, det = detectarDecimal([tablas.plan, tablas.ejec, tablas.repro]);
+  if (dec === 'auto') {
+    dec = det.dec;
+    if (det.mezcla) notas.push('ATENCIÓN: hay números escritos con coma decimal y otros con punto decimal. Revise o fije «Decimales escritos con» en Opciones.');
+    if (dec) notas.push('Números leídos con ' + (dec === ',' ? 'coma' : 'punto') + ' como separador decimal.');
+    else if (det.dudoso) notas.push('ATENCIÓN: números como «1.250» o «1,250» se leyeron como mil doscientos cincuenta (separador de miles). Si son decimales, cámbielo en Opciones.');
+  }
+  var plan = tablas.plan, ejec = tablas.ejec, series = {};
+  /* una sola tabla con columnas Planificado y Ejecutado */
+  var c = plan[0], iP = Tabla.columna(c, ['planificado', 'programado']), iE = Tabla.columna(c, ['ejecutado']), iR = Tabla.columna(c, ['reprogramado']);
+  var iF = Tabla.columna(c, ['fecha', 'mes', 'periodo', 'semana']);
+  if (iF > -1 && iP > -1 && iE > -1 && iP !== iE && clavePeriodo((plan[1] || [])[iF])) {
+    var cortar = function (j, nom) { var t = [['Periodo', String(c[j]) || nom]].concat(plan.slice(1).map(function (f) { return [f[iF], f[j]]; })); return t; };
+    if (!ejec) ejec = cortar(iE, 'Ejecutado');
+    if (!tablas.repro && iR > -1 && iR !== iP && plan.slice(1).some(function (f) { return String(f[iR]) !== ''; })) tablas = { repro: cortar(iR, 'Reprogramado') };
+    plan = cortar(iP, 'Planificado');
+    notas.push('Se leyó una sola tabla con columnas de planificado y ejecutado.');
+  }
+  if (!ejec) throw new Error('Falta la tabla de lo ejecutado.');
+  series.plan = interpretar(plan, dec, notas, 'plan');
+  series.ejec = interpretar(ejec, dec, notas, 'ejec');
+  if (tablas.repro) series.repro = interpretar(tablas.repro, dec, notas, 'repro');
+
+  var tEje = series.plan.claves[0].t;
+  Object.keys(series).forEach(function (k) {
+    if (series[k].claves[0].t !== tEje) {
+      series[k].claves = series[k].claves.map(function (_, j) { return { t: tEje, k: series.plan.claves[0].k + j }; });
+      notas.push(NOMBRE[k] + ': sus encabezados no son del mismo tipo que los del planificado; se alineó por posición (primera columna = primer periodo).');
+    }
+  });
+  var base = Infinity, tope = -Infinity;
+  Object.keys(series).forEach(function (k) { series[k].claves.forEach(function (x) { base = Math.min(base, x.k); tope = Math.max(tope, x.k); }); });
+  if (tEje === 'n' && base === 0 && series.plan.claves[0].k !== 0) notas.push('Hay un periodo «0»: se tomó como el primero.');
+  var n = tope - base + 1;
+  if (n > 240) throw new Error('Demasiados periodos (' + n + '). Revise los encabezados o las fechas.');
+
+  var tipos = {}, acu = {};
+  if (op.unidad === 'auto') {
+    var rotulos = Object.keys(series).map(function (k) { return series[k].filas.map(function (f) { return f.nombre; }).join(' ') + ' ' + (series[k].encabezados || []).join(' '); }).join(' ');
+    var sp = 0, ult = 0;
+    series.plan.filas.forEach(function (f) { var u = 0; f.v.forEach(function (x) { if (x !== null) { sp += x; u = x; } }); ult += u; });
+    op = Object.assign({}, op, { unidad: /%|porcentaje/i.test(rotulos) || Math.abs(sp - 100) <= 0.5 || Math.abs(ult - 100) <= 0.5 ? 'pct' : 'dinero' });
+    if (op.unidad === 'pct') notas.push('Los valores se tomaron como porcentaje de la obra. Si son dinero, cámbielo en Opciones.');
+  }
+  ['plan', 'ejec', 'repro'].forEach(function (k) {
+    var s = series[k];
+    if (!s) return;
+    var d, elegido = op.tipos[k];
+    if (elegido !== 'auto') { tipos[k] = elegido; d = null; }
+    else {
+      d = detectarTipo(s, op.unidad, k !== 'plan' && acu.plan ? acu.plan.acu[n - 1] : 0);
+      if (k === 'ejec' && d.razon === 'los valores suman el total' && tipos.plan === 'acu') d = { tipo: '' };
+      tipos[k] = d.tipo || (k !== 'plan' ? tipos.plan : 'par');
+    }
+    var nombreTipo = tipos[k] === 'par' ? 'valores parciales' : 'valores acumulados';
+    if (!d) notas.push(NOMBRE[k] + ': ' + nombreTipo + ' (elegido por usted).');
+    else if (d.tipo) notas.push(NOMBRE[k] + ': ' + nombreTipo + ' porque ' + d.razon + '.');
+    else if (s.largo || k !== 'plan') notas.push(NOMBRE[k] + ': se asumieron ' + nombreTipo + (k !== 'plan' ? ', igual que el planificado' : '') + '. Si no es así, cámbielo en Opciones.');
+    else notas.push('ATENCIÓN. ' + NOMBRE[k] + ': los números no bastan para saber si son parciales o acumulados; se asumieron parciales. Confírmelo en Opciones.');
+    acu[k] = acumular(s, tipos[k], base, n);
+    if (s.filas.some(function (f) { return f.v.some(function (x) { return x < 0; }); })) notas.push(NOMBRE[k] + ': hay valores negativos; se restan.');
+  });
+
+  var P = [0].concat(acu.plan.acu), B = P[n];
+  if (!(B > 0)) throw new Error('El planificado suma cero o menos. Revise los datos.');
+  var finDato = acu.ejec.finDato;
+  if (finDato < 0) throw new Error('El ejecutado no tiene ningún avance mayor que cero.');
+  var corteI = op.corte === '' || op.corte == null || isNaN(+op.corte) || +op.corte >= n ? finDato : +op.corte;
+  var ultCol = Math.max.apply(null, series.ejec.claves.map(function (x) { return x.k - base; }));
+  if (ultCol > finDato) notas.push('Ejecutado: los periodos después del ' + (finDato + 1) + ' están vacíos o en cero y se tomaron como «sin reporte». Si la obra estuvo parada, cambie el periodo de corte.');
+
+  /* ejes de tiempo */
+  var mensual = op.periodo === 'mes' || tEje === 'm', inicio = null, i;
+  if (op.inicio) inicio = utc(op.inicio);
+  else if (tEje === 'm') inicio = Date.UTC(Math.floor(base / 12), base % 12, 1);
+  if (tEje === 'm' && op.periodo !== 'mes') notas.push('Los encabezados son fechas, así que cada periodo se cuenta como un mes.');
+  if (inicio !== null && tEje === 'm') {
+    var di = new Date(inicio), km = di.getUTCFullYear() * 12 + di.getUTCMonth();
+    if (km !== base) notas.push('ATENCIÓN: la fecha de inicio no cae en el primer mes de la tabla.');
+  }
+  var t = [0];
+  for (i = 1; i <= n; i++) {
+    var dias;
+    if (!mensual) dias = i * +op.periodo;
+    else if (inicio === null) dias = i * 30;
+    else if (tEje === 'm') dias = (Date.UTC(Math.floor((base + i) / 12), (base + i) % 12, 1) - inicio) / 864e5;
+    else dias = (masMeses(inicio, i) - inicio) / 864e5;
+    t.push(dias > t[i - 1] ? dias : t[i - 1] + 1);
+  }
+  if (inicio === null) notas.push(mensual ? 'Sin fecha de inicio: cada mes se cuenta como 30 días.' : 'Cada periodo se cuenta como ' + op.periodo + ' días.');
+
+  var corteDia = t[corteI + 1];
+  if (op.fcorte) {
+    if (inicio === null) notas.push('La fecha de corte exacta necesita la fecha de inicio; se ignoró.');
+    else {
+      var fd = (utc(op.fcorte) - inicio) / 864e5 + 1;
+      if (fd > 0 && fd > t[corteI] && fd <= t[corteI + 1]) corteDia = fd;
+      else notas.push('La fecha de corte exacta está fuera del periodo de corte elegido; se usó el cierre del periodo.');
+    }
+  }
+
+  var E = acu.ejec.acu[corteI], R = null, indR = null;
+  if (series.repro) {
+    var desde = acu.repro.ini;
+    R = [0];
+    var previo = desde > 0 ? acu.ejec.acu[desde - 1] : 0;
+    for (i = 0; i < n; i++) R.push(i < desde ? acu.ejec.acu[i] : acu.repro.acu[i] + (tipos.repro === 'par' ? previo : 0));
+    if (desde > 0) notas.push('Reprogramado: empieza en el periodo ' + (desde + 1) + '. Antes se usa lo ejecutado' + (tipos.repro === 'par' ? ' y sus valores parciales se suman a partir de ahí.' : '.'));
+    if (Math.abs(R[n] - B) > B * 0.005) notas.push('ATENCIÓN: el reprogramado termina en ' + fmt(R[n], op) + ' y el original en ' + fmt(B, op) + '. Revise si cambió el monto de la obra.');
+    indR = indicadores(t, R, E, corteDia);
+  }
+  if (E > B * 1.0005) notas.push('ATENCIÓN: lo ejecutado supera el total planificado. Puede haber excedentes de cantidades o un error de datos.');
+
+  var etiquetas = [];
+  for (i = 0; i < n; i++) {
+    var k = base + i;
+    etiquetas.push(tEje === 'm' ? MESES[k % 12] + '-' + String(Math.floor(k / 12)).slice(2) : (mensual ? 'Mes ' : op.periodo === '7' ? 'Sem ' : 'Q ') + (i + 1));
+  }
+  return { n: n, t: t, P: P, E: [0].concat(acu.ejec.acu.slice(0, corteI + 1)), R: R, corteI: corteI, corteDia: corteDia, finDato: finDato, inicio: inicio, etiquetas: etiquetas, mensual: mensual,
+    reproDesde: series.repro ? acu.repro.ini : 0, ind: indicadores(t, P, E, corteDia), indR: indR, notas: notas, op: op };
+}
+
+/* ---------- textos ---------- */
+function n2(x, d) {
+  var s = Math.abs(x).toFixed(d == null ? 2 : d).split('.');
+  s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (x < 0 && +Math.abs(x).toFixed(d == null ? 2 : d) !== 0 ? '−' : '') + s.join(',');
+}
+function fmt(x, op) { return op.unidad === 'pct' ? n2(x) + ' %' : 'USD ' + n2(x); }
+function pct(x, B) { return n2(x / B * 100) + ' %'; }
+function estadoDias(a) { var r = Math.round(a * 10) / 10; return r > 0 ? 'atraso de ' + n2(r, 1) + ' días' : r < 0 ? 'adelanto de ' + n2(-r, 1) + ' días' : 'sin atraso ni adelanto'; }
+function parrafo(m) {
+  var o = m.op, x = m.ind, pu = o.unidad === 'pct';
+  var corte = m.inicio !== null ? 'al ' + fechaTxt(m.inicio + (m.corteDia - 1) * 864e5) : 'al cierre del periodo ' + m.etiquetas[m.corteI] + ' (día ' + n2(m.corteDia, 0) + ')';
+  var s = 'Con corte ' + corte + ', ' + (o.nombre ? 'la obra «' + o.nombre + '»' : 'la obra') + ' registra un avance ejecutado acumulado de ' +
+    (pu ? n2(x.E) + ' %' : fmt(x.E, o) + ' (' + pct(x.E, x.B) + ')') + ', frente a un planificado de ' + (pu ? n2(x.PV) + ' %' : fmt(x.PV, o) + ' (' + pct(x.PV, x.B) + ')') + ' según el cronograma original. ';
+  var d = Math.round(x.dif * 100) / 100;
+  if (d === 0) s += 'El avance coincide con lo programado';
+  else s += 'La diferencia es de ' + (pu ? n2(Math.abs(d)) + ' puntos porcentuales' : fmt(Math.abs(d), o) + ' (' + n2(Math.abs(d) / x.B * 100) + ' puntos porcentuales)') + (d < 0 ? ' por debajo' : ' por encima') + ' de lo programado';
+  s += ', lo que equivale a ' + (Math.round(x.atraso * 10) ? 'un ' : '') + estadoDias(x.atraso) + ', obtenido por interpolación sobre la curva planificada.';
+  if (x.finProy && x.atraso >= 0.05) s += ' De mantenerse el ritmo medio observado, el plazo resultaría de aproximadamente ' + n2(x.finProy, 0) + ' días frente a ' + n2(x.plazo, 0) + ' programados (proyección referencial).';
+  if (m.indR && m.reproDesde > m.corteI) s += ' Se cuenta además con un cronograma reprogramado desde el periodo ' + m.etiquetas[m.reproDesde] + ', que parte de lo ejecutado; su cumplimiento se medirá a partir de ese periodo.';
+  else if (m.indR) s += ' Respecto del cronograma reprogramado, el planificado a la fecha es ' + fmt(m.indR.PV, o) + ' y se tiene ' + (Math.round(m.indR.atraso * 10) ? 'un ' : '') + estadoDias(m.indR.atraso) + '.';
+  return s;
+}
+
+/* ---------- gráfico ---------- */
+function dibujar(cv, m, W, H, esc, titulo) {
+  cv.width = W * esc; cv.height = H * esc;
+  var g = cv.getContext('2d'); g.scale(esc, esc);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  var chico = W < 500, f = chico ? 11 : 13, fam = 'px "Segoe UI",Arial,sans-serif';
+  var ml = chico ? 38 : 56, mr = 16, mt = titulo ? 70 : 44, mb = 46;
+  var B = m.ind.B, max = Math.max(B, m.R ? m.R[m.n] : 0, Math.max.apply(null, m.E)), top = max / B * 100 > 101 ? Math.ceil(max / B * 10) * 10 : 100;
+  var T = m.t[m.n], X = function (d) { return ml + (W - ml - mr) * d / T; }, Y = function (v) { return H - mb - (H - mt - mb) * (v / B * 100) / top; };
+  g.font = f + fam; g.textBaseline = 'middle'; g.lineWidth = 1;
+  for (var y = 0; y <= top; y += 20) {
+    var py = H - mb - (H - mt - mb) * y / top;
+    g.strokeStyle = '#e8e0d2'; g.beginPath(); g.moveTo(ml, py); g.lineTo(W - mr, py); g.stroke();
+    g.fillStyle = '#6b665e'; g.textAlign = 'right'; g.fillText(y + '%', ml - 6, py);
+  }
+  var paso = Math.max(1, Math.ceil(m.n / ((W - ml - mr) / (chico ? 50 : 60))));
+  g.textAlign = 'center';
+  for (var i = 1; i <= m.n; i += paso) { g.fillStyle = '#6b665e'; g.fillText(m.etiquetas[i - 1], Math.min(X(m.t[i]), W - mr - 16), H - mb + 14); }
+  var xc = X(m.corteDia);
+  g.setLineDash([3, 3]); g.strokeStyle = '#8a8178'; g.beginPath(); g.moveTo(xc, mt); g.lineTo(xc, H - mb); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#6b665e'; g.fillText('Corte', Math.min(Math.max(xc, ml + 18), W - mr - 18), H - mb + 32);
+  function linea(serie, color, guiones, puntos) {
+    g.strokeStyle = color; g.lineWidth = 3; g.setLineDash(guiones || []); g.beginPath();
+    serie.forEach(function (v, i) { if (i) g.lineTo(X(m.t[i]), Y(v)); else g.moveTo(X(0), Y(v)); });
+    g.stroke(); g.setLineDash([]);
+    if (puntos && m.n <= 36) serie.forEach(function (v, i) { g.fillStyle = color; g.beginPath(); g.arc(X(m.t[i]), Y(v), 3.5, 0, 7); g.fill(); });
+  }
+  linea(m.P, '#4a6b8a', null, true);
+  if (m.R) linea(m.R, '#2f7d4f', [8, 5]);
+  linea(m.E, '#d9642a', null, true);
+  if (Math.abs(m.ind.atraso) >= 0.5) {
+    var yE = Y(m.ind.E);
+    g.strokeStyle = '#b3261e'; g.lineWidth = 1.5; g.setLineDash([5, 3]); g.beginPath(); g.moveTo(X(m.ind.td), yE); g.lineTo(xc, yE); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#b3261e'; g.textAlign = 'left';
+    var etq = n2(Math.abs(m.ind.atraso), 1) + ' d', ancho = g.measureText(etq).width;
+    g.fillText(etq, Math.min(Math.max(X(m.ind.td), xc) + 8, W - mr - ancho), yE + 12);
+  }
+  var lx = ml, ly = titulo ? 48 : 20;
+  g.textAlign = 'left';
+  [['Planificado', '#4a6b8a'], ['Ejecutado', '#d9642a']].concat(m.R ? [['Reprogramado', '#2f7d4f']] : []).forEach(function (s) {
+    g.fillStyle = s[1]; g.fillRect(lx, ly - 2, 18, 4); g.fillStyle = '#2b2a27'; g.fillText(s[0], lx + 23, ly); lx += g.measureText(s[0]).width + (chico ? 36 : 48);
+  });
+  if (titulo) { g.font = 'bold ' + (f + 5) + fam; g.fillStyle = '#2b2a27'; g.fillText(titulo, ml, 22); }
+}
+
+/* ---------- pantalla ---------- */
+function tablaFilas(m) {
+  var filas = [['Periodo', 'Días', 'Planificado parcial', 'Planificado acumulado', '% plan.', 'Ejecutado parcial', 'Ejecutado acumulado', '% ejec.'].concat(m.R ? ['Reprogramado acumulado'] : [])];
+  var r = function (x) { return Math.round(x * 100) / 100; };
+  for (var i = 1; i <= m.n; i++) {
+    var hay = i < m.E.length;
+    filas.push([m.etiquetas[i - 1], m.t[i], r(m.P[i] - m.P[i - 1]), r(m.P[i]), r(m.P[i] / m.ind.B * 100),
+      hay ? r(m.E[i] - m.E[i - 1]) : '', hay ? r(m.E[i]) : '', hay ? r(m.E[i] / m.ind.B * 100) : ''].concat(m.R ? [r(m.R[i])] : []));
+  }
+  return filas;
+}
+function hojasExcel(m) {
+  var f = tablaFilas(m), o = m.op;
+  var curva = f.map(function (fila, i) {
+    if (!i) return fila;
+    var x = fila.slice(), r = i + 1, B = '$D$' + (m.n + 1);
+    x[3] = { f: 'SUM($C$2:C' + r + ')', v: fila[3], fmt: 'num2' };
+    x[4] = { f: 'D' + r + '/' + B + '*100', v: fila[4], fmt: 'num2' };
+    if (fila[6] !== '') { x[6] = { f: 'SUM($F$2:F' + r + ')', v: fila[6], fmt: 'num2' }; x[7] = { f: 'G' + r + '/' + B + '*100', v: fila[7], fmt: 'num2' }; }
+    return x;
+  });
+  var x = m.ind;
+  var res = [['Indicador', 'Valor'], ['Obra', o.nombre || ''], ['Unidad', o.unidad === 'pct' ? 'Porcentaje' : 'USD'], ['Periodo de corte', m.etiquetas[m.corteI]], ['Día de corte', m.corteDia],
+    ['Planificado a la fecha', Tabla.redondear(x.PV)], ['Ejecutado acumulado', Tabla.redondear(x.E)], ['Diferencia (ejecutado − planificado)', { f: 'B7-B6', v: Tabla.redondear(x.dif), fmt: 'num2' }],
+    ['Día en que el plan alcanzaba lo ejecutado', Tabla.redondear(x.td)], ['Atraso en días (negativo = adelanto)', { f: 'B5-B9', v: Tabla.redondear(x.atraso), fmt: 'num2' }], ['Párrafo', parrafo(m)]];
+  return [{ nombre: 'Resumen', filas: res, anchos: [42, 60] }, { nombre: 'Curva', filas: curva }];
+}
+function calcular() {
+  var falta = $('falta');
+  if (!datos.plan) { $('salida').hidden = true; falta.hidden = !datos.ejec; falta.textContent = 'Falta la tabla de lo planificado.'; return; }
+  var m;
+  try { m = modelo(datos, opciones()); }
+  catch (e) { ultimo = null; $('salida').hidden = true; falta.hidden = false; falta.textContent = e.message; return; }
+  falta.hidden = true; $('salida').hidden = false; ultimo = m;
+  var sel = $('oCorte'), elegido = sel.value;
+  sel.textContent = '';
+  var a = new Option('Automático: último con avance (' + m.etiquetas[m.finDato] + ')', '');
+  sel.add(a);
+  m.etiquetas.forEach(function (e, i) { sel.add(new Option(e, i)); });
+  sel.value = elegido !== '' && +elegido < m.n ? elegido : '';
+  var x = m.ind, o = m.op, at = Math.round(x.atraso * 10) / 10, dif = Math.round(x.dif * 100) / 100;
+  $('rDias').textContent = at === 0 ? 'En plazo' : n2(Math.abs(at), 1) + ' días';
+  $('rDias').className = 'resultado ' + (at > 0 ? 'mal' : 'ok');
+  $('rDiasSub').textContent = at > 0 ? 'de atraso' : at < 0 ? 'de adelanto' : 'según la curva original';
+  $('rDinero').textContent = o.unidad === 'pct' ? n2(x.dif) + ' pts' : 'USD ' + n2(x.dif);
+  $('rDinero').className = 'resultado ' + (dif < 0 ? 'mal' : 'ok');
+  $('rDineroSub').textContent = dif < 0 ? 'por debajo de lo planificado' : dif > 0 ? 'por encima de lo planificado' : 'igual a lo planificado';
+  $('rAvance').textContent = n2(x.E / x.B * 100, 1) + ' % / ' + n2(x.PV / x.B * 100, 1) + ' %';
+  $('rAvanceSub').textContent = 'del total: ' + fmt(x.B, o);
+  $('parrafo').textContent = parrafo(m);
+  var ul = $('avisos'); ul.textContent = '';
+  m.notas.forEach(function (n) { var li = document.createElement('li'); li.textContent = n; if (n.indexOf('ATENCIÓN') === 0) li.className = 'mal'; ul.appendChild(li); });
+  Tabla.pintar($('tabla'), tablaFilas(m), { max: 240 });
+  redibujar();
+}
+function redibujar() {
+  if (!ultimo) return;
+  var w = Math.max(280, Math.round($('grafico').clientWidth || 900));
+  dibujar($('grafico'), ultimo, w, w < 500 ? 330 : 460, window.devicePixelRatio || 1, '');
+}
+
+/* ---------- guardar ---------- */
+var CAMPOS = ['oNombre', 'oInicio', 'oPeriodo', 'oUnidad', 'oTPlan', 'oTEjec', 'oTRepro', 'oDec', 'oFCorte'];
+function estado() {
+  var e = { version: 1, campos: {}, textos: {} };
+  CAMPOS.forEach(function (c) { e.campos[c] = $(c).value; });
+  SERIES.forEach(function (k) { e.textos[k] = datos[k] ? datos[k].map(function (f) { return f.join('\t'); }).join('\n') : ''; });
+  return e;
+}
+function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(estado())); } catch (e) { /* sin almacenamiento */ } }
+function cargarEstado(e) {
+  CAMPOS.forEach(function (c) { if (e.campos && c in e.campos) $(c).value = e.campos[c]; });
+  $('oCorte').value = '';
+  SERIES.forEach(function (k) { var t = (e.textos || {})[k] || ''; cajas[k].area.value = t; datos[k] = t.trim() ? Tabla.leerTexto(t, '\t') : null; });
+  if (datos.repro) $('dRepro').open = true;
+  calcular();
+}
+
+var EJEMPLO = {
+  campos: { oNombre: 'Cubierta de cancha (ejemplo)', oInicio: '2026-03-01', oPeriodo: 'mes', oUnidad: 'auto', oTPlan: 'auto', oTEjec: 'auto', oTRepro: 'auto', oDec: 'auto', oFCorte: '' },
+  textos: {
+    plan: 'Actividad\tMes 1\tMes 2\tMes 3\tMes 4\tMes 5\tMes 6\tTotal\n' +
+      'Obras preliminares\t2,500.00\t\t\t\t\t\t2,500.00\nMovimiento de tierras\t4,000.00\t2,000.00\t\t\t\t\t6,000.00\nCimentación\t\t7,000.00\t5,000.00\t\t\t\t12,000.00\n' +
+      'Estructura metálica\t\t\t9,000.00\t12,000.00\t3,000.00\t\t24,000.00\nCubierta\t\t\t\t3,500.00\t8,500.00\t2,000.00\t14,000.00\nPiso y pintura\t\t\t\t\t2,000.00\t5,500.00\t7,500.00',
+    ejec: 'Actividad\tMes 1\tMes 2\tMes 3\tMes 4\n' +
+      'Obras preliminares\t2,500.00\t\t\t\nMovimiento de tierras\t2,700.00\t3,300.00\t\t\nCimentación\t\t4,500.00\t6,000.00\t1,500.00\nEstructura metálica\t\t\t3,900.00\t10,200.00\nCubierta\t\t\t\t',
+    repro: ''
+  }
+};
+
+var guardable = false;
+SERIES.forEach(function (k) {
+  cajas[k] = Tabla.entrada($(k === 'plan' ? 'ePlan' : k === 'ejec' ? 'eEjec' : 'eRepro'), {
+    boton: 'Leer datos', alto: 6, etiqueta: 'Pegue la tabla: ' + NOMBRE[k].toLowerCase(), pista: 'Actividad\tMes 1\tMes 2\nReplanteo\t500\t300',
+    alCargar: function (filas) { datos[k] = filas; if (!cajas[k].area.value) cajas[k].area.value = filas.map(function (f) { return f.join('\t'); }).join('\n'); $('oCorte').value = ''; calcular(); guardar(); }
+  });
+  var espera;
+  cajas[k].area.addEventListener('input', function () {
+    clearTimeout(espera);
+    espera = setTimeout(function () {
+      var t = Tabla.leerTexto(cajas[k].area.value);
+      datos[k] = t.length > 1 ? t : null; $('oCorte').value = ''; calcular(); guardar();
+      if (t.length === 1) cajas[k].decir('Falta algo: pegue una fila de encabezados (Actividad, Mes 1, Mes 2…) y al menos una fila con montos.', true);
+    }, 250);
+  });
+});
+CAMPOS.concat(['oCorte']).forEach(function (c) { $(c).addEventListener('change', function () { calcular(); guardar(); }); });
+$('bEjemplo').addEventListener('click', function () { cargarEstado(EJEMPLO); guardar(); $('salida').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+$('bLimpiar').addEventListener('click', function () {
+  if ((datos.plan || datos.ejec) && !window.confirm('¿Borrar las tablas y opciones de este navegador?')) return;
+  cargarEstado({ campos: { oNombre: '', oInicio: '', oPeriodo: 'mes', oUnidad: 'auto', oTPlan: 'auto', oTEjec: 'auto', oTRepro: 'auto', oDec: 'auto', oFCorte: '' }, textos: {} }); guardar();
+});
+$('bPNG').addEventListener('click', function () {
+  var cv = document.createElement('canvas');
+  dibujar(cv, ultimo, 1200, 700, 1.5, 'Curva S' + (ultimo.op.nombre ? ': ' + ultimo.op.nombre : ' de avance'));
+  cv.toBlob(function (b) { Tabla.descargar('curva-s.png', b); });
+});
+$('bXLSX').addEventListener('click', function () { Tabla.descargarXLSX('curva-s.xlsx', hojasExcel(ultimo)); });
+$('bCopiar').addEventListener('click', function () {
+  var b = $('bCopiar'), listo = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar párrafo'; }, 1500); };
+  var manual = function () { var r = document.createRange(); r.selectNodeContents($('parrafo')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); if (document.execCommand('copy')) listo(); };
+  if (navigator.clipboard) navigator.clipboard.writeText($('parrafo').textContent).then(listo, manual); else manual();
+});
+$('bRespaldo').addEventListener('click', function () { Tabla.descargar('respaldo-curva-s.json', JSON.stringify(estado()), 'application/json'); });
+$('fRespaldo').addEventListener('change', function () {
+  var f = this.files[0]; this.value = '';
+  if (!f) return;
+  f.text().then(function (t) { var e = JSON.parse(t); if (!e.textos) throw new Error(); cargarEstado(e); guardar(); })
+    .catch(function () { $('falta').hidden = false; $('falta').textContent = 'Ese archivo no es un respaldo de esta herramienta.'; });
+});
+var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(redibujar, 150); });
+
+window.__autoprueba = function () {
+  var t = [0, 30, 60, 90, 120], P = [0, 100, 300, 600, 1000], fallos = [];
+  function ig(n, a, b) { if (!(Math.abs(a - b) < 1e-6)) fallos.push(n + ': ' + a + ' ≠ ' + b); }
+  var a = indicadores(t, P, 230, 60); ig('atraso', a.atraso, 10.5); ig('dif', a.dif, -70);
+  ig('adelanto', indicadores(t, P, 450, 60).atraso, -15);
+  ig('tramo plano', indicadores([0, 30, 60, 90], [0, 100, 100, 300], 100, 60).atraso, 0);
+  ig('PV intermedio', valorEn(t, P, 45), 200);
+  var op = { unidad: 'dinero', periodo: 'mes', dec: 'auto', inicio: '', tipos: { plan: 'auto', ejec: 'auto', repro: 'auto' }, corte: '', fcorte: '', nombre: '' };
+  var acu = modelo({ plan: Tabla.leerTexto('Actividad\tMes 1\tMes 2\tMes 3\tTotal\nA\t1.000,00\t2.500,50\t4.000,00\t4.000,00', '\t'), ejec: Tabla.leerTexto('Actividad\tMes 1\tMes 2\nA\t800\t2000', '\t') }, op);
+  ig('acumulado detectado', acu.ind.B, 4000); ig('ejecutado acumulado', acu.ind.E, 2000);
+  var par = modelo({ plan: Tabla.leerTexto('Mes\tPlanificado\tEjecutado\nMes 1\t100\t80\nMes 2\t200\t150\nMes 3\t300\t\nMes 4\t400\t', '\t') }, op);
+  ig('tabla única', par.ind.atraso, 10.5); ig('corte', par.corteI, 1);
+  var rp = modelo({ plan: Tabla.leerTexto('A\tMes 1\tMes 2\tMes 3\nx\t100\t50\t100', '\t'), ejec: Tabla.leerTexto('A\tMes 1\nx\t40', '\t'), repro: Tabla.leerTexto('A\tMes 2\tMes 3\nx\t90\t120', '\t') }, op);
+  ig('reprogramado final', rp.R[3], 250); ig('original intacto', rp.P[3], 250);
+  var ej = modelo({ plan: Tabla.leerTexto(EJEMPLO.textos.plan, '\t'), ejec: Tabla.leerTexto(EJEMPLO.textos.ejec, '\t') }, Object.assign({}, op, { inicio: '2026-03-01' }));
+  /* a mano: plan acum. 6500, 15500, 29500, 45000; ejec. 34600 a fin de junio (día 122). Cae entre día 92 (29500) y 122 (45000): 92+5100/15500*30 = 101,871 */
+  ig('ejemplo', ej.ind.atraso, 122 - (92 + 5100 / 15500 * 30));
+  var pc = modelo({ plan: Tabla.leerTexto('Actividad\tMes 1\tMes 2\tMes 3\nAvance %\t10\t40\t100', '\t'), ejec: Tabla.leerTexto('Actividad\tMes 1\nAvance %\t8', '\t') }, Object.assign({}, op, { unidad: 'auto' }));
+  var rs = modelo({ plan: Tabla.leerTexto('\tMes 1\tMes 2\tMes 3\nINVERSION ACUMULADA\t3200\t12450\t20450', '\t'), ejec: Tabla.leerTexto('\tMes 1\tMes 2\nINVERSION MENSUAL\t2200\t4500', '\t') }, op);
+  ig('mensual es parcial', rs.ind.E, 6700);
+  var fp = modelo({ plan: Tabla.leerTexto('Rubro\tMes 1\tMes 2\nA\t100\t300\n\t25%\t75%', '\t'), ejec: Tabla.leerTexto('Rubro\tMes 1\nA\t80', '\t') }, op);
+  ig('filas en % ignoradas', fp.ind.B, 400);
+  ig('porcentaje acumulado', pc.ind.B, 100); ig('unidad', pc.op.unidad === 'pct' ? 1 : 0, 1);
+  return { ok: !fallos.length, detalle: fallos.join('; ') || '15 comprobaciones correctas' };
+};
+
+try { var g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g) cargarEstado(g); } catch (e) { /* sin datos guardados */ }
+})();
+</script>
+</body>
+</html>

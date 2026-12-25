@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRT Checker: Compare Translated Subtitles to the Original</title>
+<meta name="description" content="Check a translated SRT against the original: missing cues, untranslated lines, timing shifts and reading speed. Files stay in your browser.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+textarea{min-height:150px;font-family:var(--mono);font-size:13px}
+input[type=file]{margin-bottom:8px;font-size:.9rem}
+.issue{background:var(--papel);border:1px solid var(--linea);border-left:5px solid var(--gris);border-radius:10px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere}
+.issue.error{border-left-color:var(--rojo)}.issue.warning{border-left-color:var(--naranja)}
+.issue p{margin:4px 0 0}.issue .q{font-family:var(--mono);font-size:.85rem;color:var(--gris)}
+.counts{display:flex;flex-wrap:wrap;gap:22px;margin:0 0 14px}
+.hero{padding:30px 0 6px}.hero h1{font-size:clamp(1.6rem,4vw,2.4rem)}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/srt-checker/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="SRT Checker: Compare Translated Subtitles to the Original">
+<meta property="og:description" content="Check a translated SRT against the original: missing cues, untranslated lines, timing shifts and reading speed. Files stay in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/srt-checker/">
+</head>
+<body>
+<header class="hero contenedor">
+  <h1>SRT checker: compare a translation with the original</h1>
+  <p class="bajada">Had your subtitles translated to Spanish and can't read them? Load both files and see what went missing, what stayed in English and what is too fast to read. Files stay in your browser.</p>
+</header>
+<section class="contenedor" style="padding-top:8px">
+  <div class="dos">
+    <div class="campo"><label for="ta-o">1. Original SRT (for example English)</label>
+      <input type="file" id="f-o" accept=".srt,.txt" aria-label="Open original SRT">
+      <textarea id="ta-o" spellcheck="false" placeholder="Open a file or paste the text. Leave empty to check one file only."></textarea></div>
+    <div class="campo"><label for="ta-t">2. Translated SRT (for example Spanish)</label>
+      <input type="file" id="f-t" accept=".srt,.txt" aria-label="Open translated SRT">
+      <textarea id="ta-t" spellcheck="false" placeholder="Open a file or paste the text."></textarea></div>
+  </div>
+  <details>
+    <summary>Limits (Spanish profile, editable)</summary>
+    <div class="campo" style="margin-top:12px"><label for="profile">Profile</label>
+      <select id="profile"><option value="17">Spanish, adult content (17 characters per second)</option><option value="13">Spanish, children's content (13 characters per second)</option><option value="">Custom</option></select></div>
+    <div class="fila">
+      <div class="campo"><label for="o-cps">Characters per second</label><input id="o-cps" type="number" step="1" min="5" value="17"></div>
+      <div class="campo"><label for="o-cpl">Characters per line</label><input id="o-cpl" type="number" min="20" value="42"></div>
+      <div class="campo"><label for="o-lines">Lines per cue</label><input id="o-lines" type="number" min="1" value="2"></div>
+      <div class="campo"><label for="o-minDur">Minimum on screen (ms)</label><input id="o-minDur" type="number" value="833"></div>
+      <div class="campo"><label for="o-maxDur">Maximum on screen (ms)</label><input id="o-maxDur" type="number" value="7000"></div>
+      <div class="campo"><label for="o-gap">Minimum gap (ms)</label><input id="o-gap" type="number" value="83"></div>
+      <div class="campo"><label for="o-tol">Timing tolerance (ms)</label><input id="o-tol" type="number" value="500"></div>
+    </div>
+  </details>
+  <div class="acciones">
+    <button class="btn" type="button" id="run">Check subtitles</button>
+    <button class="btn btn-secundario" type="button" id="example">Try the example</button>
+    <button class="btn btn-secundario" type="button" id="clear">Clear</button>
+  </div>
+  <p id="msg" class="mal" role="alert"></p>
+  <div id="out" hidden>
+    <h2>Result</h2>
+    <div class="counts">
+      <div><div class="resultado mal" id="n-error"></div>errors</div>
+      <div><div class="resultado" id="n-warning" style="color:var(--naranja-osc)"></div>warnings</div>
+      <div><div class="resultado" id="n-check"></div>to check</div>
+    </div>
+    <p id="summary" class="tenue"></p>
+    <div class="acciones" style="margin:0 0 14px">
+      <button class="btn" type="button" id="d-txt">Download report for your translator</button>
+      <button class="btn btn-secundario" type="button" id="d-csv">Report as CSV</button>
+      <button class="btn btn-secundario" type="button" id="d-srt">Download fixed SRT</button>
+    </div>
+    <p class="pequeno"><label style="font-weight:400"><input type="checkbox" id="restore"> In the fixed SRT, put back the original timings (only for cues that match one to one)</label></p>
+    <p class="pequeno tenue">The fixed file only changes numbering, order, line breaks and timing inside free space. It never changes words.</p>
+    <div class="campo"><label for="filter">Show</label><select id="filter"></select></div>
+    <div id="list"></div>
+  </div>
+</section>
+
+<section class="estrecho">
+  <h2>What gets checked</h2>
+  <p><strong>Against the original</strong> (needs both files):</p>
+  <ul class="limpia">
+    <li>Missing and extra cues, matched by time, not by cue number.</li>
+    <li>Merged and split cues.</li>
+    <li>Lines identical to the original, or with several English words left.</li>
+    <li>Numbers that differ: "2019" turned into "2018". "1,500" and "1.500" count as the same.</li>
+    <li>Cues that moved more than the tolerance, and a constant shift of the whole file.</li>
+    <li>Translations less than 40% as long as the original.</li>
+  </ul>
+  <p style="margin-top:14px"><strong>On the translated file</strong> (also works with one file, as an SRT validator):</p>
+  <ul class="limpia">
+    <li>Reading speed, line length, number of lines, time on screen.</li>
+    <li>Overlaps, tiny gaps, order, numbering, broken timecodes, damaged characters.</li>
+    <li>Missing opening ¿ or ¡, and lines that end in an article or preposition.</li>
+  </ul>
+  <h2>How it is calculated</h2>
+  <ul>
+    <li><strong>Reading speed</strong> = characters in the cue (spaces and punctuation included, formatting tags and line breaks excluded) divided by seconds on screen.</li>
+    <li><strong>Matching</strong>: cues are paired in order by how much their times overlap. An unpaired cue that is at least half covered by a cue of the other file counts as merged or split. The rest is missing or extra.</li>
+    <li><strong>Timing moved</strong>: start or end differs from the original by more than the tolerance, after removing any constant shift.</li>
+  </ul>
+  <div class="nota">The default limits of 42 characters per line, 2 lines, 17 characters per second (adults) and 13 (children) come from the <a href="https://partnerhelp.netflixstudios.com/hc/en-us/articles/217349997-Castilian-Latin-American-Spanish-Timed-Text-Style-Guide" rel="noopener" target="_blank">Netflix Spanish Timed Text Style Guide</a>; the 5/6 s minimum and 7 s maximum from its <a href="https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617-Timed-Text-Style-Guide-General-Requirements" rel="noopener" target="_blank">General Requirements</a> (both read on 2026-12-25). The gap and tolerance values are our own defaults. These are one publisher's rules, not a universal standard: check the current guide and what your platform or client asks.</div>
+  <h2>Limits of this checker</h2>
+  <ul class="limpia no">
+    <li>It does not judge whether the translation is correct or sounds natural. A wrong sentence with the right numbers and length will pass.</li>
+    <li>It reads SRT only (not VTT, ASS or TTML).</li>
+    <li>Gradual drift, such as a frame-rate change, shows up as many timing or missing warnings.</li>
+    <li>Up to 6,000 cues per file.</li>
+  </ul>
+  <p>Need a person to read the Spanish? <a data-par>Get a native Spanish check of your SRT</a></p>
+  <h2>Questions</h2>
+  <details><summary>Is this an SRT checker online? Are my files uploaded?</summary><p>It is a web page that runs on your device. The subtitle text is not sent anywhere, and the page also works offline if you save it with its files.</p></details>
+  <details><summary>Can I use it as a subtitle quality checker for a single file?</summary><p>Yes. Leave the original empty. You get the reading speed, line, timing and numbering checks.</p></details>
+  <details><summary>Does it work as an SRT validator?</summary><p>It reports unreadable timecodes, end times before start times, overlaps, out-of-order cues, bad numbering and empty cues.</p></details>
+  <details><summary>Can it fix and validate an SRT file?</summary><p>It fixes what is mechanical and lets you download the result. Missing or wrong text has to be fixed by a person.</p></details>
+  <details><summary>How do I check SRT overlaps and fast lines?</summary><p>Load the file and pick "Overlap" or "Too fast to read" in the Show menu.</p></details>
+</section>
+
+
+
+<script src="../comun/tabla.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var res = null, names = { orig: '', trans: '' }, enc = { o: '', t: '' }, KEYS = ['cps', 'cpl', 'lines', 'minDur', 'maxDur', 'gap', 'tol'];
+  var EXO = [
+    [1000, 3500, 'Welcome back to the channel!'], [3700, 6200, 'Today we are testing three budget microphones.'],
+    [6400, 8900, 'The first one costs 25 dollars.'], [9100, 11600, 'Do you hear that background noise?'],
+    [11800, 14300, 'I recorded this in my kitchen.'], [14500, 17000, 'No editing, no filters.'],
+    [17200, 19700, 'We sold 1,500 units in 2019.'], [19900, 22400, 'Let me know what you think in the comments.'], [22600, 24600, 'See you next week!']];
+  var EXT = [
+    [1000, 3500, '¡Bienvenidos de nuevo al canal!'], [3700, 6200, 'Hoy vamos a probar tres micrófonos económicos para grabar en casa sin gastar mucho dinero.'],
+    [6400, 8900, 'El primero cuesta 35 dólares.'], [9100, 11600, 'Escuchas ese ruido de fondo?'],
+    [14500, 17000, 'No editing, no filters.'],
+    [17200, 19700, 'Vendimos 1.500 unidades en 2019.'], [20900, 23000, 'Cuéntame qué opinas en los comentarios.'], [22600, 24600, '¡Nos vemos la próxima semana!']];
+  function srt(list) { return list.map(function (c, i) { return (i + 1) + '\n' + SRT.stamp(c[0]) + ' --> ' + SRT.stamp(c[1]) + '\n' + c[2] + '\n'; }).join('\n'); }
+  function say(t) { $('msg').textContent = t; }
+  function decode(buf) {
+    var b = new Uint8Array(buf);
+    if (b[0] === 255 && b[1] === 254) return { t: new TextDecoder('utf-16le').decode(buf), e: '' };
+    if (b[0] === 254 && b[1] === 255) return { t: new TextDecoder('utf-16be').decode(buf), e: '' };
+    try { return { t: new TextDecoder('utf-8', { fatal: true }).decode(buf), e: '' }; }
+    catch (x) { return { t: new TextDecoder('windows-1252').decode(buf), e: 'not UTF-8, read as Western European (check the accents, and use the fixed SRT, which is saved as UTF-8)' }; }
+  }
+  [['o', 'orig'], ['t', 'trans']].forEach(function (s) {
+    $('f-' + s[0]).addEventListener('change', function () {
+      var f = this.files[0];
+      if (!f) return;
+      if (f.size > 3e6) { say('That file is larger than 3 MB. It does not look like a subtitle file.'); return; }
+      f.arrayBuffer().then(function (b) { var d = decode(b); $('ta-' + s[0]).value = d.t; names[s[1]] = f.name; enc[s[0]] = d.e; hide(); });
+    });
+    $('ta-' + s[0]).addEventListener('input', function () { names[s[1]] = ''; enc[s[0]] = ''; hide(); });
+  });
+  function hide() { res = null; $('out').hidden = true; say(''); }
+  function opts() { var o = {}; KEYS.forEach(function (k) { var v = parseFloat($('o-' + k).value); if (v >= 0) o[k] = v; }); return o; }
+  function run() {
+    hide();
+    var o = $('ta-o').value, t = $('ta-t').value;
+    if (!t.trim()) { say('Add the translated SRT (box 2).'); return; }
+    var nt = SRT.parse(t).cues.length, no = SRT.parse(o).cues.length;
+    if (!nt) { say('No subtitles found in box 2. An SRT has lines like 00:00:01,000 --> 00:00:03,000.'); return; }
+    if (o.trim() && !no) { say('No subtitles found in box 1. Fix it or leave it empty.'); return; }
+    if (nt > 6000 || no > 6000) { say('More than 6,000 cues. Split the file first.'); return; }
+    res = SRT.check(o, t, opts());
+    ['error', 'warning', 'check'].forEach(function (k) { $('n-' + k).textContent = res.count[k]; });
+    var i = res.info, s = i.compared ? i.matched + ' of ' + i.orig + ' original cues have a translation. ' + i.trans + ' translated cues.' : i.trans + ' cues checked. Add the original to compare them.';
+    if (i.compared && i.matched < 0.6 * i.orig) s += ' Timings differ a lot: check that both files belong to the same video version and frame rate.';
+    if (enc.o) s += ' Original file is ' + enc.o + '.';
+    if (enc.t) s += ' Translated file is ' + enc.t + '.';
+    $('summary').textContent = s;
+    var types = {};
+    res.issues.forEach(function (x) { types[x.type] = (types[x.type] || 0) + 1; });
+    var sel = $('filter');
+    sel.textContent = '';
+    [['', 'Everything (' + res.issues.length + ')']].concat(Object.keys(types).map(function (k) { return [k, k + ' (' + types[k] + ')']; }))
+      .forEach(function (v) { var op = document.createElement('option'); op.value = v[0]; op.textContent = v[1]; sel.appendChild(op); });
+    $('out').hidden = false;
+    draw();
+    $('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
+  function draw() {
+    var box = $('list'), f = $('filter').value;
+    box.textContent = '';
+    var list = res.issues.filter(function (x) { return !f || x.type === f; });
+    if (!list.length) box.appendChild(el('p', 'ok', 'No issues found by these checks. That does not prove the translation is accurate.'));
+    list.slice(0, 300).forEach(function (x) {
+      var d = el('div', 'issue ' + x.sev, '');
+      var label = { error: 'Error', warning: 'Warning', check: 'Check' }[x.sev];
+      d.appendChild(el('strong', '', label + ' · ' + x.type + (x.when >= 0 ? ' · ' + x.at + (x.t ? ' · cue #' + x.t : ' · original cue #' + x.o) : '')));
+      d.appendChild(el('p', '', x.msg));
+      if (x.orig) d.appendChild(el('p', 'q', 'Original: ' + x.orig));
+      if (x.trans) d.appendChild(el('p', 'q', 'Translation: ' + x.trans));
+      box.appendChild(d);
+    });
+    if (list.length > 300) box.appendChild(el('p', 'tenue', 'Showing the first 300. The downloaded report has all ' + list.length + '.'));
+  }
+  function base() { return (names.trans || 'subtitles').replace(/\.(srt|txt)$/i, ''); }
+  function download(name, text) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  $('run').addEventListener('click', run);
+  $('filter').addEventListener('change', draw);
+  $('example').addEventListener('click', function () {
+    $('ta-o').value = srt(EXO); $('ta-t').value = srt(EXT); names = { orig: 'example.en.srt', trans: 'example.es.srt' }; enc = { o: '', t: '' }; run();
+  });
+  $('clear').addEventListener('click', function () { ['ta-o', 'ta-t', 'f-o', 'f-t'].forEach(function (i) { $(i).value = ''; }); names = { orig: '', trans: '' }; enc = { o: '', t: '' }; hide(); });
+  $('profile').addEventListener('change', function () { if (this.value) { $('o-cps').value = this.value; if (res) run(); } });
+  KEYS.forEach(function (k) { $('o-' + k).addEventListener('change', function () { if (k === 'cps') $('profile').value = this.value === '17' || this.value === '13' ? this.value : ''; if (res) run(); }); });
+  $('d-txt').addEventListener('click', function () { download(base() + '-report.txt', '\uFEFF' + SRT.report(res, names)); });
+  $('d-csv').addEventListener('click', function () {
+    var safe = function (s) { return /^[=+\-@]/.test(s) ? "'" + s : s; };
+    Tabla.descargarCSV(base() + '-report.csv', [['Severity', 'Type', 'Time', 'Original cue', 'Translated cue', 'What is wrong', 'Original text', 'Translated text']].concat(
+      res.issues.map(function (x) { return [x.sev, x.type, x.when >= 0 ? x.at : '', x.o, x.t, x.msg, safe(x.orig), safe(x.trans)]; })));
+  });
+  $('d-srt').addEventListener('click', function () { download(base() + '-fixed.srt', SRT.fix(res, $('restore').checked)); });
+
+  window.__autoprueba = function () {
+    function one(a, b) { return SRT.check(a, b); }
+    function has(r, type) { return r.issues.filter(function (x) { return x.type === type; }).length; }
+    var fails = [];
+    function eq(name, got, want) { if (got !== want) fails.push(name + ': ' + got + ' != ' + want); }
+    var a40 = new Array(41).join('a'), a43 = new Array(44).join('a');
+    /* 40 characters in 2 s = 20 cps (limit 17); 43 characters > 42 */
+    var r = one('', srt([[0, 2000, a40], [3000, 9000, a43]]));
+    eq('fast', has(r, 'Too fast to read'), 1); eq('long', has(r, 'Line too long'), 1);
+    r = one(srt([[1000, 2000, 'one two'], [3000, 4000, 'three four'], [5000, 6000, 'five six']]), srt([[1000, 2000, 'uno dos'], [5000, 6000, 'cinco seis']]));
+    eq('missing', has(r, 'Missing cue'), 1); eq('which', r.issues.filter(function (x) { return x.type === 'Missing cue'; })[0].o, 2);
+    var o = [[1000, 2000, 'In 2019 we sold 1,500.'], [5000, 6500, 'Thank you all.'], [9000, 10000, 'Goodbye my friends'], [15000, 16000, 'The end is here']];
+    r = one(srt(o), srt([[3000, 4000, 'En 2018 vendimos 1.500.'], [7000, 8500, 'Thank you all.'], [11000, 12000, 'Adiós, amigos'], [17000, 18000, 'Ha llegado el final']]));
+    eq('offset', r.info.offset, 2000); eq('noMissing', has(r, 'Missing cue'), 0); eq('numbers', has(r, 'Numbers differ'), 1); eq('untranslated', has(r, 'Not translated'), 1); eq('moved', has(r, 'Timing moved'), 0);
+    r = one('', srt([[1000, 3000, 'Hola'], [2500, 4000, 'Adiós']]));
+    eq('overlap', has(r, 'Overlap'), 1); eq('fixed', has(one('', SRT.fix(r)), 'Overlap'), 0);
+    r = one(srt([[0, 2000, 'Hello there my friend'], [2100, 4000, 'how are you doing']]), srt([[0, 4000, 'Hola amigo, ¿cómo estás?']]));
+    eq('merged', has(r, 'Merged cues'), 1); eq('mergedNotMissing', has(r, 'Missing cue'), 0);
+    return { ok: !fails.length, detalle: fails.join('; ') || '12 checks passed' };
+  };
+  window.__example = function () { return { original: srt(EXO), spanish: srt(EXT) }; };
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

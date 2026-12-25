@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variation CSV Checker: WooCommerce import errors, row by row</title>
+<meta name="description" content="Find orphan variations, duplicate SKUs and bad prices in your product CSV, row by row. In your browser: no plugin, no upload.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 8px}
+section{padding:24px 0}
+.modos{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.modos button[aria-pressed="false"]{background:transparent;color:var(--tinta);border:1.5px solid var(--linea)}
+.sev-e{color:var(--rojo);font-weight:700}.sev-w{color:var(--naranja-osc);font-weight:700}
+#findings td,#findings th{font-size:.85rem}
+#findings td.val{font-family:var(--mono);word-break:break-all;min-width:90px;max-width:200px}
+#findings td.fix{min-width:240px}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:500}
+@media (max-width:600px){
+#findings table,#findings tbody,#findings tr,#findings td{display:block;width:auto}
+#findings tr:first-child{display:none}
+#findings tr{padding:10px 0;border-bottom:1px solid var(--linea)}
+#findings td,#findings td.val,#findings td.fix{border:0;padding:1px 0;text-align:left;min-width:0;max-width:none}
+#findings td:empty{display:none}
+#findings td:nth-child(2)::before{content:"Row ";font-weight:600}
+#findings td:nth-child(3)::before{content:"SKU: ";font-weight:600}
+#findings td:nth-child(4)::before{content:"Column: ";font-weight:600}
+#findings td:nth-child(5)::before{content:"Value: ";font-weight:600}
+#findings td:nth-child(7)::before{content:"Fix: ";font-weight:600}
+}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/csv-checker-for-woocommerce/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Variation CSV Checker: WooCommerce import errors, row by row">
+<meta property="og:description" content="Find orphan variations, duplicate SKUs and bad prices in your product CSV, row by row. In your browser: no plugin, no upload.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/csv-checker-for-woocommerce/">
+</head>
+<body>
+<header class="hero contenedor">
+<span class="etiqueta">Free · runs in your browser</span>
+<h1>Variation CSV Checker</h1>
+<p class="bajada">Your import creates the parent product but the variations are missing or wrong? Paste the CSV and see which row, which column and what to change. No plugin, no store login, no upload.</p>
+</header>
+
+<main class="contenedor">
+<section id="tool">
+<div class="tarjeta">
+<div class="modos" role="group" aria-label="What do you have?">
+<button type="button" class="btn" id="m-check" aria-pressed="true">I have an import CSV: check it</button>
+<button type="button" class="btn" id="m-build" aria-pressed="false">I have a supplier list: build the file</button>
+</div>
+<label class="check"><input type="checkbox" id="comma"> <span>My store uses a comma as the decimal separator (12,50)</span></label>
+<div id="p-check"><p class="tenue pequeno">Paste a WooCommerce product CSV (or open the file). The example has mistakes on purpose.</p><div id="in-check"></div></div>
+<div id="p-build" hidden><p class="tenue pequeno">One row per size or color: product code, size, color, price, stock. We group by code and create the parent row and its variations.</p><div id="in-build"></div></div>
+</div>
+</section>
+
+<section id="out" hidden aria-live="polite">
+<div id="mapbox" class="tarjeta"><details id="mapdet"><summary>Columns we detected (change them if wrong)</summary><div class="fila" id="map" style="margin-top:14px"></div></details></div>
+<h2 style="margin-top:22px">Result</h2>
+<p class="resultado" id="summary"></p>
+<p id="verdict" class="nota"></p>
+<div class="acciones">
+<button type="button" class="btn" id="d-csv">Download import CSV</button>
+<button type="button" class="btn btn-secundario" id="d-rep">Download error report</button>
+</div>
+<p class="pequeno tenue" id="changes"></p>
+<div id="findings"></div>
+<h3 style="margin-top:24px">Preview of the download</h3>
+<div id="preview"></div>
+</section>
+
+<section id="howto">
+<h2>Import the file in WooCommerce</h2>
+<ol>
+<li>Back up your products first (Products → Export), and try 2 or 3 products before the full list.</li>
+<li>Go to Products → Import and choose the CSV.</li>
+<li><strong>New products:</strong> leave <strong>Update existing products</strong> unticked and keep each parent row above its variations (the download does this). If you tick the box, rows that match nothing in your store are skipped.</li>
+<li><strong>Products you already have:</strong> tick the box to change them. WooCommerce 11.1 or later can also create new variations of an existing variable product this way; completely new products need a second run with the box unticked.</li>
+<li>Check the column mapping screen, run it, and read the log of failed rows.</li>
+</ol>
+<p class="pequeno tenue">Source: <a href="https://woocommerce.com/document/product-csv-importer-exporter/" rel="noopener">WooCommerce Product CSV Importer and Exporter</a>, checked 2026-12-25. Importer behaviour changes between versions: verify the current documentation.</p>
+
+<h2>What gets checked</h2>
+<div class="tabla-scroll"><table>
+<tr><th>Check</th><th>Rule</th></tr>
+<tr><td>Orphan variations</td><td>Every <code>variation</code> row needs a <code>Parent</code>: the parent's SKU or <code>id:123</code>. That SKU must be on a <code>variable</code> row (or already in your store, which we cannot see).</td></tr>
+<tr><td>SKUs</td><td>Duplicates, missing SKU on variations, numbers turned into scientific notation (8.41E+11) and possible lost leading zeros.</td></tr>
+<tr><td>Attributes</td><td>The parent lists all values separated by commas, not <code>|</code>. Each variation has one value, with the same attribute name, and the value must be in the parent's list.</td></tr>
+<tr><td>Prices</td><td>We apply the same text clean-up as WooCommerce's <code>wc_format_decimal</code> and show what would be stored: on a dot-decimal store, "12,50" becomes 1250. Variations without a regular price do not show in the store. Prices on the variable parent row are flagged.</td></tr>
+<tr><td>Images</td><td>Web address or file name already in the Media Library, separated by commas. Computer paths are flagged.</td></tr>
+<tr><td>Row order</td><td>Parent before its variations. The downloaded CSV is reordered for you.</td></tr>
+</table></div>
+<p class="pequeno tenue">Sources, checked 2026-12-25: <a href="https://github.com/woocommerce/woocommerce/wiki/Product-CSV-Import-Schema" rel="noopener">CSV import schema</a>, <a href="https://woocommerce.com/document/variable-product/" rel="noopener">Variable products</a> and the <a href="https://github.com/woocommerce/woocommerce/blob/trunk/plugins/woocommerce/includes/import/class-wc-product-csv-importer.php" rel="noopener">importer source code</a> (development branch).</p>
+
+<h2>Limits</h2>
+<ul class="limpia no">
+<li>It reads your file, not your store: it cannot see existing SKUs, global attributes or plugins that change the importer.</li>
+<li>It does not import anything, and a clean report does not guarantee a successful import.</li>
+<li>It does not download your image links to see if they work.</li>
+<li>Row numbers count the header as row 1 and skip completely blank rows.</li>
+<li>Very large files can be slow on a phone. Tested with about 5,000 rows on a desktop computer; not on a phone.</li>
+</ul>
+
+<h2>Questions</h2>
+<details><summary>How does a WooCommerce CSV import of variable products work?</summary><p>One row with Type <code>variable</code> holds the product and all its attribute values. One row per combination has Type <code>variation</code>, its own SKU and price, and the parent's SKU in the <code>Parent</code> column.</p></details>
+<details><summary>Why are my variations missing after importing product variations to WooCommerce?</summary><p>Common causes: the Parent SKU does not match exactly, the parent is not <code>variable</code>, values are separated with <code>|</code>, a variation uses a value the parent does not list, or it has no price so the store does not show it.</p></details>
+<details><summary>What is the WooCommerce variation CSV format?</summary><p>Minimum useful columns: <code>Type, SKU, Name, Parent, Regular price, Attribute 1 name, Attribute 1 value(s), Attribute 1 visible, Attribute 1 global</code>. Press "Try the example" in the builder and download the result to get a working layout.</p></details>
+<details><summary>Can I go from a supplier CSV to WooCommerce?</summary><p>Yes, if the list has a code shared by all sizes and colors of a product. Use the second button above. Columns for name, image, barcode and your own variant SKU are optional. Supplier prices are copied as they are, so add your margin before importing.</p></details>
+<details><summary>Is my file uploaded anywhere?</summary><p>No. The checks run in your browser and the file is not sent to a server.</p></details>
+<p><a data-par href="#">Messy supplier file and no time to fix it? See the done-for-you file clean-up with an error report.</a></p>
+<p class="pequeno tenue">Independent tool. Not affiliated with or endorsed by WooCommerce or WordPress.</p>
+</section>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var TYPES = ['simple', 'variable', 'variation', 'grouped', 'external', 'virtual', 'downloadable'];
+var FIELDS = {
+  check: [['type', 'Type', ['type']], ['sku', 'SKU', ['sku']], ['parent', 'Parent', ['parent', 'parent sku']], ['name', 'Name', ['name', 'title']],
+    ['price', 'Regular price', ['regular price', 'regular_price', 'price']], ['sale', 'Sale price', ['sale price', 'sale_price']],
+    ['images', 'Images', ['images', 'image', 'image url']], ['stock', 'Stock', ['stock', 'quantity', 'qty']],
+    ['gtin', 'GTIN / barcode', ['gtin, upc, ean, or isbn', 'gtin', 'barcode', 'ean', 'upc']], ['id', 'ID', ['id']]],
+  build: [['code', 'Product code (shared)', ['code', 'product code', 'style', 'style code', 'model', 'base sku', 'item code', 'sku base', 'sku']],
+    ['size', 'Size', ['size', 'talla']], ['color', 'Color', ['color', 'colour']], ['price', 'Price', ['price', 'retail price', 'regular price', 'rrp', 'cost']],
+    ['stock', 'Stock', ['stock', 'quantity', 'qty']], ['name', 'Product name', ['name', 'product name', 'title', 'description']],
+    ['vsku', 'Own variant SKU', ['variant sku', 'variant code']], ['images', 'Image URL', ['image', 'images', 'image url', 'photo']],
+    ['gtin', 'Barcode', ['barcode', 'ean', 'upc', 'gtin']]]
+};
+var mode = 'check', data = { check: null, build: null }, maps = { check: null, build: null }, last = null;
+
+function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+function str(v) { return String(v == null ? '' : v).trim(); }
+function autoMap(head, m) {
+  var h = head.map(Tabla.norm), out = {}, used = {};
+  FIELDS[m].forEach(function (f) {
+    out[f[0]] = -1;
+    for (var i = 0; i < f[2].length; i++) { var j = h.indexOf(f[2][i]); if (j > -1 && !used[j]) { out[f[0]] = j; used[j] = 1; break; } }
+  });
+  return out;
+}
+function attrCols(head) {
+  var h = head.map(Tabla.norm), by = {};
+  h.forEach(function (x, i) {
+    var m = x.match(/^attribute (\d+) (name|value)/);
+    if (m) { by[m[1]] = by[m[1]] || {}; by[m[1]][m[2]] = i; }
+  });
+  return Object.keys(by).sort(function (a, b) { return a - b; }).map(function (k) { return { n: k, name: by[k].name, value: by[k].value }; });
+}
+function values(s) { // split on commas that are not escaped with a backslash
+  return str(s).replace(/\\,/g, '\u0001').split(',').map(function (x) { return x.replace(/\u0001/g, ',').trim(); }).filter(Boolean);
+}
+// Same clean-up as WooCommerce wc_format_decimal().
+function wcPrice(s, comma) {
+  s = str(s);
+  if (comma) s = s.replace(/,/g, '.');
+  return s.replace(/\.(?![^.]+$)|[^0-9.\-]/g, '');
+}
+// What the seller most likely meant, and whether WooCommerce would read the same.
+function price(raw, comma) {
+  var s = str(raw), r = { raw: s, fixed: s, level: '', msg: '', fix: '' };
+  if (!s) return r;
+  var bare = s.replace(/US\$|USD|EUR|GBP|[$€£\s\u00A0]/gi, '');
+  if (!/^-?[\d.,]+$/.test(bare) || !/\d/.test(bare) || /\d\s+\d/.test(s) && !/^\D*\d{1,3}( \d{3})+([.,]\d+)?\D*$/.test(s)) {
+    r.level = 'e'; r.fixed = s; r.msg = 'Price is not a number' + (wcPrice(s, comma) ? ' (WooCommerce would store ' + wcPrice(s, comma) + ')' : ' (WooCommerce would store an empty price)');
+    r.fix = 'Put one plain number, such as ' + (comma ? '24,99' : '24.99') + '.'; return r;
+  }
+  var neg = bare[0] === '-', b = bare.replace('-', ''), dot = b.lastIndexOf('.'), com = b.lastIndexOf(','), intended;
+  if (dot > -1 && com > -1) intended = dot > com ? b.replace(/,/g, '') : b.replace(/\./g, '').replace(',', '.');
+  else if (com > -1) intended = /^[1-9]\d{0,2}(,\d{3})+$/.test(b) && !comma ? b.replace(/,/g, '') : b.replace(',', '.');
+  else if (dot > -1) intended = /^[1-9]\d{0,2}(\.\d{3}){2,}$/.test(b) || (comma && /^[1-9]\d{0,2}\.\d{3}$/.test(b)) ? b.replace(/\./g, '') : b;
+  else intended = b;
+  var want = Number(intended), got = Number(wcPrice(bare, comma));
+  if (isNaN(want)) { r.level = 'e'; r.msg = 'Price is not a number'; r.fix = 'Put one plain number.'; return r; }
+  if (neg) { r.level = 'e'; r.msg = 'Negative price'; r.fix = 'Use a positive number.'; return r; }
+  r.num = want;
+  var clean = comma ? intended.replace('.', ',') : intended;
+  r.fixed = clean;
+  if (Math.abs(want - got) > 1e-9) {
+    r.level = 'e'; r.msg = 'WooCommerce would store ' + wcPrice(bare, comma) + ' instead of ' + intended; r.fix = 'Write it as ' + clean + '.';
+  } else if (clean !== s) {
+    r.level = 'w'; r.msg = 'Price has a currency sign, space or thousands separator'; r.fix = 'Write it as ' + clean + '.';
+  } else if (/^[1-9]\d{0,2}\.\d{3}$/.test(s) && !comma) {
+    r.level = 'w'; r.msg = 'Three decimals: this is read as ' + want + ', not ' + s.replace('.', ''); r.fix = 'If you meant thousands, remove the dot.';
+  } else if (want === 0) { r.level = 'w'; r.msg = 'Price is zero'; r.fix = 'Confirm the product is free.'; }
+  return r;
+}
+var SCI = /^\d+([.,]\d+)?e\+?\d+$/i;
+
+function check(rows, map, comma) {
+  var head = rows[0], body = rows.slice(1), attrs = attrCols(head), F = [], changes = { price: 0, pipe: 0, order: 0 };
+  var out = body.map(function (r) { return r.map(str); });
+  function get(i, key) { return map[key] > -1 ? str(body[i][map[key]]) : ''; }
+  function add(sev, i, col, val, msg, fix) {
+    F.push({ sev: sev, row: i < 0 ? 1 : i + 2, sku: i < 0 ? '' : get(i, 'sku'), col: col > -1 ? head[col] : (typeof col === 'string' ? col : ''), val: val, msg: msg, fix: fix });
+  }
+  if (map.type < 0) add('e', -1, 'Type', '', 'No Type column', 'Add a Type column with variable and variation. If this is a supplier list, use "build the file".');
+  if (map.sku < 0) add('e', -1, 'SKU', '', 'No SKU column', 'Add a SKU column with one unique code per row.');
+  if (map.price < 0) add('w', -1, 'Regular price', '', 'No Regular price column', 'Variations without a price do not show in the store.');
+  var rowsInfo = body.map(function (r, i) {
+    var types = low(get(i, 'type')).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var t = types.indexOf('variation') > -1 ? 'variation' : types.indexOf('variable') > -1 ? 'variable' : (types[0] || '');
+    var a = attrs.map(function (c) {
+      return { c: c, name: c.name == null ? '' : str(r[c.name]), raw: c.value == null ? '' : str(r[c.value]) };
+    }).filter(function (x) { return x.name || x.raw; });
+    types.forEach(function (x) { if (TYPES.indexOf(x) < 0) add('e', i, map.type, x, 'Unknown product type', 'Use simple, variable, variation, grouped or external.'); });
+    if (map.type > -1 && !types.length) add('w', i, map.type, '', 'Type is empty', 'Write variable, variation or simple.');
+    return { i: i, type: t, sku: get(i, 'sku'), parent: get(i, 'parent'), attrs: a, kids: [], p: -1 };
+  });
+  var bySku = {};
+  rowsInfo.forEach(function (x) {
+    var i = x.i, k = low(x.sku), gtin = get(i, 'gtin');
+    if (k) {
+      if (bySku[k] != null) add('e', i, map.sku, x.sku, 'Duplicate SKU (also on row ' + (bySku[k] + 2) + ')', 'Give every product and variation its own SKU.');
+      else bySku[k] = i;
+    } else if (map.sku > -1 && x.type === 'variation' && !gtin) add('w', i, map.sku, '', 'Variation without SKU or barcode', 'Add a unique SKU. WooCommerce 11.1 or later will not create a new variation without one when "Update existing products" is ticked.');
+    else if (map.sku > -1) add('w', i, map.sku, '', 'No SKU', 'Add one so you can update this product later.');
+    [['sku', x.sku], ['gtin', gtin], ['parent', x.parent]].forEach(function (p) {
+      if (SCI.test(p[1])) add('e', i, map[p[0]], p[1], 'Excel turned this number into scientific notation', 'Take the original code from the supplier file. Import that column as Text before saving.');
+      else if (p[0] !== 'parent' && /^\d+\.0+$/.test(p[1])) add('e', i, map[p[0]], p[1], 'Code saved with decimals', 'Remove the ".0" and keep the column as Text.');
+    });
+    if (/^\d{11}$|^\d{7}$/.test(gtin)) add('w', i, map.gtin, gtin, 'Barcode has ' + gtin.length + ' digits: a leading zero may be lost', 'Compare with the printed barcode.');
+  });
+  // leading zeros: numeric SKUs a bit shorter than the usual length
+  var nums = rowsInfo.filter(function (x) { return /^\d+$/.test(x.sku); }), len = {}, top = 0, topN = 0;
+  nums.forEach(function (x) { len[x.sku.length] = (len[x.sku.length] || 0) + 1; });
+  Object.keys(len).forEach(function (k) { if (len[k] > topN) { topN = len[k]; top = +k; } });
+  if (top >= 5 && nums.length >= 4 && topN / nums.length >= 0.6) nums.forEach(function (x) {
+    if (x.sku.length === top - 1 || x.sku.length === top - 2) add('w', x.i, map.sku, x.sku, 'Shorter than your other numeric SKUs (' + top + ' digits): Excel may have removed leading zeros', 'Check the original code.');
+  });
+  // parents
+  rowsInfo.forEach(function (x) {
+    if (x.type !== 'variation') return;
+    var i = x.i;
+    if (!x.parent) { add('e', i, map.parent > -1 ? map.parent : 'Parent', '', 'Variation without a parent', 'Write the SKU of the variable product (or id:123).'); return; }
+    if (/^id:\d+$/i.test(x.parent)) {
+      var found = map.id > -1 ? rowsInfo.filter(function (y) { return get(y.i, 'id') === x.parent.slice(3); })[0] : null;
+      if (!found) { add('w', i, map.parent, x.parent, 'Parent is a store ID that is not in this file', 'Confirm that product exists in your store and is variable.'); return; }
+      x.p = found.i;
+    } else {
+      var j = bySku[low(x.parent)];
+      if (j == null) {
+        var bare = function (s) { return low(s).replace(/[\s\-_.]/g, '').replace(/^0+/, ''); };
+        var near = rowsInfo.filter(function (y) { return y.type === 'variable' && bare(y.sku) === bare(x.parent); })[0];
+        add('e', i, map.parent, x.parent, 'Orphan variation: no row has this SKU', near ? 'Did you mean ' + near.sku + ' (row ' + (near.i + 2) + ')? It must match exactly.' : 'Add the variable parent row, or ignore this if that SKU already exists in your store.');
+        return;
+      }
+      x.p = j;
+    }
+    var par = rowsInfo[x.p];
+    if (par.type !== 'variable') add('e', i, map.parent, x.parent, 'Parent row ' + (par.i + 2) + ' is "' + (par.type || 'empty') + '", not variable', 'Set Type of row ' + (par.i + 2) + ' to variable.');
+    par.kids.push(x);
+    if (par.i > i) add('w', i, map.parent, x.parent, 'Parent comes later (row ' + (par.i + 2) + ')', 'Put the parent first. The downloaded CSV already does.');
+  });
+  // attributes
+  rowsInfo.forEach(function (x) {
+    if (x.type !== 'variable') return;
+    var i = x.i;
+    if (!x.attrs.length) add('e', i, 'Attribute 1 name', '', 'Variable product without attributes', 'Add Attribute 1 name and Attribute 1 value(s), such as Size and "S, M, L".');
+    x.attrs.forEach(function (a) {
+      if (!a.name) add('e', i, a.c.name, '', 'Attribute has values but no name', 'Write the name, such as Size.');
+      var raw = a.raw;
+      if (raw.indexOf('|') > -1) {
+        add('e', i, a.c.value, raw, 'Values separated with "|": the CSV importer splits on commas', 'Use "' + raw.split('|').map(function (s) { return s.trim(); }).join(', ') + '".');
+        raw = raw.split('|').map(function (s) { return s.trim().replace(/,/g, '\\,'); }).filter(Boolean).join(', ');
+        out[i][a.c.value] = raw; changes.pipe++;
+      }
+      a.list = values(raw);
+      if (!a.list.length) add('e', i, a.c.value, '', 'Parent has no values for ' + (a.name || 'this attribute'), 'List all options separated by commas.');
+    });
+    if (!x.kids.length) add('w', i, map.sku, x.sku, 'Variable product with no variation rows in this file', 'Add its variations, or ignore if they are already in the store.');
+    var seen = {};
+    x.kids.forEach(function (k) {
+      var i2 = k.i, combo = [];
+      if (!k.attrs.length) add('e', i2, 'Attribute 1 value(s)', '', 'Variation has no attribute value', 'Fill the same attribute columns as the parent, with one value each.');
+      k.attrs.forEach(function (a) {
+        var pa = x.attrs.filter(function (p) { return low(p.name) === low(a.name); })[0];
+        if (!pa) { add('e', i2, a.c.name, a.name, 'Attribute name not found on the parent', 'Use the parent\'s name: ' + (x.attrs.map(function (p) { return p.name; }).join(', ') || 'none yet') + '.'); return; }
+        var v = values(a.raw);
+        if (a.raw.indexOf('|') > -1 || v.length > 1) add('e', i2, a.c.value, a.raw, 'A variation takes one value only', 'Make one row per value.');
+        else if (!v.length) add('w', i2, a.c.value, '', 'Empty value means "Any ' + a.name + '"', 'Write the value if this row is a specific option.');
+        else {
+          var list = (pa.list || []);
+          if (list.indexOf(v[0]) < 0) {
+            var near = list.filter(function (q) { return low(q) === low(v[0]); })[0];
+            add('e', i2, a.c.value, v[0], 'Value is not in the parent\'s list', near ? 'Write it exactly as on the parent: ' + near + '.' : 'Add it to row ' + (x.i + 2) + ' or fix the spelling. Parent has: ' + list.join(', ') + '.');
+          }
+          combo.push(low(a.name) + '=' + low(v[0]));
+        }
+      });
+      var key = combo.sort().join(';');
+      if (key) { if (seen[key] != null) add('w', i2, 'Attribute 1 value(s)', key, 'Same combination as row ' + (seen[key] + 2), 'Keep one of the two.'); else seen[key] = i2; }
+    });
+  });
+  // prices, images, stock
+  rowsInfo.forEach(function (x) {
+    var i = x.i, reg, sale;
+    ['price', 'sale'].forEach(function (k) {
+      if (map[k] < 0) return;
+      var p = price(get(i, k), comma);
+      if (k === 'price') reg = p; else sale = p;
+      if (p.level) add(p.level, i, map[k], p.raw, p.msg, p.fix);
+      if (p.num != null && p.fixed !== p.raw) { out[i][map[k]] = p.fixed; changes.price++; }
+    });
+    if (map.price > -1) {
+      if (x.type === 'variation' && !reg.raw) add('e', i, map.price, '', 'Variation without a regular price', 'Add it: variations without a price do not show in the store.');
+      if (x.type === 'variable' && (reg.raw || (sale && sale.raw))) add('w', i, map.price, reg.raw || sale.raw, 'Price on the parent row', 'Customers pay the variation prices. Move it to each variation and leave the parent empty.');
+      if (x.type === 'simple' && !reg.raw) add('w', i, map.price, '', 'Product without a price', 'Add a regular price.');
+    }
+    if (sale && sale.num != null && reg && reg.num != null && sale.num >= reg.num) add('w', i, map.sale, sale.raw, 'Sale price is not lower than the regular price', 'Lower it or leave it empty.');
+    var img = get(i, 'images');
+    if (img) {
+      if (/[|;]/.test(img.replace(/https?:\/\/[^,\s|]+;[^,\s|]*/gi, ''))) add('e', i, map.images, img, 'Images must be separated by commas', 'Replace | or ; with a comma.');
+      else values(img).forEach(function (u) {
+        if (/^([a-z]:\\|\\\\|file:|\/users\/)/i.test(u)) add('e', i, map.images, u, 'This is a path on a computer', 'Upload the image and use its web address.');
+        else if (/^https?:\/\//i.test(u)) { if (/\s/.test(u)) add('e', i, map.images, u, 'Web address with spaces', 'Use the exact address, with no spaces.'); }
+        else if (/\.(jpe?g|png|gif|webp)$/i.test(u)) add('w', i, map.images, u, 'File name, not a web address', 'It works only if this file is already in your Media Library.');
+        else add('e', i, map.images, u, 'Not an image address', 'Use a full https:// address.');
+      });
+    }
+    var st = get(i, 'stock');
+    if (st && !/^-?\d+$/.test(st) && low(st) !== 'parent') add('w', i, map.stock, st, 'Stock is not a whole number', 'Use a number, or leave it empty.');
+  });
+  // order: each variation right after its parent
+  var order = [], done = {};
+  rowsInfo.forEach(function (x) {
+    if (done[x.i] || (x.type === 'variation' && x.p > -1 && rowsInfo[x.p].type === 'variable')) return;
+    order.push(x.i); done[x.i] = 1;
+    x.kids.forEach(function (k) { if (x.type === 'variable' && !done[k.i]) { order.push(k.i); done[k.i] = 1; } });
+  });
+  rowsInfo.forEach(function (x) { if (!done[x.i]) order.push(x.i); });
+  changes.order = order.filter(function (v, i) { return v !== i; }).length;
+  var header = head.slice();
+  [['type', 'Type'], ['sku', 'SKU'], ['parent', 'Parent'], ['name', 'Name'], ['price', 'Regular price'], ['sale', 'Sale price'], ['images', 'Images'], ['stock', 'Stock'], ['gtin', 'GTIN, UPC, EAN, or ISBN'], ['id', 'ID']].forEach(function (p) { if (map[p[0]] > -1) header[map[p[0]]] = p[1]; });
+  F.sort(function (a, b) { return (a.sev === b.sev ? a.row - b.row : a.sev === 'e' ? -1 : 1); });
+  return {
+    findings: F, changes: changes, out: [header].concat(order.map(function (i) { return out[i]; })),
+    variable: rowsInfo.filter(function (x) { return x.type === 'variable'; }).length,
+    variations: rowsInfo.filter(function (x) { return x.type === 'variation'; }).length, total: body.length
+  };
+}
+
+// Supplier list -> parent and variation rows
+function build(rows, map, comma) {
+  var head = rows[0], groups = [], by = {}, notes = [];
+  function get(r, k) { return map[k] > -1 ? str(r[map[k]]) : ''; }
+  rows.slice(1).forEach(function (r, i) {
+    var code = get(r, 'code');
+    if (!code) { notes.push({ sev: 'e', row: i + 2, sku: '', col: map.code > -1 ? head[map.code] : 'code', val: '', msg: 'Supplier row without a product code: left out', fix: 'Add the code shared by all options of that product.' }); return; }
+    var k = '#' + low(code);
+    if (!by[k]) { by[k] = { code: code, rows: [] }; groups.push(by[k]); }
+    by[k].rows.push({ r: r, n: i + 2 });
+  });
+  var sizeName = map.size > -1 ? 'Size' : '', colorName = map.color > -1 ? 'Color' : '';
+  var H = ['Type', 'SKU', 'GTIN, UPC, EAN, or ISBN', 'Name', 'Published', 'Regular price', 'Stock', 'In stock?', 'Images', 'Parent',
+    'Attribute 1 name', 'Attribute 1 value(s)', 'Attribute 1 visible', 'Attribute 1 global',
+    'Attribute 2 name', 'Attribute 2 value(s)', 'Attribute 2 visible', 'Attribute 2 global'];
+  var out = [H], esc = function (v) { return v.replace(/,/g, '\\,'); }, src = [];
+  function put(o, n) { out.push(H.map(function (h) { return o[h] == null ? '' : o[h]; })); src.push(n); }
+  function cost(r, n, sku) {
+    var p = price(get(r, 'price'), comma);
+    if (p.level) notes.push({ sev: p.num != null ? 'w' : 'e', row: n, sku: sku, col: head[map.price], val: p.raw, msg: 'Supplier file: ' + p.msg, fix: p.num != null ? 'Converted to ' + p.fixed + ' in the download. Confirm it.' : p.fix });
+    return p.num != null ? p.fixed : p.raw;
+  }
+  groups.forEach(function (g) {
+    var first = g.rows[0].r, name = get(first, 'name') || g.code, img = get(first, 'images');
+    var opts = [['size', sizeName], ['color', colorName]].filter(function (a) { return a[1] && g.rows.some(function (x) { return get(x.r, a[0]); }); });
+    if (!opts.length) {
+      g.rows.forEach(function (x) {
+        var st = get(x.r, 'stock');
+        put({ Type: 'simple', SKU: get(x.r, 'vsku') || g.code, 'GTIN, UPC, EAN, or ISBN': get(x.r, 'gtin'), Name: name, Published: '1', 'Regular price': cost(x.r, x.n, g.code), Stock: st, 'In stock?': st === '0' ? '0' : '1', Images: img }, x.n);
+      });
+      return;
+    }
+    var parent = { Type: 'variable', SKU: g.code, Name: name, Published: '1', 'In stock?': '1', Images: img };
+    opts.forEach(function (a, j) {
+      var seen = [];
+      g.rows.forEach(function (x) { var v = get(x.r, a[0]); if (v && seen.indexOf(v) < 0) seen.push(v); });
+      var p = 'Attribute ' + (j + 1) + ' ';
+      parent[p + 'name'] = a[1]; parent[p + 'value(s)'] = seen.map(esc).join(', '); parent[p + 'visible'] = '1'; parent[p + 'global'] = '0';
+    });
+    put(parent, g.rows[0].n);
+    g.rows.forEach(function (x) {
+      var vals = opts.map(function (a) { return get(x.r, a[0]); });
+      var sku = get(x.r, 'vsku') || [g.code].concat(vals.filter(Boolean)).join('-').replace(/\s+/g, '-');
+      var st = get(x.r, 'stock'), pic = get(x.r, 'images');
+      var o = { Type: 'variation', SKU: sku, 'GTIN, UPC, EAN, or ISBN': get(x.r, 'gtin'), Name: name + ' - ' + vals.filter(Boolean).join(', '), Published: '1', 'Regular price': cost(x.r, x.n, sku), Stock: st, 'In stock?': st === '0' ? '0' : '1', Images: pic !== img ? pic : '', Parent: g.code };
+      opts.forEach(function (a, j) { var p = 'Attribute ' + (j + 1) + ' '; o[p + 'name'] = a[1]; o[p + 'value(s)'] = esc(vals[j]); o[p + 'visible'] = '1'; o[p + 'global'] = '0'; });
+      put(o, x.n);
+    });
+  });
+  var res = check(out, autoMap(H, 'check'), comma);
+  res.findings.forEach(function (f) {
+    f.row = src[f.row - 2] || f.row; f.col = 'Built: ' + f.col;
+    f.msg = f.msg.replace(/row (\d+)/g, function (m, n) { return 'row ' + (src[n - 2] || n); }); // built rows -> supplier rows
+  });
+  // price warnings of the supplier file are already listed once
+  res.findings = notes.concat(res.findings.filter(function (f) { return !(/Regular price$/.test(f.col) && f.val !== ''); }));
+  if (map.price > -1 && /cost|wholesale/i.test(head[map.price])) res.findings.unshift({ sev: 'w', row: 1, sku: '', col: head[map.price], val: head[map.price], msg: 'This looks like your buying cost, and it would become the selling price', fix: 'Add your margin first, or choose the retail price column.' });
+  res.findings.sort(function (a, b) { return (a.sev === b.sev ? a.row - b.row : a.sev === 'e' ? -1 : 1); });
+  return res;
+}
+
+function render() {
+  var rows = data[mode];
+  $('out').hidden = !rows;
+  if (!rows) return;
+  var comma = $('comma').checked, map = maps[mode];
+  $('map').textContent = '';
+  FIELDS[mode].forEach(function (f) {
+    var d = document.createElement('div'), l = document.createElement('label'), s = document.createElement('select');
+    d.className = 'campo'; l.textContent = f[1]; s.id = 'map-' + f[0]; l.htmlFor = s.id;
+    ['(none)'].concat(rows[0]).forEach(function (h, i) { var o = document.createElement('option'); o.value = i - 1; o.textContent = h; s.appendChild(o); });
+    s.value = map[f[0]];
+    s.addEventListener('change', function () { map[f[0]] = +s.value; render(); });
+    d.appendChild(l); d.appendChild(s); $('map').appendChild(d);
+  });
+  var bad = mode === 'build' && map.code < 0;
+  $('d-csv').disabled = $('d-rep').disabled = bad;
+  if (bad) {
+    $('mapdet').open = true; last = null; $('summary').textContent = 'Choose the product code column'; $('verdict').textContent = 'Open the column list above and pick the code shared by all sizes and colors of a product.';
+    $('findings').textContent = ''; $('preview').textContent = ''; $('changes').textContent = ''; return;
+  }
+  var res = last = mode === 'check' ? check(rows, map, comma) : build(rows, map, comma);
+  var e = res.findings.filter(function (f) { return f.sev === 'e'; }).length, w = res.findings.length - e;
+  $('summary').textContent = e + (e === 1 ? ' error · ' : ' errors · ') + w + (w === 1 ? ' warning' : ' warnings');
+  $('verdict').textContent = 'Variable products: ' + res.variable + ' · variations: ' + res.variations + ' · rows: ' + res.total + '. ' + (e ? 'Fix the errors before importing.' : w ? 'No errors found. Read the warnings.' : 'No problems found by these checks. Still test a few products first.');
+  var c = res.changes, done = [];
+  if (mode === 'check') {
+    if (c.order) done.push('parents moved before their variations');
+    if (c.price) done.push(c.price + ' price(s) rewritten as plain numbers');
+    if (c.pipe) done.push(c.pipe + ' "|" list(s) changed to commas');
+    $('changes').textContent = 'The download keeps all your columns, with standard header names. ' + (done.length ? 'Fixed automatically: ' + done.join(', ') + '. ' : 'Nothing changed automatically. ') + 'Everything else in the list is yours to fix.';
+  } else $('changes').textContent = 'Supplier prices are copied without markup. Rows in the report refer to your supplier list.';
+  if (res.findings.length) {
+    Tabla.pintar($('findings'), [['Level', 'Row', 'SKU', 'Column', 'Value', 'Problem', 'How to fix']].concat(res.findings.map(function (f) {
+      return [f.sev === 'e' ? 'Error' : 'Warning', String(f.row), f.sku, f.col, f.val, f.msg, f.fix];
+    })), { max: 300, clase: function (r, k, v) { return !r ? '' : k === 0 ? (v === 'Error' ? 'sev-e' : 'sev-w') : k === 4 ? 'val' : k === 6 ? 'fix' : ''; } });
+  } else $('findings').textContent = '';
+  Tabla.pintar($('preview'), res.out, { max: 12 });
+}
+
+$('d-csv').addEventListener('click', function () { if (last) Tabla.descargarCSV('woocommerce-import.csv', last.out); });
+$('d-rep').addEventListener('click', function () {
+  if (last) Tabla.descargarCSV('error-report.csv', [['Level', 'Row', 'SKU', 'Column', 'Value', 'Problem', 'How to fix']].concat(last.findings.map(function (f) { return [f.sev === 'e' ? 'Error' : 'Warning', f.row, f.sku, f.col, f.val, f.msg, f.fix]; })));
+});
+$('comma').addEventListener('change', render);
+function setMode(m) {
+  mode = m;
+  ['check', 'build'].forEach(function (k) { $('p-' + k).hidden = k !== m; $('m-' + k).setAttribute('aria-pressed', k === m ? 'true' : 'false'); });
+  render();
+}
+$('m-check').addEventListener('click', function () { setMode('check'); });
+$('m-build').addEventListener('click', function () { setMode('build'); });
+
+var EX_CHECK = [
+  'Type,SKU,Name,Parent,Regular price,Images,Attribute 1 name,Attribute 1 value(s),Attribute 2 name,Attribute 2 value(s)',
+  'variable,TEE-01,Basic Tee,,19.99,https://example.com/tee.jpg,Size,"S, M, L",Color,Black',
+  'variation,TEE-01-S,,TEE-01,"19,99",,Size,S,Color,Black',
+  'variation,TEE-01-M,,TEE-01,19.99,,Size,M,Color,Black',
+  'variation,TEE-01-M,,TEE-01,19.99,,Size,XL,Color,Black',
+  'variation,HOOD-01-S,,HOOD-01,$39.00,,Size,S,,',
+  'variation,HOOD-01-M,,HOOD-01,,,Size,M,,',
+  'variable,HOOD-01,Hoodie,,,C:\\photos\\hoodie.jpg,Size,S | M,,',
+  'variation,CAP-01-RED,,CAP-1,9.50,,Color,Red,,',
+  'simple,8.41E+11,Gift box,,call us,,,,,'
+].join('\n');
+var EX_BUILD = [
+  'code,product name,size,color,price,stock',
+  'TS-200,Organic Tee,S,White,14.50,8',
+  'TS-200,Organic Tee,M,White,14.50,12',
+  'TS-200,Organic Tee,S,Navy,14.50,0',
+  'MUG-7,Enamel Mug,,Green,9.00,30',
+  'MUG-7,Enamel Mug,,Cream,9.00,18',
+  'TOTE-1,Canvas Tote,,,7.25,40'
+].join('\n');
+function loader(m) {
+  return function (rows) { data[m] = rows; maps[m] = autoMap(rows[0], m); render(); $('out').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+}
+Tabla.entrada($('in-check'), { ejemplo: EX_CHECK, alCargar: loader('check'), boton: 'Check my file', alto: 6 });
+Tabla.entrada($('in-build'), { ejemplo: EX_BUILD, alCargar: loader('build'), boton: 'Build the file', alto: 6 });
+
+window.__autoprueba = function () {
+  var fail = [];
+  function eq(n, a, b) { if (a !== b) fail.push(n + ': ' + a + ' != ' + b); }
+  // WooCommerce clean-up, worked by hand
+  eq('comma decimal', wcPrice('12,50', false), '1250');
+  eq('EU thousands', wcPrice('1.299,00', false), '1.29900');
+  eq('US thousands', wcPrice('$1,299.00', false), '1299.00');
+  eq('comma store', wcPrice('1.299,00', true), '1299.00');
+  eq('12,50 is error', price('12,50', false).level, 'e');
+  eq('12,50 fixed', price('12,50', false).fixed, '12.50');
+  eq('12,50 ok on comma store', price('12,50', true).level, '');
+  // check example: errors = row3 price, row5 dup + XL, row7 no price, row8 path + pipe, row9 orphan, row10 science + text price = 9
+  var r = Tabla.leerTexto(EX_CHECK), c = check(r, autoMap(r[0], 'check'), false);
+  eq('example errors', c.findings.filter(function (f) { return f.sev === 'e'; }).length, 9);
+  eq('parent moved first', c.out[5][1], 'HOOD-01');
+  eq('pipe fixed', c.out[5][7], 'S, M');
+  // supplier example: tee(1+3) + mug(1+2) + tote(1) = 8 rows, no errors
+  var s = Tabla.leerTexto(EX_BUILD), b = build(s, autoMap(s[0], 'build'), false);
+  eq('built rows', b.out.length - 1, 8);
+  eq('built errors', b.findings.length, 0);
+  eq('parent sizes', b.out[1][11], 'S, M');
+  eq('variant sku', b.out[2][1], 'TS-200-S-White');
+  var d = Tabla.leerTexto('code,size,price\nA,S,5\nA,M,5\nA,M,5');
+  eq('duplicate points to supplier row', build(d, autoMap(d[0], 'build'), false).findings[0].msg, 'Duplicate SKU (also on row 3)');
+  return { ok: !fail.length, detalle: fail.join(' | ') || '15 cases ok' };
+};
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>

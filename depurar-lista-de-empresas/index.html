@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depurar lista de empresas: duplicados y errores</title>
+<meta name="description" content="Pega tu lista de empresas y marca duplicados, correos y teléfonos mal escritos. Todo se procesa en tu navegador.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 34px 0 12px; }
+  #herramienta { padding-top: 8px; }
+  .grupo { margin-bottom: 14px; }
+  .grupo.fusion { border-color: var(--verde); }
+  .grupo.descartado { opacity: .6; }
+  .grupo .acciones { margin-top: 8px; }
+  .grupo .btn, .mini .btn { padding: 8px 18px; font-size: .92rem; }
+  .miembro { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
+  .miembro > input { margin-top: 6px; }
+  label.principal { font-weight: 400; margin: 4px 0 0; }
+  #avisos { margin-bottom: 18px; overflow-wrap: anywhere; }
+  #vista td, #problemas td { min-width: 90px; }
+  [hidden] { display: none !important; }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/depurar-lista-de-empresas/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Depurar lista de empresas: duplicados y errores">
+<meta property="og:description" content="Pega tu lista de empresas y marca duplicados, correos y teléfonos mal escritos. Todo se procesa en tu navegador.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/depurar-lista-de-empresas/">
+</head>
+<body>
+<main>
+<header class="hero contenedor">
+  <span class="etiqueta">Gratis · sin registro · sin subir archivos</span>
+  <h1>Depura tu lista de empresas</h1>
+  <p class="bajada">Pega tu lista desde Excel. Marca empresas repetidas, correos y teléfonos mal escritos y ciudades con varias grafías. Tú decides qué se fusiona.</p>
+</header>
+
+<section id="herramienta" class="contenedor">
+  <div class="tarjeta">
+    <div class="campo">
+      <label for="pais">País de los teléfonos</label>
+      <select id="pais">
+        <option value="EC">Ecuador (+593)</option><option value="CO">Colombia (+57)</option><option value="PE">Perú (+51)</option>
+        <option value="MX">México (+52)</option><option value="CL">Chile (+56)</option><option value="OT">Otro país (no reformatear)</option>
+      </select>
+    </div>
+    <div id="entrada"></div>
+    <p class="pequeno tenue">Las empresas y los teléfonos del ejemplo son inventados.</p>
+    <p class="pequeno tenue">Usa datos de empresas (nombre, teléfono y correo de la empresa). No la uses para datos personales que no tengas derecho a tratar.</p>
+  </div>
+
+  <div id="paso2" class="tarjeta" hidden style="margin-top:18px">
+    <h3>Columnas detectadas</h3>
+    <p class="pequeno tenue">Corrige la que no coincida y vuelve a revisar. Las demás columnas se conservan.</p>
+    <div id="columnas" class="fila"></div>
+    <p id="error-mapa" class="mal pequeno" role="alert"></p>
+    <button type="button" class="btn btn-secundario" id="revisar">Revisar otra vez</button>
+  </div>
+
+  <div id="resultados" hidden>
+    <div class="rejilla" style="margin-top:22px" aria-live="polite">
+      <div class="tarjeta"><div class="pequeno tenue">Calidad original</div><div class="resultado" id="calidad-antes"></div></div>
+      <div class="tarjeta"><div class="pequeno tenue">Calidad de la lista limpia</div><div class="resultado ok" id="calidad-despues"></div></div>
+      <div class="tarjeta"><div class="pequeno tenue">Filas</div><div class="resultado" id="n-filas"></div></div>
+      <div class="tarjeta"><div class="pequeno tenue">Posibles filas repetidas</div><div class="resultado" id="n-dup"></div></div>
+    </div>
+
+    <h2 style="margin-top:30px">1. Confirma los duplicados</h2>
+    <p id="pendientes" class="tenue"></p>
+    <p id="sin-grupos">No encontré empresas repetidas.</p>
+    <div class="acciones mini" style="margin:0 0 16px"><button type="button" class="btn" id="fusionar-altas">Fusionar los de coincidencia alta</button></div>
+    <div id="grupos"></div>
+    <button type="button" class="btn btn-secundario" id="mas-grupos" hidden></button>
+
+    <div id="bloque-ciudades">
+      <h2 style="margin-top:30px">2. Ciudades</h2>
+      <div id="ciudades" class="fila"></div>
+    </div>
+
+    <h2 style="margin-top:30px">Campos por revisar (<span id="n-mal"></span> filas)</h2>
+    <div id="avisos" class="nota" hidden></div>
+    <div id="problemas"></div>
+
+    <h2 style="margin-top:30px">Descarga tu lista limpia</h2>
+    <label class="principal"><input type="checkbox" id="sugerencias"> Aplicar las correcciones sugeridas de dominio (por ejemplo, gmial.com → gmail.com)</label>
+    <div class="acciones">
+      <button type="button" class="btn" id="bajar-xlsx">Descargar Excel (.xlsx)</button>
+      <button type="button" class="btn btn-secundario" id="bajar-csv">Descargar CSV</button>
+    </div>
+    <p class="pequeno tenue">El Excel trae tres hojas: la lista limpia con la columna «Motivo», tu lista original con lo que pasó en cada fila y un resumen. Si cierras la página, se pierde lo que confirmaste.</p>
+    <h3>Vista previa</h3>
+    <div id="vista"></div>
+  </div>
+</section>
+
+<section class="estrecho">
+  <h2>Cómo se calcula</h2>
+  <h3>Qué se considera posible duplicado</h3>
+  <ul class="limpia">
+    <li>Misma identificación (RUC, NIT u otra). Si dos filas tienen identificaciones distintas, no se agrupan.</li>
+    <li>Mismo nombre sin tildes, mayúsculas, signos ni sufijos como S.A., S.A.S., Cía. Ltda., S.A.C., S.R.L. o S.A. de C.V.</li>
+    <li>Nombre parecido: una o dos letras de diferencia en la parte distintiva.</li>
+    <li>Misma web, mismo correo, mismo dominio propio de correo o mismo teléfono. Los dominios gratuitos (Gmail, Hotmail y similares) no cuentan.</li>
+    <li>Si un teléfono o dominio aparece en más de cinco nombres distintos, se avisa y no se usa para agrupar.</li>
+  </ul>
+  <p>«Coincidencia alta» exige una sola ciudad y, además, la misma identificación, el mismo nombre o al menos tres señales distintas (sin contar el nombre parecido). Aun así, nada se fusiona hasta que tú lo confirmas.</p>
+  <h3>Calidad de la lista</h3>
+  <p>Calidad = (celdas llenas y bien escritas ÷ celdas revisadas) × (1 − filas repetidas ÷ filas). Se revisan nombre, ciudad, teléfono, correo y web, solo las columnas que asignes. La identificación no puntúa. Ejemplo: 3 celdas buenas de 4 y sin repetidas da 75 %.</p>
+  <h3>Teléfonos</h3>
+  <div class="tabla-scroll"><table>
+    <tr><th>País</th><th>Formato aceptado sin el prefijo del país</th></tr>
+    <tr><td>Ecuador</td><td>Móvil: 9 dígitos que empiezan en 9. Fijo: 8 con código de provincia.</td></tr>
+    <tr><td>Colombia</td><td>10 dígitos: móvil desde 3, fijo desde 60.</td></tr>
+    <tr><td>Perú</td><td>Móvil: 9 dígitos que empiezan en 9. Fijo: 8 con código de ciudad.</td></tr>
+    <tr><td>México</td><td>10 dígitos. Los prefijos antiguos 01, 044 y 045 se quitan.</td></tr>
+    <tr><td>Chile</td><td>9 dígitos.</td></tr>
+    <tr><td>Otro</td><td>De 7 a 15 dígitos, sin cambiar el formato.</td></tr>
+  </table></div>
+  <p>Las líneas de atención (1800 y 1700 en Ecuador, 01 8000 en Colombia, 0800 en Perú) se aceptan y quedan sin prefijo del país (no confirmé estos formatos en una fuente oficial). Las celdas con «N/A», «S/N», «no tiene» o un guion cuentan como vacías.</p>
+  <p class="nota">Los planes de numeración cambian: verifica la norma vigente. Referencias consultadas el 2026-12-25:
+    <a href="https://www.itu.int/oth/T0202.aspx?parent=T0202" rel="noopener" target="_blank">planes nacionales de numeración (UIT)</a>,
+    <a href="https://www.crcom.gov.co/es/noticias/comunicado-prensa/inicia-implementacion-definitiva-nuevo-esquema-numeracion-y-marcacion" rel="noopener" target="_blank">CRC Colombia</a> e
+    <a href="https://www.ift.org.mx/sites/default/files/preguntas_y_respuestas_marcacion_a_10.pdf" rel="noopener" target="_blank">IFT México</a>. La regla de fijos de Perú no la confirmé en una fuente oficial vigente.</p>
+
+  <h2>Límites</h2>
+  <ul class="limpia no">
+    <li>No comprueba que un correo, teléfono o web existan o respondan. Solo revisa cómo están escritos.</li>
+    <li>No confirma que una empresa exista ni consulta registros oficiales.</li>
+    <li>No detecta dos nombres sin parecido (por ejemplo, razón social y nombre comercial) si no comparten identificación, web, correo ni teléfono.</li>
+    <li>Puede proponer como iguales dos empresas distintas, o dos sucursales. Por eso tú confirmas cada grupo.</li>
+    <li>Admite hasta 10.000 filas. No probada en Safari ni en teléfonos reales.</li>
+  </ul>
+
+  <h2>Preguntas frecuentes</h2>
+  <details><summary>¿Cómo limpiar una base de datos de clientes en Excel?</summary><p>Copia las columnas con sus encabezados, pégalas arriba, confirma los grupos repetidos y descarga el Excel. Conserva tu archivo original: la herramienta no lo modifica.</p></details>
+  <details><summary>¿Cómo eliminar contactos duplicados si el nombre está escrito distinto?</summary><p>«Quitar duplicados» de Excel solo borra filas iguales en las columnas que elijas. Aquí «Constructora Andes Sur S.A.» y «CONSTRUCTORA ANDES SUR» quedan en el mismo grupo, y los teléfonos y correos de ambas filas se juntan.</p></details>
+  <details><summary>¿Sirve como verificador masivo de emails?</summary><p>Solo de escritura: detecta que falta la @, que sobran puntos o que el dominio tiene una errata común. No envía mensajes ni consulta servidores, así que no sabe si el buzón existe.</p></details>
+  <details><summary>¿Entregan una base de datos de empresas en Excel?</summary><p>Esta herramienta no trae empresas: depura las que tú ya tienes.</p></details>
+  <details><summary>¿Puedo llevar el resultado a mi plantilla de prospección de clientes en Excel?</summary><p>Sí. Las seis primeras columnas de la lista limpia salen siempre en este orden: Empresa, Identificación, Ciudad, Teléfono, Correo y Web. Puedes copiarlas y pegarlas como un bloque.</p></details>
+  <details><summary>¿Se sube mi lista a algún servidor?</summary><p>No. La lectura, la revisión y la descarga ocurren en tu navegador.</p></details>
+  <p><a data-par href="#">¿No tienes la lista o quieres que alguien la verifique fila por fila, con fuente? Mira el servicio de empresas verificadas.</a></p>
+</section>
+
+
+</main>
+<script src="../comun/tabla.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

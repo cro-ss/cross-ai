@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKILL.md Checker: Find Why a Skill Won't Trigger</title>
+<meta name="description" content="Paste your SKILL.md and get a fix for each problem that can stop it loading or triggering, checked in your browser.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.hero{padding:34px 0 8px}
+#md{font-family:var(--mono);font-size:.86rem;min-height:240px}
+.issue{border-left:5px solid var(--linea);margin-bottom:14px}
+.issue.block{border-left-color:var(--rojo)} .issue.warn{border-left-color:var(--naranja)} .issue.tip{border-left-color:var(--gris)}
+.issue h3{margin:4px 0 6px}.issue p{margin:0 0 8px;overflow-wrap:anywhere}
+.chip{display:inline-block;border:1px solid var(--linea);border-radius:999px;padding:2px 9px;margin:0 4px 4px 0;font-size:.82rem}
+.chip.si{color:var(--verde);border-color:var(--verde)} .chip.falta{color:var(--rojo);border-color:var(--rojo)}
+#fixed{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto}
+.acciones{margin-top:12px}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/skill-md-checker/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="SKILL.md Checker: Find Why a Skill Won&#x27;t Trigger">
+<meta property="og:description" content="Paste your SKILL.md and get a fix for each problem that can stop it loading or triggering, checked in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/skill-md-checker/">
+</head>
+<body>
+<main class="estrecho">
+<section class="hero">
+<h1>Why won't my skill trigger?</h1>
+<p class="bajada">Paste your SKILL.md. Get each problem that can stop it loading or triggering, with a fix in plain English. It runs in your browser: your text is not uploaded.</p>
+</section>
+
+<section class="tarjeta">
+<div class="campo"><label for="where">Where does your skill run?</label>
+<select id="where">
+<option value="ai">claude.ai or Claude app (uploaded skill)</option>
+<option value="cc">Claude Code (a folder on your computer)</option>
+<option value="api">Claude API (uploaded skill)</option>
+</select></div>
+<div class="campo"><label for="md">Your SKILL.md (the whole file, from the very first line)</label>
+<textarea id="md" spellcheck="false" placeholder="---
+name: my-skill
+description: What it does. Use when ...
+---
+Instructions..."></textarea></div>
+<div class="fila">
+<div class="campo"><label for="file">Or open the file</label><input type="file" id="file" accept=".md,.txt,text/markdown,text/plain"></div>
+<div class="campo"><label for="folder">Folder name (optional)</label><input id="folder" placeholder="e.g. invoice-helper"></div>
+</div>
+<p class="pequeno tenue">Three things you would really type when you want this skill (optional, recommended):</p>
+<div class="campo"><input id="p1" aria-label="Real phrase 1" placeholder="Phrase 1, e.g. make an invoice for this client"></div>
+<div class="campo"><input id="p2" aria-label="Real phrase 2" placeholder="Phrase 2"></div>
+<div class="campo"><input id="p3" aria-label="Real phrase 3" placeholder="Phrase 3"></div>
+<div class="acciones">
+<button class="btn" id="run" type="button">Check my skill</button>
+<button class="btn btn-secundario" id="example" type="button">Try a broken example</button>
+<button class="btn btn-secundario" id="clear" type="button">Clear</button>
+</div>
+</section>
+
+<section id="out" hidden aria-live="polite">
+<h2>Result</h2>
+<div class="tarjeta">
+<div class="resultado" id="score"></div>
+<p id="verdict"></p>
+<p class="pequeno tenue">Score = 100, minus 25 per blocker, 8 per warning, 2 per tip (minimum 0). It is our own yardstick, not an official one, and a high score does not prove the skill will trigger.</p>
+</div>
+<div id="phrases"></div>
+<div id="issues" style="margin-top:18px"></div>
+<h2>Corrected draft</h2>
+<p>We rebuilt the header from what you wrote. Your instructions are unchanged. <strong>Read it before using it</strong>, especially the description.</p>
+<ul id="changes"></ul>
+<pre id="fixed"></pre>
+<div class="acciones"><button class="btn" id="copy" type="button">Copy corrected file</button><button class="btn btn-secundario" id="download" type="button">Download SKILL.md</button></div>
+<p class="pequeno" id="copied" role="status"></p>
+</section>
+
+<section>
+<h2>Problems outside the file</h2>
+<p>If the file passes and the skill still does not run, check these:</p>
+<ul class="limpia">
+<li><strong>claude.ai:</strong> code execution must be on, and the skill's own switch must be on. Team and Enterprise owners control both for the organization.</li>
+<li><strong>claude.ai upload:</strong> zip the skill <em>folder</em>, not the loose files. The folder name should match the skill name.</li>
+<li><strong>Claude Code:</strong> the file goes in <code>~/.claude/skills/your-skill/SKILL.md</code> (all your projects) or <code>.claude/skills/your-skill/SKILL.md</code> (one project).</li>
+<li><strong>Claude Code:</strong> ask “What skills are available?”. Run <code>/doctor</code> if you have many skills: some descriptions can be dropped to save space. Run <code>claude plugin validate</code> on your skills folder to find headers that do not parse.</li>
+<li><strong>Everywhere:</strong> test in a new conversation. The one where you wrote the skill already knows about it.</li>
+</ul>
+</section>
+
+<section>
+<h2>How the check works</h2>
+<p>Each result carries a label. <strong>Official rule</strong> comes from product documentation. <strong>Best practice</strong> is official advice. <strong>Heuristic</strong> is our own rule of thumb and can be wrong.</p>
+<div class="tabla-scroll"><table>
+<thead><tr><th>Check</th><th>claude.ai / API</th><th>Claude Code</th></tr></thead>
+<tbody>
+<tr><td>Opening <code>---</code></td><td>Header required</td><td>Read only if it is the first line</td></tr>
+<tr><td><code>name</code></td><td>Required: up to 64 characters; lowercase letters, numbers, hyphens; no “claude” or “anthropic”</td><td>Optional (folder name is used)</td></tr>
+<tr><td><code>description</code></td><td>Required, up to 1,024 characters, no XML tags</td><td>Recommended; with <code>when_to_use</code>, cut at 1,536 characters by default</td></tr>
+<tr><td>Header fields</td><td>name, description, license, compatibility, metadata, allowed-tools</td><td>Many more; unknown ones are silently ignored</td></tr>
+<tr><td><code>disable-model-invocation: true</code></td><td>Not an accepted field</td><td>Stops automatic triggering</td></tr>
+<tr><td>Body length</td><td colspan="2">Keep under 500 lines (best practice)</td></tr>
+</tbody></table></div>
+<p class="pequeno">Sources, reviewed 2026-12-25. Rules change: verify the current documentation.</p>
+<ul class="pequeno">
+<li><a href="https://code.claude.com/docs/en/skills" rel="noopener">Claude Code: skills</a></li>
+<li><a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview" rel="noopener">Agent Skills overview</a> and <a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices" rel="noopener">authoring best practices</a></li>
+<li><a href="https://agentskills.io/specification" rel="noopener">Agent Skills specification</a></li>
+<li><a href="https://support.claude.com/en/articles/12512198-how-to-create-custom-skills" rel="noopener">Help Center: create custom skills</a> and <a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude" rel="noopener">use skills</a></li>
+</ul>
+<p class="nota"><strong>Limits.</strong> This is a text check. It does not run Claude, so it cannot tell whether Claude will pick your skill. The header reader catches common YAML mistakes but is not a full YAML parser. Checks of writing quality assume English. Independent tool, not affiliated with or endorsed by Anthropic.</p>
+</section>
+
+<section>
+<h2>Questions</h2>
+<details><summary>Claude skill not triggering: what should I check first?</summary><p>The first line, then the description. Claude chooses a skill from its name and description, not from the instructions below them. Say what it does and when to use it, with the words you would actually type.</p></details>
+<details><summary>Why don't Claude Code skills trigger even though /my-skill works?</summary><p>One documented cause is a header that does not parse: the instructions load with no description, so there is nothing to match. Another is <code>disable-model-invocation: true</code>.</p></details>
+<details><summary>Is this a SKILL.md validator or a skill linter?</summary><p>Both, with a focus on triggering. It validates the header and limits, then flags weak spots in the wording.</p></details>
+<details><summary>What are SKILL.md best practices for the description?</summary><p>Write in the third person (“Creates invoices…”), include what and when, use specific words, and put the main use case first.</p></details>
+<details><summary>Can Claude write the fix for me?</summary><p>Yes. Claude Code also has a skill-creator plugin that runs trigger tests. Use this page for a quick, private check of the rules before or after.</p></details>
+</section>
+
+<p><a data-par href="#">Still not triggering after the fixes? Get a hands-on skill audit with a before-and-after report on your own prompts.</a></p>
+
+
+</main>
+<script>
+(function(){
+'use strict';
+var SRC={cc:['Official rule','https://code.claude.com/docs/en/skills'],
+ ov:['Official rule','https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview'],
+ spec:['Official rule','https://agentskills.io/specification'],
+ help:['Official rule','https://support.claude.com/en/articles/12512198-how-to-create-custom-skills'],
+ bp:['Best practice','https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices'],
+ yaml:['YAML syntax','https://yaml.org/spec/1.2.2/'],
+ heur:['Heuristic','']};
+var SPEC_FIELDS=['name','description','license','compatibility','metadata','allowed-tools'];
+var CC_FIELDS=SPEC_FIELDS.concat(['when_to_use','argument-hint','arguments','disable-model-invocation','user-invocable','disallowed-tools','model','effort','context','agent','background','hooks','paths','shell']);
+
+function parseYaml(lines,offset){
+  var data={},order=[],errors=[],warns=[],i=0;
+  function err(n,msg,fix){errors.push({line:n+offset,msg:msg,fix:fix});}
+  while(i<lines.length){
+    var L=lines[i],n=i;i++;
+    if(/^\s*(#.*)?$/.test(L))continue;
+    if(/^\t/.test(L)){err(n,'A line is indented with a tab. YAML does not allow tabs for indentation.','Delete the tab and use spaces.');continue;}
+    if(/^\s/.test(L)){err(n,'A line starts with a space but does not belong to any field.','Remove the leading spaces.');continue;}
+    var m=L.match(/^([^\s:#\-"'][^:]*?)[ \t]*:(?:[ \t]+(.*))?$/);
+    if(!m){
+      if(/^[\w-]+:\S/.test(L))err(n,'Missing space after the colon: “'+cut(L)+'”.','Write “field: value”.');
+      else err(n,'This line is not “field: value”: “'+cut(L)+'”.','Put it on the same line as its field, or indent it by two spaces.');
+      continue;
+    }
+    var key=m[1],rest=(m[2]||'').trim(),block=[];
+    while(i<lines.length&&(/^\s/.test(lines[i])||lines[i]===''||(rest===''&&/^-(\s|$)/.test(lines[i])))){block.push(lines[i]);i++;}
+    while(block.length&&!block[block.length-1].trim())block.pop();
+    if(block.some(function(b){return /^ *\t/.test(b)&&b.trim();})&&!/^[|>]/.test(rest))err(n,'Tab used to indent the lines under “'+key+'”.','Use spaces.');
+    if(data[key])err(n,'The field “'+key+'” appears twice.','Keep only one.');
+    var val='',kind='text',flat=block.map(function(b){return b.trim();}).filter(Boolean).join(' ');
+    if(/^#/.test(rest))rest='';
+    if(/^[|>][+-]?\d?([ \t]+#.*)?$/.test(rest)){
+      var ind=Math.min.apply(null,block.filter(function(b){return b.trim();}).map(function(b){return b.match(/^\s*/)[0].length;}).concat([99]));
+      val=block.map(function(b){return b.slice(ind);}).join(rest[0]==='|'?'\n':' ').trim();
+    }else if(rest===''){
+      val=flat;
+      var first=(block.filter(function(b){return b.trim()&&!/^\s*#/.test(b);})[0]||'').trim();
+      if(!first){kind='empty';}
+      else if(/^-(\s|$)/.test(first)||/^[^\s"'][^:]*:(\s|$)/.test(first)){kind='nested';}
+      else{val=plain(flat,key,n);}
+    }else if(rest[0]==='"'||rest[0]==="'"){
+      var all=(rest+' '+flat).trim();
+      var q=all.match(rest[0]==='"'?/^"((?:[^"\\]|\\.)*)"(.*)$/:/^'((?:[^']|'')*)'(.*)$/);
+      if(!q){err(n,'The quote that opens “'+key+'” is never closed.','Add the closing quote at the end of the text.');val=all.slice(1);}
+      else{
+        val=rest[0]==='"'?q[1].replace(/\\(["\\])/g,'$1').replace(/\\n/g,'\n'):q[1].replace(/''/g,"'");
+        if(!/^\s*(#.*)?$/.test(q[2])){err(n,'There is text after the closing quote in “'+key+'”.','Use one pair of quotes around the whole value. Inside double quotes, write \\" for a quote mark.');val=all.replace(/^["']|["']$/g,'');}
+      }
+    }else if(rest[0]==='['||rest[0]==='{'){
+      var whole=(rest+' '+flat).trim().replace(/\s+#.*$/,''),close=rest[0]==='['?']':'}';
+      if(whole.indexOf(close)!==whole.length-1)err(n,'“'+key+'” starts with “'+rest[0]+'” so YAML reads it as a list or map, and it is not well formed.','Put quotes around the whole value.');
+      val=whole;kind='nested';
+    }else if(/^([@`&*!%,\]\}]|[-?:](\s|$))/.test(rest)){
+      err(n,'“'+key+'” starts with “'+rest[0]+'”, a character YAML treats as special.','Put quotes around the whole value.');val=(rest+' '+flat).trim();
+    }else{val=plain((rest+' '+flat).trim(),key,n);}
+    if(!data[key])order.push(key);
+    data[key]={value:val,kind:kind,line:n+offset,raw:[L].concat(block)};
+  }
+  function plain(v,key,n){
+    if(/:(\s|$)/.test(v.replace(/\s#.*$/,'')))err(n,'“'+key+'” has a colon followed by a space and no quotes (“'+(v.search(/:(\s|$)/)>20?'…':'')+cut(v.slice(Math.max(0,v.search(/:(\s|$)/)-20)))+'”). Standard YAML rejects this.','Put double quotes around the whole value.');
+    var h=v.search(/\s#/);
+    if(h>-1){warns.push({line:n+offset,key:key,lost:v.slice(h).trim()});if(!/:(\s|$)/.test(v.slice(0,h)))v=v.slice(0,h).trim();}
+    return v;
+  }
+  return {data:data,order:order,errors:errors,warns:warns};
+}
+function cut(s){s=String(s);return s.length>60?s.slice(0,57)+'…':s;}
+function lev(a,b){var p=[],i,j;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){var prev=p[0];p[0]=i;for(j=1;j<=b.length;j++){var t=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t;}}return p[b.length];}
+function slug(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/claude|anthropic/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64).replace(/-+$/,'');}
+
+var STOP='a an the and or of to in on for with my me i you your it its this that these those is are be can could would please help need want some from at by as do does how what when about into out up us we our'.split(' ');
+function stem(w){if(w.length>4){var x=w.replace(/(ing|ed|es|s)$/,'');if(x!==w&&x.length>2){w=x.replace(/([bdgmnprt])\1$/,'$1');}}return w.length>3?w.replace(/e$/,''):w;}
+function words(s){return (String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);}
+function coverage(phrase,text){
+  var have={};words(text).forEach(function(w){have[stem(w)]=1;});
+  var seen={},found=[],missing=[];
+  words(phrase).forEach(function(w){if(w.length<2||/^\d+$/.test(w)||STOP.indexOf(w)>-1||seen[stem(w)])return;seen[stem(w)]=1;(have[stem(w)]?found:missing).push(w);});
+  return {found:found,missing:missing};
+}
+
+var TRIGGER=/\b(use (this |it |the |this skill |the skill )?(when|whenever|for|if|to|on|after|before|during|any ?time)|(activate|apply|load|run)s? (this |the )?(skill )?(when|whenever|on|for|if|after|before)|any ?time (a|an|the|you|someone)|used (when|for)|when(ever)? (the |a )?(user|someone|you|asked|working|writing|creating|reviewing|editing|handling|dealing|preparing)|trigger(s|ed)? (on|when|by)|invoke (when|for)|if the user|asks? (to|for|about)|mentions?)\b/i;
+
+function check(text,where,folder,phrases){
+  var cc=where==='cc',issues=[];
+  function add(id,sev,title,why,fix,src){issues.push({id:id,sev:sev,title:title,why:why,fix:fix,src:src});}
+  text=String(text).replace(/\r\n?/g,'\n');
+  if(text.charCodeAt(0)===0xFEFF){text=text.slice(1);add('bom','warn','Invisible mark at the start of the file','The file begins with a byte-order mark, so the first characters are not strictly “---”.','Save the file as “UTF-8” without BOM.','heur');}
+  var lines=text.split('\n'),open=-1,close=-1,i;
+  if(/^---[ \t]*$/.test(lines[0]))open=0;
+  else{
+    for(i=0;i<Math.min(lines.length,40);i++){if(/^\s*(-{3,}|[—–]+-*)\s*$/.test(lines[i])){open=i;break;}}
+    var fence=/^\s*(```|~~~)/.test((lines.filter(function(l){return l.trim();})[0]||''));
+    if(open>-1){
+      var exact=lines[open].trim()==='---';
+      add('fm-first','block',exact?'The opening “---” is not at the very start of the file':'The header marker is not exactly “---”',
+        fence?'The file starts with a code fence (```), probably copied from a chat.':(exact?'Something comes before it (a blank line, a space, a title or a note).':'Line '+(open+1)+' reads “'+cut(lines[open])+'”. Editors sometimes turn hyphens into a long dash.')+(cc?' Claude Code then treats the whole header as ordinary text.':' The header is not recognized.'),
+        'Make line 1 exactly three hyphens: ---'+(fence?' and remove the ``` lines around the file.':'.'),cc?'cc':'ov');
+    }
+  }
+  var fmLines=[],body,offset=open+2;
+  if(open>-1){
+    for(i=open+1;i<lines.length;i++){if(/^(-{3}|\s+---|-{4,}|[—–]+-*)\s*$/.test(lines[i])){close=i;break;}}
+    if(close>-1){
+      if(!/^---\s*$/.test(lines[close]))add('fm-close-odd','block','The closing marker is not exactly “---”','Line '+(close+1)+' reads “'+cut(lines[close])+'”.','Replace it with three hyphens at the start of the line.',cc?'cc':'ov');
+      fmLines=lines.slice(open+1,close);body=lines.slice(close+1);
+    }else{
+      add('fm-close','block','The header is never closed','There is no second “---” after the fields.','Add a line with --- right after the last field.',cc?'cc':'ov');
+      for(i=open+1;i<lines.length&&/^([\w-]+\s*:|\s|$)/.test(lines[i]);i++)fmLines.push(lines[i]);
+      body=lines.slice(i);
+    }
+  }else{
+    add('fm-none','block','No header found',cc?'Without a header there is no description of your own: Claude Code falls back to the first line of the text, which rarely says when to use the skill.':'A skill needs a YAML header with name and description.','Add a header like the one in the corrected draft below.',cc?'cc':'ov');
+    for(i=0;i<lines.length&&!lines[i].trim();i++);
+    while(i<lines.length&&/^(name|description|when_to_use)\s*:/i.test(lines[i]))fmLines.push(lines[i++]);
+    body=lines.slice(i);offset=1;
+  }
+  var y=parseYaml(fmLines,offset),d=y.data;
+  if(y.errors.length){
+    y.errors.slice(0,5).forEach(function(e){add('yaml','block','Header syntax error on line '+e.line,e.msg+(cc?' If the header does not parse, the skill loads with no description, so Claude cannot match it.':' An upload can fail on an invalid header.'),e.fix,cc?'cc':'yaml');});
+  }
+  y.warns.forEach(function(w){add('hash','warn','Part of “'+w.key+'” is read as a comment',' In YAML, a space followed by # starts a comment. This is dropped: “'+cut(w.lost)+'”.','Put quotes around the whole value, or remove the #.','yaml');});
+  var known=cc?CC_FIELDS:SPEC_FIELDS;
+  y.order.forEach(function(k){
+    if(known.indexOf(k)>-1)return;
+    var norm=k.toLowerCase().replace(/[-_ ]/g,''),near=CC_FIELDS.filter(function(f){return f.replace(/[-_]/g,'')===norm;})[0]||CC_FIELDS.filter(function(f){return lev(norm,f.replace(/[-_]/g,''))<=2;})[0];
+    if(near&&near!==k)add('typo',near==='description'||near==='name'||!cc?'block':'warn','Misspelled field: “'+k+'”','The field name must match exactly.'+(cc?' Claude Code ignores unknown fields without any error.':''),'Rename it to “'+near+'”.',cc?'cc':'spec');
+    else if(!cc&&k!=='disable-model-invocation')add('extra','block','Field not accepted here: “'+k+'”',(CC_FIELDS.indexOf(k)>-1?'It works in Claude Code only. ':'')+'Uploading to claude.ai or the API fails with an “unexpected key” error.','Remove it'+(k==='when_to_use'?' and move its text into description.':' or nest it under “metadata”.'),'cc');
+    else if(cc)add('unknown','warn','Unknown field: “'+k+'”','Claude Code ignores it silently.','Remove it or check the spelling.','cc');
+  });
+  var dmi=d['disable-model-invocation'];
+  if(dmi&&/^["']?(true|yes|on|1)["']?$/i.test(dmi.value.trim()))add('dmi','block','Automatic triggering is switched off',cc?'“disable-model-invocation: true” means Claude never loads this skill on its own. Only typing /name runs it.':'“disable-model-invocation” is a Claude Code field that turns automatic use off; uploads reject it.','Delete the line if you want Claude to use the skill by itself.','cc');
+  else if(dmi&&!cc)add('extra','block','Field not accepted here: “disable-model-invocation”','Uploading to claude.ai or the API fails with an “unexpected key” error.','Delete the line.','cc');
+  if(cc&&d.paths&&d.paths.value)add('paths','warn','The skill is limited to certain files','With “paths”, the skill activates for matching files. A request with no matching file may not bring it up.','Remove “paths” if the skill should work on any request. Otherwise check the patterns are relative to your working folder.','cc');
+  var nm=d.name?d.name.value.trim():'';
+  if(!nm){if(!cc)add('name-missing','block','“name” is missing','It is a required field for uploaded skills.','Add a line such as: name: '+(slug(folder)||'invoice-helper'),'ov');}
+  else{
+    if(cc){
+      if(/[<>\u200B\u00A0]|  /.test(nm))add('name-chars','block','The name has a character Claude Code refuses','Angle brackets, zero-width or double spaces are refused.','Use lowercase letters, numbers and hyphens.','cc');
+      else if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(nm)||nm.length>64)add('name-style','tip','The name is not portable','“'+cut(nm)+'” would not pass the upload rules (lowercase letters, numbers, single hyphens, 64 characters).','Use: '+(slug(nm)||'my-skill'),'spec');
+    }else{
+      if(nm.length>64)add('name-long','block','Name is too long ('+nm.length+' characters)','The limit is 64.','Shorten it.','ov');
+      if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(nm))add('name-format',where==='api'?'block':'warn','Name is not in the documented format','Use lowercase letters, numbers and single hyphens, not at the start or end.'+(where==='ai'?' The Help Center calls it a “human-friendly name”, but the specification is stricter, so follow the strict form.':''),'Use: '+(slug(nm)||'my-skill'),'spec');
+      if(/claude|anthropic/i.test(nm))add('name-reserved','block','Name contains a reserved word','“claude” and “anthropic” are not allowed in names.','Use: '+(slug(nm)||'my-skill'),'ov');
+    }
+    if(folder&&folder.trim()&&folder.trim()!==nm)add('folder',cc?'tip':'warn','Folder name and skill name differ','Folder “'+cut(folder.trim())+'”, name “'+cut(nm)+'”.'+(cc?' Both can work in Claude Code, but it is confusing.':' Upload can fail when they do not match.'),'Rename one so they are identical.',cc?'cc':'spec');
+  }
+  var desc=d.description?String(d.description.value).trim():'',wtu=d.when_to_use?String(d.when_to_use.value).trim():'';
+  var listing=(desc+(cc&&wtu?' '+wtu:'')).trim();
+  var bodyText=body.join('\n').trim();
+  if(!desc){
+    add('desc-missing',cc?'warn':'block','“description” is missing or empty',cc?'Claude Code then uses the first line of your instructions, which rarely says when to use the skill.':'It is required, and it is how Claude decides to use the skill.','Write one sentence on what it does and one starting “Use when…”.',cc?'cc':'ov');
+  }else{
+    if(!cc&&d.compatibility&&d.compatibility.value.length>500)add('compat-long','block','“compatibility” is too long ('+d.compatibility.value.length+' characters)','The limit is 500.','Shorten it.','spec');
+    if(!cc&&desc.length>1024)add('desc-long','block','Description is too long ('+desc.length+' characters)','The limit is 1,024.','Cut '+(desc.length-1024)+' characters. Move detail into the instructions.','ov');
+    if(cc&&listing.length>1536)add('desc-cut','warn','Claude will not see the end of your description',listing.length+' characters; the listing cuts at 1,536 by default. The part cut off starts: “'+cut(listing.slice(1536))+'”.','Put the main use and trigger words first, and shorten.','cc');
+    if(/<\/?[a-z][^>]*>/i.test(desc))add('xml',cc?'tip':'block','Description contains something in < >',cc?'Claude Code shows the brackets as escaped text.':'XML tags are not allowed.','Use square brackets or plain words.',cc?'cc':'ov');
+    if(!TRIGGER.test(listing))add('no-when','warn','It never says when to use the skill','We found no “Use when…” style wording. Claude needs both what the skill does and when.','Add: Use when the user asks to [task] or mentions [words they type].','bp');
+    if(/\b(I(?![\/-])|we|we'll|you can|you'll|my)\b/.test(desc.replace(/"[^"]*"|“[^”]*”|‘[^’]*’|(^|[\s(:,])'[^']*'(?=$|[\s).,;:])/g,' ')))add('person','warn','Description is not in the third person','The guide asks for third person because the text is placed in Claude\'s instructions.','Write “Creates…”, not “I can…” or “You can…”.','bp');
+    if(words(desc).length<12)add('short','warn','Description is very short ('+words(desc).length+' words)','There are few words for a request to match.','Name the task, the file types or objects, and the words you use for them.','bp');
+    var vague=desc.match(/\b(helps? with|various|stuff|things|and more|general purpose|anything|useful)\b/i);
+    if(vague)add('vague','warn','Vague wording: “'+vague[0]+'”','Generic words do not set this skill apart from others.','Replace with the exact task and objects.','bp');
+  }
+  if(!bodyText)add('body-empty','warn','There are no instructions under the header','The skill would load with nothing to follow.','Add numbered steps below the second ---.','heur');
+  else{
+    if(body.length>500)add('body-long','warn','Instructions are long ('+body.length+' lines)','The guidance is to stay under 500.','Move reference material to separate files and link to them.','bp');
+    if(/^#+\s*(when to use|triggers?)\b/im.test(bodyText)&&!TRIGGER.test(listing))add('body-when','warn','Your “when to use” is in the wrong place','Claude reads the instructions only after choosing the skill.','Move those situations and phrases into the description.','spec');
+    var vg=[],fenced=false;
+    body.forEach(function(l,j){if(/^\s*(```|~~~)/.test(l)){fenced=!fenced;return;}if(fenced)return;var m=l.match(/\b(etc\.|as needed|as appropriate|if appropriate|if necessary|properly|and so on|somehow|handle it)/i);if(m)vg.push('line '+(j+lines.length-body.length+1)+' (“'+m[1]+'”)');});
+    if(vg.length)add('ambiguous','tip','Steps that leave room for guessing',vg.slice(0,6).join(', ')+(vg.length>6?' and '+(vg.length-6)+' more':'')+'.','Say what to do, with which input, and what counts as correct.','heur');
+    if(!/\b(output|format|template|respond with|reply with|return|deliver|produce|table|report|response)/i.test(bodyText))add('no-output','tip','No output format described','Results can look different every time.','Add a section “Output format” with a short example.','heur');
+    if(!/\b(stop|ask (the user|for|before)|do not continue|done when|finish|wait for|before proceeding|only (if|when))/i.test(bodyText))add('no-stop','tip','No stop condition','Nothing says when to stop or ask.','Add, for example: “If a required detail is missing, ask for it and stop.”','heur');
+    if(/[A-Za-z0-9_]\\[A-Za-z0-9_-]+\.(md|py|js|json|csv|txt|sh)\b/.test(bodyText))add('backslash','tip','Windows-style file path','Backslashes can break on other systems.','Use forward slashes: folder/file.md','bp');
+  }
+  var cov=(phrases||[]).filter(function(p){return p&&p.trim();}).map(function(p){var c=coverage(p,listing+' '+nm.replace(/-/g,' '));c.phrase=p.trim();return c;});
+  cov.forEach(function(c){var t=c.found.length+c.missing.length;if(t&&c.found.length/t<0.5)add('phrase','warn','Few words in common with “'+cut(c.phrase)+'”','Not in the name or description: '+c.missing.join(', ')+'. Claude matches by meaning, so this is only a hint.','If these are words you really use, work them into a sentence in the description.','heur');});
+  var order={block:0,warn:1,tip:2};issues.sort(function(a,b){return order[a.sev]-order[b.sev];});
+  var n={block:0,warn:0,tip:0};issues.forEach(function(x){n[x.sev]++;});
+
+  // corrected draft
+  var nameKey=nm?'':(y.order.filter(function(k){return k.toLowerCase().replace(/[-_ ]/g,'')==='name';})[0]||''),oldName=nm||(nameKey?d[nameKey].value.trim():'');
+  var changes=[],out=['---'],newName=slug(oldName)||slug(folder)||slug((bodyText.match(/^#\s+(.+)$/m)||[])[1])||'my-skill';
+  var keepName=cc&&!oldName?'':newName;
+  if(nameKey)changes.push('Field “'+nameKey+'” renamed to “name”.');
+  if(keepName){out.push('name: '+(/^[\w-]+$/.test(keepName)?keepName:JSON.stringify(keepName)));if(keepName!==oldName)changes.push(oldName?'Name changed to “'+keepName+'”.':'Name added: “'+keepName+'”.');}
+  var nd=desc,typoKey='';
+  if(!nd){typoKey=y.order.filter(function(k){return k!=='description'&&lev(k.toLowerCase(),'description')<=2;})[0]||'';if(typoKey){nd=d[typoKey].value;changes.push('Field “'+typoKey+'” renamed to “description”.');}}
+  if(!cc&&wtu){nd=(nd?nd.replace(/\s*$/,'')+' ':'')+wtu;changes.push('Text of when_to_use moved into description.');}
+  nd=nd.replace(/\s+/g,' ').replace(/<\/?([a-z][^>]*)>/gi,'[$1]').trim();
+  if(!nd){nd='[Say what the skill does, starting with a verb].';changes.push('Replace the [bracketed] part of the description.');}
+  if(!TRIGGER.test(nd+' '+(cc?wtu:''))){
+    var ps=cov.map(function(c){return '"'+c.phrase.replace(/"/g,"'")+'"';});
+    nd=nd.replace(/\.?$/,'.')+' Use when the user '+(ps.length?'says things like '+ps.join(', ')+'.':'asks to [task] or mentions [words they type].');
+    changes.push('A “Use when…” sentence was added as a draft. Edit it.');
+  }
+  if(nd.length>(cc?1536:1024))changes.push('The description is still over the limit ('+nd.length+' characters). Shorten it by hand.');
+  out.push('description: '+JSON.stringify(nd));
+  y.order.forEach(function(k){
+    if(k==='name'||k==='description'||k===typoKey||k===nameKey)return;
+    var f=k;
+    if(known.indexOf(k)<0){var nk=k.toLowerCase().replace(/[-_ ]/g,'');var near=known.filter(function(x){return x.replace(/[-_]/g,'')===nk;})[0];if(near&&!d[near]){f=near;}else{if(!(k==='when_to_use'&&!cc))changes.push('Removed the field “'+k+'”.');return;}}
+    if(f==='name'||f==='description')return;
+    if(f==='disable-model-invocation'){changes.push('Removed disable-model-invocation.');return;}
+    var raw=d[k].raw.slice();raw[0]=raw[0].replace(/^[^:]+/,f);
+    if(y.errors.length&&d[k].kind==='text'&&raw.length===1)raw=[f+': '+JSON.stringify(d[k].value)];
+    out=out.concat(raw);
+  });
+  out.push('---');
+  var rest=bodyText.replace(/^(```|~~~)\s*$/,'');
+  if(open>0&&/^\s*(```|~~~)/.test(lines.filter(function(l){return l.trim();})[0]||''))rest=rest.replace(/\n?(```|~~~)\s*$/,'');
+  var preface=open>0?lines.slice(0,open).filter(function(l){return l.trim()&&!/^\s*(```|~~~)/.test(l);}):[];
+  if(preface.length){rest=preface.join('\n')+'\n\n'+rest;changes.push('Text that was above the header moved below it.');}
+  if(issues.some(function(x){return x.id.indexOf('fm-')===0;}))changes.push('Header markers fixed.');
+  if(y.errors.length)changes.push('Header rewritten with quotes. Compare it with yours: lines with syntax errors may be missing.');
+  return {issues:issues,counts:n,score:Math.max(0,100-25*n.block-8*n.warn-2*n.tip),coverage:cov,fixed:out.join('\n')+'\n'+(rest?'\n'+rest+'\n':''),changes:changes};
+}
+
+var $=function(id){return document.getElementById(id);};
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+var LABEL={block:'Blocker',warn:'Warning',tip:'Tip'},last=null;
+function render(scroll){
+  var md=$('md').value;
+  if(!md.trim()){$('out').hidden=false;$('score').textContent='Nothing to check';$('verdict').textContent='Paste your SKILL.md first, or press “Try a broken example”.';$('issues').textContent='';$('phrases').textContent='';$('fixed').textContent='';$('changes').textContent='';last=null;return;}
+  var r=last=check(md,$('where').value,$('folder').value,[$('p1').value,$('p2').value,$('p3').value]),c=r.counts;
+  $('out').hidden=false;
+  $('score').textContent=r.score+' / 100';
+  $('score').className='resultado '+(c.block?'mal':(c.warn?'':'ok'));
+  $('verdict').textContent=(c.block?'Fix the blockers first: they can stop it loading or triggering. ':(c.warn?'No blockers found. The warnings may weaken triggering. ':'No blockers or warnings found. Now test it in a new conversation. '))+'Blockers: '+c.block+' · Warnings: '+c.warn+' · Tips: '+c.tip+'.';
+  var box=$('issues');box.textContent='';
+  r.issues.forEach(function(x){
+    var card=el('article','tarjeta issue '+x.sev);card.appendChild(el('span','etiqueta',LABEL[x.sev]));
+    card.appendChild(el('h3','',x.title));card.appendChild(el('p','',x.why));
+    var f=el('p');f.appendChild(el('strong','','Fix: '));f.appendChild(document.createTextNode(x.fix));card.appendChild(f);
+    var s=SRC[x.src],p=el('p','pequeno tenue');
+    if(s[1]){var a=el('a','',s[0]+' (source)');a.href=s[1];a.rel='noopener';a.target='_blank';p.appendChild(a);}else p.textContent='Heuristic: our own rule of thumb.';
+    card.appendChild(p);box.appendChild(card);
+  });
+  var ph=$('phrases');ph.textContent='';
+  if(r.coverage.length){
+    var t=el('div','tarjeta');t.style.marginTop='18px';t.appendChild(el('h3','','Your phrases against name and description'));
+    r.coverage.forEach(function(v){var p=el('p');p.appendChild(el('strong','','“'+v.phrase+'” '));p.appendChild(el('br'));
+      v.found.forEach(function(w){p.appendChild(el('span','chip si','✓ '+w));});v.missing.forEach(function(w){p.appendChild(el('span','chip falta','missing: '+w));});t.appendChild(p);});
+    t.appendChild(el('p','pequeno tenue','Heuristic: a word match only. Claude understands synonyms, so a missing word is not proof of a problem, and a match is no guarantee.'));
+    ph.appendChild(t);
+  }
+  var ul=$('changes');ul.textContent='';(r.changes.length?r.changes:['No structural changes needed in the header. Wording warnings above are yours to edit.']).forEach(function(s){ul.appendChild(el('li','',s));});
+  $('fixed').textContent=r.fixed;$('copied').textContent='';
+  if(scroll)$('out').scrollIntoView({behavior:'smooth'});
+}
+var BROKEN='\n---\nname: Claude Invoice Helper\ndesciption: I can help you with invoices: quotes and stuff\ndisable-model-invocation: true\n---\n# Invoice helper\n\n1. Read what the user sends.\n2. Fill in the details as needed.\n';
+$('run').onclick=function(){render(true);};
+$('example').onclick=function(){$('md').value=BROKEN;$('folder').value='invoice-helper';$('p1').value='make an invoice for this client';$('p2').value='bill Acme for 10 hours';$('p3').value='prepare a quote';render(true);};
+$('clear').onclick=function(){['md','folder','p1','p2','p3','file'].forEach(function(i){$(i).value='';});$('out').hidden=true;last=null;};
+$('where').onchange=function(){if(!$('out').hidden)render(false);};
+$('file').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){$('md').value=rd.result;render(true);};rd.readAsText(f);};
+$('copy').onclick=function(){if(!last)return;var t=last.fixed;
+  function fallback(){var r=document.createRange();r.selectNodeContents($('fixed'));var s=getSelection();s.removeAllRanges();s.addRange(r);$('copied').textContent=document.execCommand('copy')?'Copied.':'Selected. Press Ctrl+C to copy.';}
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){$('copied').textContent='Copied.';},fallback);else fallback();};
+$('download').onclick=function(){if(!last)return;var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([last.fixed],{type:'text/markdown'}));a.download='SKILL.md';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);};
+
+window.__check=check;
+window.__autoprueba=function(){
+  var fails=[];
+  function ids(r){return r.issues.map(function(x){return x.id;});}
+  function has(name,r,id,yes){if((ids(r).indexOf(id)>-1)!==yes)fails.push(name);}
+  var good='---\nname: invoice-helper\ndescription: Creates client invoices from hours and rates. Use when the user asks to bill a client or make an invoice.\n---\n1. Ask for missing data and stop.\n2. Output format: a table.\n';
+  var g=check(good,'ai','invoice-helper',[]);if(g.score!==100)fails.push('good=100, got '+g.score+' '+ids(g));
+  has('blank first line',check('\n'+good,'cc','',[]),'fm-first',true);
+  has('unquoted colon',check('---\nname: a\ndescription: Does this: that\n---\nx','ai','',[]),'yaml',true);
+  has('quoted colon ok',check('---\nname: a\ndescription: "Does this: that"\n---\nx','ai','',[]),'yaml',false);
+  has('folded block ok',check('---\nname: a\ndescription: >\n  Does this: that\n  and more\nmetadata:\n  author: x\n---\nx','ai','',[]),'yaml',false);
+  has('dmi',check('---\ndescription: x\ndisable-model-invocation: yes\n---\nx','cc','',[]),'dmi',true);
+  var long=function(n){return '---\nname: a\ndescription: '+new Array(n+1).join('a')+'\n---\nx';};
+  has('1024 ok',check(long(1024),'ai','',[]),'desc-long',false);
+  has('1025 blocks',check(long(1025),'ai','',[]),'desc-long',true);
+  has('1536 ok',check(long(1536),'cc','',[]),'desc-cut',false);
+  has('1537 cut',check(long(1537),'cc','',[]),'desc-cut',true);
+  has('extra key upload',check('---\nname: a\ndescription: d\nmodel: x\n---\nx','ai','',[]),'extra',true);
+  has('extra key cc',check('---\nname: a\ndescription: d\nmodel: x\n---\nx','cc','',[]),'extra',false);
+  var c=coverage('make an invoice','Creates invoices');if(c.found.join()!=='invoice'||c.missing.join()!=='make')fails.push('coverage');
+  var bad=check('\n---\nname: Claude Invoice Helper\ndesciption: I can help: stuff\ndisable-model-invocation: true\n---\n1. Do it.\n','ai','',['make an invoice']);
+  var again=check(bad.fixed,'ai','',[]);if(again.counts.block!==0)fails.push('fixed draft still blocked: '+ids(again)+' '+bad.fixed);
+  ['Use this skill any time a spreadsheet is involved.','Activate this skill on requests about messy rows.','Use after writing code.'].forEach(function(t){has('when: '+t,check('---\nname: a\ndescription: '+t+'\n---\nx','ai','',[]),'no-when',false);});
+  has('quoted my',check("---\nname: a\ndescription: Cleans tables. Use when the user says 'clean my data'.\n---\nx",'ai','',[]),'person',false);
+  has('I/O',check('---\nname: a\ndescription: Profiles disk I/O.\n---\nx','ai','',[]),'person',false);
+  if(check('---\nName: keep-me\ndescription: d\n---\nx','ai','',[]).fixed.indexOf('name: keep-me')<0)fails.push('misspelled name lost');
+  has('compat 501',check('---\nname: a\ndescription: d\ncompatibility: '+new Array(502).join('a')+'\n---\nx','ai','',[]),'compat-long',true);
+  return {ok:!fails.length,detalle:fails.join('; ')||'21 cases passed'};
+};
+})();
+</script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

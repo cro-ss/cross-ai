@@ -14,7 +14,7 @@
 .sub{font-weight:650;margin:14px 0 8px}.q{border-bottom:1px solid var(--linea);padding:10px 0}.q p{margin:0}
 .es{font-weight:600}.pron{font-family:var(--mono);font-size:.8rem;color:var(--gris)}
 .mejor{background:var(--naranja-suave)}.aviso-campo{color:var(--rojo);font-size:.82rem;margin-top:3px}
-#res th,#res td{white-space:nowrap}#res td:first-child{white-space:normal;min-width:130px;font-weight:600}
+#res th,#res td{white-space:normal;min-width:120px}#res tr:first-child th{font-size:1rem;text-transform:none;color:inherit}#res .mejor{background:var(--naranja-suave,#fdeee3)}#res tr:nth-child(2) td{font-weight:700}
 .btn.chico{padding:9px 16px;font-size:.9rem}
 @media print{#res{font-size:8pt}#res th,#res td{white-space:normal!important;min-width:0!important;padding:3px}#lista,#agregar,#preguntas select{display:none}}
 </style>
@@ -303,23 +303,18 @@ function update() {
     txt += '.';
     if (ok.some(function (x) { return x.r.missing.length; })) txt += ' Careful: some amounts are still unknown, so the order can change.';
     v.textContent = txt;
-    var head = el('tr');
-    ['Apartment', 'Real / month', 'vs. lowest', 'Rent', 'Condo fee', 'One-time, per month', 'Cash on day one', 'Total for stay', 'Condo: who pays', 'Receipt seen', 'Still unknown', 'Watch out'].forEach(function (h, k) { head.appendChild(el('th', k >= 1 && k <= 7 ? { 'class': 'num' } : {}, h)); });
-    t.appendChild(head);
+    var filas = ['Apartment', 'Real / month', 'vs. lowest', 'Rent', 'Condo fee', 'One-time, per month', 'Cash on day one', 'Total for stay', 'Condo: who pays', 'Receipt seen', 'Still unknown', 'Watch out'].map(function (h, k) {  // un departamento por columna: así ninguna advertencia queda fuera de la vista
+      var tr = el('tr'); tr.appendChild(el('th', { scope: 'row' }, k ? h : '')); t.appendChild(tr); return tr;
+    });
     ok.forEach(function (x, n) {
-      var a = x.a, r = x.r, tr = el('tr', n === 0 ? { 'class': 'mejor' } : {}), warn = [];
+      var a = x.a, r = x.r, warn = [];
       if (r.rent > 0 && r.dep > 2 * r.rent) warn.push('Deposit above 2 months of rent');
       if (!a.written) warn.push('No written contract yet');
       if (a.furnished && !a.inventory) warn.push('Furnished, no inventory');
       if (!a.cert) warn.push('Rent certificate not seen');
       var cells = [label(a, x.i), (r.minReal ? '≥ ' : '') + money(r.real), n === 0 ? '—' : '+' + money(Math.round((r.real - best.r.real) * 100) / 100), money(r.rent), money(r.condo), money(r.spread), (r.minDay ? '≥ ' : '') + money(r.dayOne), (r.minReal ? '≥ ' : '') + money(r.total),
         { tenant: 'You', included: 'Owner / included', unknown: 'Not known' }[a.who || 'unknown'], a.who === 'included' ? 'n/a' : (a.receipt ? 'Yes' : 'No'), r.missing.length ? r.missing.join(', ') : 'Nothing', warn.join('; ') || '—'];
-      cells.forEach(function (c, k) {
-        var td = el('td', k >= 1 && k <= 7 ? { 'class': 'num' } : {}, c);
-        if (k >= 10) td.style.cssText = 'white-space:normal;min-width:170px';
-        tr.appendChild(td);
-      });
-      t.appendChild(tr);
+      cells.forEach(function (c, k) { filas[k].appendChild(el(k ? 'td' : 'th', n === 0 ? { 'class': 'mejor' } : {}, c)); });
     });
   }
   var bad = rows.filter(function (x) { return x.r.bad; });

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scope Gap Checklist: exclusions and questions before you bid</title>
+<meta name="description" content="Mark what your house bid covers and get exclusions, assumptions and client questions to copy or print. Free, no signup.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+  .hero { padding: 30px 0 6px; }
+  .hero h1 { font-size: clamp(1.7rem, 4.5vw, 2.6rem); }
+  section { padding: 18px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips label { display: inline-flex; gap: 7px; align-items: center; margin: 0; padding: 7px 13px; border: 1.5px solid var(--linea); border-radius: 999px; background: var(--papel); font-weight: 500; cursor: pointer; }
+  .chips label:has(input:checked) { border-color: var(--naranja); background: var(--naranja-suave); }
+  #barra { position: sticky; top: 0; z-index: 5; background: var(--crema); border-bottom: 1px solid var(--linea); padding: 8px 0; }
+  #barra .fila-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mini { padding: 7px 14px; font-size: .86rem; }
+  details.oficio { background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); padding: 12px 14px; margin-bottom: 10px; }
+  details.oficio > summary { display: flex; justify-content: space-between; gap: 10px; }
+  .item { border-top: 1px solid var(--linea); padding: 12px 0; scroll-margin-top: 80px; }
+  .item:first-of-type { margin-top: 8px; }
+  .item strong { display: block; }
+  .item small { display: block; color: var(--gris); margin: 2px 0 8px; }
+  .estados { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .estados button { font: inherit; font-size: .78rem; font-weight: 600; padding: 9px 2px; border: 1.5px solid var(--linea); background: var(--crema); color: var(--tinta); border-radius: 8px; cursor: pointer; }
+  .estados button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+  .item input.nota-item { margin-top: 6px; font-size: .88rem; padding: 7px 10px; }
+  .item.sin { border-left: 3px solid var(--naranja); padding-left: 9px; }
+  .enlace { background: none; border: 0; padding: 0; color: var(--naranja-osc); font: inherit; font-size: .86rem; text-decoration: underline; cursor: pointer; }
+  .herr { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; align-items: center; font-size: .86rem; }
+  .propia { display: flex; gap: 8px; margin-top: 10px; }
+  textarea { min-height: 240px; font-size: .86rem; font-family: var(--mono); }
+  #report { display: none; }
+  @media print {
+    body > *:not(#report) { display: none !important; }
+    #report { display: block; color: #000; }
+    #report h2 { font-size: 14pt; margin: 14pt 0 6pt; }
+    #report li { margin-bottom: 3pt; break-inside: avoid; }
+  }
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/scope-gap-checklist/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Scope Gap Checklist: exclusions and questions before you bid">
+<meta property="og:description" content="Mark what your house bid covers and get exclusions, assumptions and client questions to copy or print. Free, no signup.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/scope-gap-checklist/">
+</head>
+<body>
+
+<header class="hero contenedor">
+  <span class="etiqueta">Free tool · runs in your browser</span>
+  <h1>Scope gap checklist for small residential estimates</h1>
+  <p class="bajada">Pick your project and trades, mark each item, and get a printable list of exclusions, assumptions and questions to send before you bid.</p>
+  <div class="acciones">
+    <button type="button" class="btn" id="ejemplo">Show me a finished example</button>
+    <a class="btn btn-secundario" href="#setup">Start my checklist</a>
+  </div>
+</header>
+
+<main>
+<section class="contenedor" id="setup">
+  <div class="tarjeta">
+    <h2>1. Project</h2>
+    <div class="chips" id="tipos" role="radiogroup" aria-label="Project type"></div>
+    <div class="campo" style="margin-top:14px"><label for="nombre">Job name (optional, printed on your list)</label><input id="nombre" type="text" maxlength="80" placeholder="e.g. Two-storey house, lot 14"></div>
+    <h2>2. Trades in your price</h2>
+    <div class="chips" id="oficios"></div>
+    <p class="herr"><button type="button" class="enlace" id="todos">Select all</button><button type="button" class="enlace" id="ninguno">Select none</button></p>
+    <p class="pequeno tenue" style="margin:0">Leave a trade on if anyone could think it is in your price. You can exclude its items one by one or all at once.</p>
+  </div>
+</section>
+
+<div id="barra">
+  <div class="contenedor fila-barra">
+    <span id="avance" aria-live="polite"></span>
+    <span><button type="button" class="btn btn-secundario mini" id="siguiente">Next unmarked</button> <a class="btn mini" href="#resultado">Results</a></span>
+  </div>
+</div>
+
+<section class="contenedor" id="lista">
+  <h2>3. Mark every item</h2>
+  <p class="pequeno tenue"><b>Included</b>: in your price. <b>Excluded</b>: not in your price. <b>Assumed</b>: priced on a stated assumption. <b>Ask</b>: you need an answer first. <b>N/A</b>: does not exist on this job (left out of the texts). Tap a choice again to unmark it.</p>
+  <div id="grupos"></div>
+  <p class="herr">
+    <button type="button" class="enlace" id="deshacer" hidden>Undo last bulk mark</button>
+    <button type="button" class="enlace" id="limpiar">Start over (keeps your own rows)</button>
+    <button type="button" class="enlace" id="respaldo">Save a backup file</button>
+    <label style="margin:0;font-weight:400"><span class="enlace">Restore a backup</span><input type="file" id="restaurar" accept=".json,application/json" hidden></label>
+  </p>
+  <p class="pequeno tenue" id="guardado">Your marks are saved in this browser only. Nothing is uploaded.</p>
+</section>
+
+<section class="contenedor" id="resultado">
+  <h2>4. Your texts</h2>
+  <p class="nota" id="bloqueo"></p>
+  <div id="salidas" hidden>
+    <p class="resultado" id="resumen"></p>
+    <div class="herr">
+      <label style="margin:0;font-weight:400"><input type="checkbox" id="opAbiertos" checked> List open questions as not included until confirmed</label>
+      <label style="margin:0;font-weight:400"><input type="checkbox" id="opCambios" checked> Add a change-order sentence</label>
+      <label style="margin:0;font-weight:400"><input type="checkbox" id="opIncluido"> Also list what is included</label>
+    </div>
+    <div class="dos" style="margin-top:14px">
+      <div>
+        <label for="txtPreguntas">Questions for your client</label>
+        <textarea id="txtPreguntas"></textarea>
+        <button type="button" class="btn mini" data-copiar="txtPreguntas">Copy questions</button>
+      </div>
+      <div>
+        <label for="txtClausulas">Exclusions and assumptions for your quote</label>
+        <textarea id="txtClausulas"></textarea>
+        <button type="button" class="btn mini" data-copiar="txtClausulas">Copy clauses</button>
+      </div>
+    </div>
+    <div class="acciones">
+      <button type="button" class="btn" id="imprimir">Print or save as PDF</button>
+      <button type="button" class="btn btn-secundario" id="bajarTxt">Download .txt</button>
+      <button type="button" class="btn btn-secundario" id="bajarCsv">Download my marks (.csv)</button>
+    </div>
+    <p class="pequeno tenue">The boxes are rebuilt when you change a mark, so finish marking before you edit the wording. Read every line before you send it.</p>
+  </div>
+</section>
+
+<section class="contenedor">
+  <h2>How it works</h2>
+  <ul class="limpia">
+    <li>The list has 130 common items across 19 trades, filtered by project type: new house, addition, whole-house renovation, kitchen or bathroom remodel.</li>
+    <li><b>Exclusions</b> are the items you marked Excluded, with your note in brackets.</li>
+    <li><b>Assumptions</b> are a ready sentence for each item marked Assumed, followed by your note. Use the note for amounts, products or drawing revisions.</li>
+    <li><b>Questions</b> are the items marked Ask, grouped by trade.</li>
+    <li>Nothing can be copied, printed or downloaded while an item is still unmarked. That is the point.</li>
+  </ul>
+  <h3>Limits</h3>
+  <p>For small residential work, one or two storeys. It does not measure quantities, price anything, read your drawings or check codes. A list cannot know your site, so add your own rows. The wording is a starting point: have your contract terms checked by someone qualified where you work.</p>
+  <p class="nota">Rules differ by place. Verify the current rule where you build. Two United States examples, checked 2026-12-25: the EPA requires certified lead-safe firms for paid work that disturbs paint in housing built before 1978 (<a href="https://www.epa.gov/lead/renovation-repair-and-painting-program" rel="noopener" target="_blank">EPA RRP program</a>); and 811 should be contacted a few business days before digging, with state laws varying (<a href="https://811beforeyoudig.com/Before-You-Dig" rel="noopener" target="_blank">811 Before You Dig</a>).</p>
+</section>
+
+<section class="contenedor">
+  <h2>Questions people ask</h2>
+  <details><summary>What should a construction estimate checklist include?</summary><p>Quantities for the visible work, and also the things that rarely appear on drawings: permits and fees, protection, cleanup, hauling, temporary facilities, hidden damage, testing, punch list and warranty visits.</p></details>
+  <details><summary>Is there a scope of work template for residential construction here?</summary><p>This tool builds the boundary part of a scope of work: what is excluded, what is assumed and what is still open. Add your own description of the work, price, schedule and payment terms around it.</p></details>
+  <details><summary>Which scope items get missed most when estimating?</summary><p>We have no measured ranking. The usual suspects are work with no line on the plans: daily cleanup, dump fees, floor protection, patching and matching, utility runs, owner-supplied fixtures and who pays permits.</p></details>
+  <details><summary>What belongs in a construction estimate exclusions list?</summary><p>Specific things, named plainly. "Dumpsters and dump fees" is clearer than "miscellaneous work". Each exclusion should be something the client could reasonably expect you to do.</p></details>
+  <details><summary>What is a scope gap checklist?</summary><p>A list used before bidding to find work that nobody has clearly taken on. Each item ends up included, excluded, assumed or asked, so there is no silent gap.</p></details>
+  <details><summary>Is my job information stored anywhere?</summary><p>Only in this browser. Clearing browser data erases it, so save a backup file for jobs you want to keep.</p></details>
+  <p data-par-caja><a data-par>Need the quantities measured from your PDF plans? See the traceable takeoff service.</a></p>
+</section>
+
+
+</main>
+
+<div id="report"></div>
+
+<script src="../comun/tabla.js"></script>
+<script src="items.js"></script>
+<script src="app.js"></script>
+<script src="comun/config.js"></script><script src="../comun/base.js"></script>
+</body>
+</html>

@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebar Cut List Calculator: Slab & Footing, with Laps</title>
+<meta name="description" content="Enter your plan's bar size, spacing, cover and lap. Get concrete volume, stock bars to buy, a cut list and weight. Not a design tool.">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+.el{margin-bottom:14px}.el .fila{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.el .fila>.campo{align-self:end;margin:0}.el header{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px}.el header .campo{flex:1 1 150px;margin:0}
+.mini{padding:8px 14px;font-size:.88rem}.err{color:var(--rojo);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin-bottom:18px}
+.bar{display:flex;height:16px;border:1px solid var(--linea);border-radius:4px;overflow:hidden;background:repeating-linear-gradient(45deg,#eee6d8 0 4px,#fff 4px 8px);min-width:140px}
+.bar i{display:block;background:var(--naranja);border-right:2px solid #fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#sizes input,#sizes select{min-width:64px}
+@media screen and (max-width:600px){#results .bar{display:none}#results th,#results td,#sizes th,#sizes td{padding:8px 4px}#results th{letter-spacing:0;font-size:.72rem}}
+@media print{#results .tarjeta{border:0;padding:0}.hero,#form-zone,.ayuda,[data-venta]{display:none!important}details{display:block}}
+</style>
+<link rel="canonical" href="https://cro-ss.github.io/cross-ai/rebar-slab-footing-calculator/">
+<link rel="icon" type="image/svg+xml" href="../comun/icono.svg">
+<meta property="og:title" content="Rebar Cut List Calculator: Slab &amp; Footing, with Laps">
+<meta property="og:description" content="Enter your plan&#x27;s bar size, spacing, cover and lap. Get concrete volume, stock bars to buy, a cut list and weight. Not a design tool.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CROSS-AI">
+<meta property="og:url" content="https://cro-ss.github.io/cross-ai/rebar-slab-footing-calculator/">
+</head>
+<body>
+<main>
+<div class="contenedor hero">
+  <span class="etiqueta">Free · runs in your browser</span>
+  <h1>Slab &amp; footing rebar calculator with laps and cut list</h1>
+  <p class="bajada">Type what your plan says: bar size, spacing, cover, lap. Get the stock bars to buy, which piece comes out of which bar, concrete volume and weight. It does not design reinforcement.</p>
+</div>
+
+<div class="contenedor" id="form-zone">
+  <div class="tarjeta">
+    <div class="fila">
+      <div class="campo"><label for="units">Units</label><select id="units"><option value="imperial">Imperial (ft, in, lb, yd³)</option><option value="metric">Metric (m, mm, kg, m³)</option></select></div>
+      <div class="campo"><label for="waste">Concrete extra %</label><input id="waste" inputmode="decimal"></div>
+      <div class="campo"><label for="inc" id="inc-l">Order concrete in steps of</label><input id="inc" inputmode="decimal"></div>
+      <div class="campo"><label for="baseX">Gravel base extra %</label><input id="baseX" inputmode="decimal"></div>
+      <div class="campo"><label for="kerf" id="kerf-l">Lost per cut</label><input id="kerf" inputmode="decimal"></div>
+    </div>
+    <div class="acciones" style="margin-top:0">
+      <button class="btn" type="button" id="b-example">Try the example</button>
+      <button class="btn btn-secundario" type="button" id="b-clear">Start empty</button>
+    </div>
+    <p class="pequeno tenue" id="note" style="margin:12px 0 0">Your entries are saved on this device only.</p>
+  </div>
+
+  <h2 style="margin-top:28px">1. Elements</h2>
+  <div id="elements"></div>
+  <div class="acciones" style="margin-top:0">
+    <button class="btn btn-secundario mini" type="button" data-add="slab">+ Slab or pad footing</button>
+    <button class="btn btn-secundario mini" type="button" data-add="strip">+ Strip footing</button>
+    <button class="btn btn-secundario mini" type="button" data-add="beam">+ Grade beam</button>
+  </div>
+
+  <h2 style="margin-top:28px">2. Lap and stock length by bar size</h2>
+  <p class="pequeno tenue">Take the lap length from your plans or your engineer. This page never guesses it.</p>
+  <div class="tabla-scroll"><table id="sizes"></table></div>
+  <div class="acciones">
+    <button class="btn btn-secundario mini" type="button" id="b-save">Download backup</button>
+    <label class="btn btn-secundario mini" style="margin:0">Restore backup<input type="file" id="f-load" accept=".json,application/json" hidden></label>
+  </div>
+</div>
+
+<section class="contenedor" id="results" aria-live="polite"></section>
+
+<div class="contenedor ayuda">
+<section>
+  <h2>How it is calculated</h2>
+  <ul>
+    <li><b>Bars across a slab:</b> round up((other side − 2 × cover) ÷ spacing) + 1. Your spacing is treated as a maximum.</li>
+    <li><b>Bar run:</b> side − 2 × cover + end allowance (hooks or bends, typed by you).</li>
+    <li><b>Lap splices:</b> if the run is longer than the stock bar, pieces = round up((run − lap) ÷ (stock − lap)). The last piece = run − (pieces − 1) × (stock − lap).</li>
+    <li><b>Stirrup length:</b> 2 × (width − 2 × cover) + 2 × (depth − 2 × cover) + your hook allowance. No bend deductions.</li>
+    <li><b>Cut plan:</b> first-fit decreasing. Longest pieces go first and each offcut is reused when a shorter piece fits. All elements with the same bar size share one plan.</li>
+    <li><b>Weight, imperial:</b> nominal lb/ft from Table 1 of <a href="https://ftp.txdot.gov/pub/txdot-info/cmd/cserve/specs/2024/standard/s440.pdf" rel="noopener" target="_blank">TxDOT Item 440 (2024 specifications)</a>, checked 25 December 2026. <b>Metric:</b> calculated as π × d² ÷ 4 × 7,850 kg/m³.</li>
+    <li><b>Concrete:</b> length × width × thickness, plus your extra %, rounded up to your order step. A beam or footing under a slab is not subtracted where they overlap.</li>
+  </ul>
+  <h2>Limits</h2>
+  <ul class="limpia no">
+    <li>No structural design. It does not check spacing, cover, lap or bar size against any code. Verify the current code with your engineer or building department.</li>
+    <li>Rectangles only. Split an L-shaped slab into rectangles and add the lap where they join as end allowance.</li>
+    <li>No staggered laps. Staggering can change the cut list.</li>
+    <li>No welded wire mesh sheets, chairs, tie wire, dowels or corner bars.</li>
+    <li>The cut plan is a fast method, not a proof of the minimum. When it matches the theoretical lower bound, the page says so.</li>
+  </ul>
+</section>
+<section>
+  <h2>Questions</h2>
+  <details><summary>Is this a rebar calculator for a slab with overlap?</summary><p>Yes. Enter the slab, spacing, cover and lap (overlap). Runs longer than your stock bar are split and the lap is added to the steel you buy.</p></details>
+  <details><summary>Can it work as a concrete footing calculator with rebar?</summary><p>Yes. Use “Strip footing” for continuous footings and “Slab or pad footing” with a quantity for isolated pads. You get concrete volume and bars in one order.</p></details>
+  <details><summary>What is a rebar cut list?</summary><p>A table of every piece length, how many you need and which element it belongs to. The cut plan below it shows how to get those pieces from stock bars.</p></details>
+  <details><summary>How does the rebar lap splice calculation work?</summary><p>You type the lap for each bar size. The page only counts it: number of splices, piece lengths and the extra steel. It does not decide how long a lap must be.</p></details>
+</section>
+<section>
+  <p class="nota">Rather have someone do the takeoff from your plans? <a data-par>Ask for a concrete and rebar takeoff with a reusable spreadsheet</a>. Quantities from this page are estimates: check them before you order.</p>
+</section>
+</div>
+
+
+</main>
+
+<script src="../comun/tabla.js"></script>
+<script>
+(function(){
+'use strict';
+var EPS=1e-6;
+var UNITS={
+ metric:{U:1000,len:'m',small:'mm',mass:'kg',vol:'m³',sizes:['8','10','12','14','16','20','25','32'],
+   label:function(s){return s+' mm';},
+   unit:function(s){var d=+s;return Math.PI*d*d/4*7850/1e6;},stock:'6',inc:'0.25',dsize:'10'},
+ imperial:{U:12,len:'ft',small:'in',mass:'lb',vol:'yd³',sizes:['3','4','5','6','7','8','9','10','11'],
+   label:function(s){return '#'+s;},
+   unit:function(s){return {3:0.376,4:0.668,5:1.043,6:1.502,7:2.044,8:2.670,9:3.400,10:4.303,11:5.313}[s];},stock:'20',inc:'0.25',dsize:'4'}
+};
+
+/* ---------- number input ---------- */
+function num(v){
+  var s=String(v==null?'':v).trim();
+  if(!s)return NaN;
+  if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');
+  if(/^\d*\.?\d+$|^\d+\.$/.test(s))return +s;
+  var m=s.match(/^(?:(\d+)[ -])?(\d+)\/(\d+)$/);
+  if(m&&+m[3])return (+(m[1]||0))+m[2]/m[3];
+  return NaN;
+}
+/* feet: 12.5 | 12' | 12' 6" | 12'6 1/2" | 6" | 12 ft 6 in */
+function feet(v){
+  var s=String(v==null?'':v).trim().toLowerCase().replace(/[’′]/g,"'").replace(/[”″]/g,'"').replace(/\s*(feet|foot|ft)\.?/g,"'").replace(/\s*(inches|inch|in)\.?/g,'"');
+  if(s.indexOf("'")>-1&&!/['"]\s*$/.test(s))s+='"';
+  var m=s.match(/^(?:([\d.,]+)\s*')?\s*-?\s*(?:([\d .\/-]+?)\s*")?$/);
+  if(m&&(m[1]!==undefined||m[2]!==undefined)){
+    var a=m[1]!==undefined?num(m[1]):0,b=m[2]!==undefined?num(m[2].trim()):0;
+    return a+b/12;
+  }
+  return num(s.replace(/"$/,''));
+}
+function ceil(x){return Math.ceil(x-1e-9);}
+
+/* ---------- engine (lengths in mm or inches) ---------- */
+function split(run,stock,lap){
+  if(run<=stock+EPS)return {full:0,last:run,splices:0};
+  if(!(lap>0)||lap>=stock)return null;
+  var k=ceil((run-lap)/(stock-lap));
+  return {full:k-1,last:run-(k-1)*(stock-lap),splices:k-1};
+}
+/* types: [{len,q,mark}] -> patterns, identical to first-fit decreasing */
+function pack(types,stock,kerf){
+  var t=types.slice().sort(function(a,b){return b.len-a.len||(a.mark<b.mark?-1:1);});
+  var rem=t.map(function(x){return x.q;}),out=[],guard=0;
+  while(rem.some(function(r){return r>0;})&&guard++<5000){
+    var used=0,q=[],i,rep=Infinity;
+    for(i=0;i<t.length;i++){
+      var n=Math.max(0,Math.min(rem[i],Math.floor((stock+kerf-used+EPS)/(t[i].len+kerf))));
+      q.push(n);used+=n*(t[i].len+kerf);
+    }
+    for(i=0;i<t.length;i++)if(q[i])rep=Math.min(rep,Math.floor(rem[i]/q[i]));
+    if(!isFinite(rep))break;
+    var pieces=[],sum=0,cnt=0;
+    for(i=0;i<t.length;i++)if(q[i]){rem[i]-=q[i]*rep;pieces.push({len:t[i].len,mark:t[i].mark,q:q[i]});sum+=q[i]*t[i].len;cnt+=q[i];}
+    out.push({n:rep,pieces:pieces,off:Math.max(0,stock-sum-kerf*cnt)});
+  }
+  return out;
+}
+function fmtLen(x,units){
+  if(units==='metric')return (x/1000).toFixed(3)+' m';
+  var e=Math.round(x*8),ft=Math.floor(e/96),r=e-ft*96,i=Math.floor(r/8),f=r%8,fr=['','1/8','1/4','3/8','1/2','5/8','3/4','7/8'][f];
+  var inch=(i||!fr?String(i):'')+(fr?(i?' ':'')+fr:'');
+  return ft+"' "+inch+'"';
+}
+function f2(x,d){return x.toLocaleString('en-US',{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d});}
+
+function compute(P,units){
+  var u=UNITS[units],U=u.U,errors=[],steps=[],types={},full={},splices={},vol=0,base=0;
+  var kerf=P.kerf===''?0:num(P.kerf),waste=P.waste===''?0:num(P.waste),baseX=P.baseX===''?0:num(P.baseX),inc=P.inc===''?0:num(P.inc);
+  [['Lost per cut',kerf],['Concrete extra %',waste],['Gravel base extra %',baseX],['Order step',inc]].forEach(function(a){if(!(a[1]>=0))errors.push(a[0]+': type a number (use a dot for decimals).');});
+  function add(size,run,count,mark,noSplice,lines){
+    var cfg=P.sizes[size]||{},stock=(units==='metric'?num(cfg.stock===undefined?u.stock:cfg.stock):feet(cfg.stock===undefined?u.stock:cfg.stock))*U;
+    var lap=num(cfg.lap);
+    if(!(stock>0)){errors.push(u.label(size)+': type the stock bar length.');return;}
+    if(noSplice&&run>stock+EPS){errors.push(mark+': one stirrup is longer than the stock bar.');return;}
+    var s=split(run,stock,lap);
+    if(!s){errors.push(mark+': the run is '+fmtLen(run,units)+', longer than the '+fmtLen(stock,units)+' stock bar. Type a lap for '+u.label(size)+' (shorter than the bar) in section 2.');return;}
+    (types[size]=types[size]||[]).push({len:s.last,q:count,mark:mark});
+    if(s.full){(full[size]=full[size]||[]).push({n:s.full*count,pieces:[{len:stock,mark:mark,q:1}],off:0});splices[size]=(splices[size]||0)+s.splices*count;}
+    lines.push(mark+': '+count+' × '+u.label(size)+', run '+fmtLen(run,units)+(s.full?' → each bar = '+s.full+' full '+fmtLen(stock,units)+' + 1 of '+fmtLen(s.last,units)+' (lap '+f2(lap,0)+' '+u.small+', '+s.splices+' splice'+(s.splices>1?'s':'')+')':' → one piece, no splice'));
+  }
+  P.elements.forEach(function(e,idx){
+    var name=(e.name||'E'+(idx+1)).trim(),lines=[];
+    function bad(m){errors.push(name+': '+m);}
+    var qty=num(e.qty),L=(units==='metric'?num(e.L):feet(e.L))*U,W=(units==='metric'?num(e.W):feet(e.W))*U,T=num(e.T),c=num(e.cover),end=e.end===''||e.end==null?0:num(e.end),bd=e.base===''||e.base==null?0:num(e.base);
+    if(!(qty>=1&&qty===Math.floor(qty)&&qty<=1000))return bad('quantity must be a whole number from 1 to 1000.');
+    if(!(L>0&&W>0&&T>0))return bad('type length, width and '+(e.type==='beam'?'depth':'thickness')+' (thickness, cover and spacing: numbers only, without the unit).');
+    if(!(c>=0))return bad('type the cover from your plans.');
+    if(!(end>=0&&bd>=0))return bad('end allowance and base depth must be numbers.');
+    if(!(L>2*c&&W>2*c&&T>(e.type==='beam'?2*c:c)))return bad('cover is too big for these dimensions.');
+    if(L>1000*U*10||W>1000*U*10)return bad('dimension looks too large. Check the units.');
+    var v=L*W*T*qty,b=L*W*bd*qty;
+    vol+=units==='metric'?v/1e9:v/46656;base+=units==='metric'?b/1e9:b/46656;
+    function across(dim,spacing,what){
+      var s=num(spacing);
+      if(!(s>0)){bad('type the '+what+' spacing.');return 0;}
+      var n=ceil((dim-2*c)/s)+1;
+      if(n>5000){bad(what+' spacing gives more than 5,000 bars. Check the units.');return 0;}
+      lines.push(what+': round up(('+f2(dim,0)+' − 2×'+c+') ÷ '+s+') + 1 = '+n+' bars ('+u.small+')');
+      return n;
+    }
+    var n,m=num(e.count);
+    if(e.type==='slab'){
+      var layers=num(e.layers)===2?2:1;
+      n=across(W,e.sp1,'bars along length');if(n)add(e.s1,L-2*c+end,n*layers*qty,name+' lengthwise',false,lines);
+      n=across(L,e.sp2,'bars along width');if(n)add(e.s2,W-2*c+end,n*layers*qty,name+' widthwise',false,lines);
+    }else{
+      if(!(m>=1&&m===Math.floor(m)&&m<=100))bad('type the number of longitudinal bars from your plans.');
+      else add(e.s1,L-2*c+end,m*qty,name+' longitudinal',false,lines);
+      if(e.type==='strip'){
+        if(e.s2!=='none'){n=across(L,e.sp2,'transverse bars');if(n)add(e.s2,W-2*c+end,n*qty,name+' transverse',false,lines);}
+      }else{
+        var hook=e.hook===''?0:num(e.hook);
+        if(!(hook>=0))bad('hook allowance must be a number.');
+        else if(e.s2!=='none'){
+          n=across(L,e.sp2,'stirrups');
+          var sl=2*(W-2*c)+2*(T-2*c)+hook;
+          if(n){lines.push('stirrup length: 2×('+f2(W,0)+' − 2×'+c+') + 2×('+f2(T,0)+' − 2×'+c+') + '+hook+' = '+f2(sl,0)+' '+u.small);add(e.s2,sl,n*qty,name+' stirrups',true,lines);}
+        }
+      }
+    }
+    steps.push({name:name,lines:lines});
+  });
+  if(!P.elements.length)errors.push('Add at least one element.');
+  var sizes=[];
+  u.sizes.forEach(function(s){
+    if(!types[s])return;
+    var cfg=P.sizes[s]||{},stock=(units==='metric'?num(cfg.stock===undefined?u.stock:cfg.stock):feet(cfg.stock===undefined?u.stock:cfg.stock))*U;
+    var spare=cfg.spare===undefined||cfg.spare===''?0:num(cfg.spare);
+    if(!(spare>=0&&spare===Math.floor(spare))){errors.push(u.label(s)+': spare bars must be a whole number.');spare=0;}
+    var cut=pack(types[s],stock,kerf||0),fl=full[s]||[];
+    var cutBars=cut.reduce(function(a,p){return a+p.n;},0),fullBars=fl.reduce(function(a,p){return a+p.n;},0),bars=cutBars+fullBars;
+    var sum=0,cnt=0;types[s].forEach(function(t){sum+=t.len*t.q;cnt+=t.q;});
+    var bound=ceil((sum+(kerf||0)*cnt)/(stock+(kerf||0)));
+    /* pieces longer than 1/(k+1) of a bar: at most k fit in one bar */
+    for(var k=1;k<=6;k++){var big=0;types[s].forEach(function(t){if((t.len+(kerf||0))*(k+1)>stock+(kerf||0)+EPS)big+=t.q;});bound=Math.max(bound,Math.ceil(big/k));}
+    var lower=fullBars+bound;
+    var pieces=sum+fullBars*stock,order=bars+spare;
+    var lenUnit=units==='metric'?1000:12;
+    sizes.push({size:s,stock:stock,bars:bars,cutBars:cutBars,fullBars:fullBars,spare:spare,order:order,lower:lower,splices:splices[s]||0,
+      patterns:fl.concat(cut),cutList:fl.map(function(p){return {len:stock,q:p.n,mark:p.pieces[0].mark};}).concat(types[s]).sort(function(a,b){return b.len-a.len;}),
+      offTotal:bars*stock-pieces,offPct:100*(bars*stock-pieces)/(bars*stock),mass:order*stock/lenUnit*u.unit(s)});
+  });
+  var gross=vol*(1+(waste||0)/100),ord=inc>0?ceil(gross/inc)*inc:gross;
+  return {errors:errors,sizes:sizes,steps:steps,conc:{net:vol,gross:gross,order:ord},base:base*(1+(baseX||0)/100),
+    mass:sizes.reduce(function(a,x){return a+x.mass;},0)};
+}
+
+/* ---------- state ---------- */
+var KEY='rebar069v1';
+function blank(units,type,n){
+  var d=UNITS[units].dsize,e={type:type,name:{slab:'Slab ',strip:'Footing ',beam:'Beam '}[type]+n,qty:'1',L:'',W:'',T:'',cover:'',s1:d,s2:d,sp1:'',sp2:'',count:'',end:'',hook:'',base:'',layers:'1'};
+  if(type==='beam')e.s2=UNITS[units].sizes[0];
+  return e;
+}
+function empty(units){return {waste:'10',inc:UNITS[units].inc,baseX:'0',kerf:'0',sizes:{},elements:[blank(units,'slab',1)]};}
+function example(units){
+  var p=empty(units);
+  function el(t,n,o){var e=blank(units,t,1),k;e.name=n;for(k in o)e[k]=o[k];return e;}
+  if(units==='metric'){
+    p.elements=[el('slab','Shed slab',{L:'6',W:'4',T:'100',cover:'50',s1:'10',s2:'10',sp1:'200',sp2:'200',base:'100'}),
+      el('strip','Footing',{L:'20',W:'0.5',T:'250',cover:'50',s1:'12',s2:'10',count:'3',sp2:'300'}),
+      el('beam','Grade beam',{qty:'2',L:'8',W:'0.3',T:'400',cover:'40',s1:'12',s2:'8',count:'4',sp2:'200',hook:'200'})];
+    p.sizes={8:{lap:'400',stock:'6'},10:{lap:'500',stock:'6'},12:{lap:'600',stock:'6'}};
+  }else{
+    p.elements=[el('slab','Shed slab',{L:'20',W:'12',T:'4',cover:'2',s1:'3',s2:'3',sp1:'18',sp2:'18',base:'4'}),
+      el('strip','Footing',{L:'64',W:'1.5',T:'10',cover:'3',s1:'4',s2:'3',count:'2',sp2:'24'}),
+      el('slab','Pier pad',{qty:'4',L:'2',W:'2',T:'12',cover:'3',s1:'4',s2:'4',sp1:'8',sp2:'8'})];
+    p.sizes={3:{lap:'18',stock:'20'},4:{lap:'24',stock:'20'}};
+  }
+  return p;
+}
+var S={units:'imperial',metric:empty('metric'),imperial:empty('imperial')};
+function valid(o){return o&&UNITS[o.units]&&['metric','imperial'].every(function(k){var p=o[k];return p&&p.sizes&&Array.isArray(p.elements)&&p.elements.length<=60&&p.elements.every(function(e){return e&&/^(slab|strip|beam)$/.test(e.type)&&/^\d+$/.test(e.s1)&&/^(\d+|none)$/.test(e.s2);});});}
+try{var saved=JSON.parse(localStorage.getItem(KEY));if(valid(saved))S=saved;}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+/* ---------- UI ---------- */
+var $=function(i){return document.getElementById(i);};
+function h(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function P(){return S[S.units];}
+function fields(e){
+  var u=UNITS[S.units],l=u.len,s=u.small,f=[['qty','Quantity'],['L','Length ('+l+')'],['W','Width ('+l+')'],['T',(e.type==='beam'?'Depth':'Thickness')+' ('+s+')'],['cover','Cover ('+s+')']];
+  if(e.type==='slab')f.push(['layers','Layers of bars'],['s1','Lengthwise bar size'],['sp1','Lengthwise spacing ('+s+')'],['s2','Widthwise bar size'],['sp2','Widthwise spacing ('+s+')']);
+  if(e.type==='strip')f.push(['s1','Longitudinal bar size'],['count','Number of longitudinal bars'],['s2','Transverse bar size'],['sp2','Transverse spacing ('+s+')']);
+  if(e.type==='beam')f.push(['s1','Longitudinal bar size'],['count','Longitudinal bars (top + bottom)'],['s2','Stirrup bar size'],['sp2','Stirrup spacing ('+s+')'],['hook','Stirrup hooks, total ('+s+')']);
+  f.push(['end','End hooks/bends per straight bar ('+s+')'],['base','Gravel base depth ('+s+')']);
+  return f;
+}
+function drawElements(){
+  var u=UNITS[S.units],kind={slab:'Slab or pad footing',strip:'Strip footing',beam:'Grade beam'};
+  $('elements').innerHTML=P().elements.map(function(e,i){
+    return '<div class="tarjeta el" data-i="'+i+'"><header><div class="campo"><label for="n'+i+'">'+kind[e.type]+'</label><input id="n'+i+'" data-k="name" value="'+h(e.name)+'"></div><button type="button" class="btn btn-secundario mini" data-dup="'+i+'">Duplicate</button><button type="button" class="btn btn-secundario mini" data-del="'+i+'">Remove</button></header><div class="fila">'+
+    fields(e).map(function(f){
+      var k=f[0],id=k+i,ctl;
+      if(k==='s1'||k==='s2'){
+        ctl='<select id="'+id+'" data-k="'+k+'">'+u.sizes.map(function(z){return '<option value="'+z+'"'+(e[k]===z?' selected':'')+'>'+u.label(z)+'</option>';}).join('')+(k==='s2'&&e.type!=='slab'?'<option value="none"'+(e[k]==='none'?' selected':'')+'>none</option>':'')+'</select>';
+      }else if(k==='layers'){
+        ctl='<select id="'+id+'" data-k="layers"><option value="1">1</option><option value="2"'+(e.layers==='2'?' selected':'')+'>2 (top and bottom)</option></select>';
+      }else ctl='<input id="'+id+'" data-k="'+k+'" value="'+h(e[k]==null?'':e[k])+'"'+(S.units==='metric'||(k!=='L'&&k!=='W')?' inputmode="decimal"':'')+(k==='end'||k==='base'||k==='hook'?' placeholder="0"':'')+'>';
+      return '<div class="campo"><label for="'+id+'">'+f[1]+'</label>'+ctl+'</div>';
+    }).join('')+'</div></div>';
+  }).join('');
+}
+function used(){
+  var u=UNITS[S.units],set={};
+  P().elements.forEach(function(e){set[e.s1]=1;if(e.s2!=='none')set[e.s2]=1;});
+  return u.sizes.filter(function(z){return set[z];});
+}
+function drawSizes(){
+  var u=UNITS[S.units];
+  $('sizes').innerHTML='<tr><th>Bar</th><th>Lap ('+u.small+')</th><th>Stock length ('+u.len+')</th><th>Spare bars</th></tr>'+used().map(function(z){
+    var c=P().sizes[z]||{};
+    function inp(k,v,label){return '<input data-z="'+z+'" data-k="'+k+'" value="'+h(v)+'" inputmode="decimal" aria-label="'+label+' for '+u.label(z)+'">';}
+    return '<tr><td><b>'+u.label(z)+'</b></td><td>'+inp('lap',c.lap||'','Lap')+'</td><td>'+inp('stock',c.stock===undefined?u.stock:c.stock,'Stock length')+'</td><td>'+inp('spare',c.spare||'','Spare bars')+'</td></tr>';
+  }).join('');
+}
+function drawTop(){
+  var u=UNITS[S.units];
+  $('units').value=S.units;['waste','inc','baseX','kerf'].forEach(function(k){$(k).value=P()[k];});
+  $('inc-l').textContent='Concrete order step ('+u.vol+')';$('kerf-l').textContent='Lost per cut ('+u.small+')';
+}
+var last=null;
+function render(){
+  var u=UNITS[S.units],r=compute(P(),S.units),out=$('results');
+  last=null;save();
+  var untouched=P().elements.every(function(e){return !e.L&&!e.W&&!e.T;});
+  if(untouched){out.innerHTML='<div class="nota">Fill in an element above, or press <b>Try the example</b> to see a full result.</div>';return;}
+  if(r.errors.length){out.innerHTML='<div class="tarjeta"><h2>Check these entries</h2><ul>'+r.errors.map(function(e){return '<li class="err">'+h(e)+'</li>';}).join('')+'</ul></div>';return;}
+  last=r;
+  var lenU=S.units==='metric'?1000:12;
+  var html='<div class="tarjeta"><h2>Your order</h2><div class="kpis"><div><div class="resultado">'+r.sizes.reduce(function(a,x){return a+x.order;},0)+'</div>stock bars</div><div><div class="resultado">'+f2(r.conc.order)+' '+u.vol+'</div>concrete to order</div><div><div class="resultado">'+f2(r.mass,0)+' '+u.mass+'</div>steel bought</div>'+(r.base>0?'<div><div class="resultado">'+f2(r.base)+' '+u.vol+'</div>gravel base</div>':'')+'</div>'+
+  '<div class="tabla-scroll"><table><tr><th>Bar</th><th class="num">Buy</th><th>Stock length</th><th class="num">Splices</th><th class="num">Offcuts</th><th class="num">Weight ('+u.mass+')</th></tr>'+r.sizes.map(function(x){
+    return '<tr><td><b>'+u.label(x.size)+'</b></td><td class="num"><b>'+x.order+'</b>'+(x.spare?' <span class="pequeno tenue">incl. '+x.spare+' spare</span>':'')+'</td><td>'+fmtLen(x.stock,S.units)+'</td><td class="num">'+x.splices+'</td><td class="num">'+f2(x.offTotal/lenU,1)+' '+u.len+' ('+f2(x.offPct,1)+'%)</td><td class="num">'+f2(x.mass,0)+'</td></tr>';}).join('')+'</table></div>'+
+  '<p class="pequeno tenue">Concrete: '+f2(r.conc.net)+' '+u.vol+' net, '+f2(r.conc.gross)+' with extra. Check lap, cover and dimensions against your plans before ordering.</p>'+
+  '<div class="acciones no-imprimir"><button class="btn" type="button" id="b-print">Print / save as PDF</button><button class="btn btn-secundario" type="button" id="b-csv">Download cut list (CSV)</button></div></div>';
+  r.sizes.forEach(function(x){
+    html+='<h2 style="margin-top:28px">'+u.label(x.size)+' cut list</h2><div class="tabla-scroll"><table><tr><th>Piece length</th><th class="num">Quantity</th><th>For</th></tr>'+x.cutList.map(function(c){return '<tr><td>'+fmtLen(c.len,S.units)+'</td><td class="num">'+c.q+'</td><td>'+h(c.mark)+'</td></tr>';}).join('')+'</table></div>'+
+    '<h3 style="margin-top:16px">How to cut the '+(x.bars)+' bars</h3><p class="pequeno tenue">'+(x.bars===x.lower?'This equals the theoretical minimum number of bars.':'Theoretical lower bound: '+x.lower+' bars. The plan uses '+x.bars+'; the bound may not be reachable.')+'</p><div class="tabla-scroll"><table><tr><th class="num">Bars</th><th>Cut from each bar</th><th>Offcut each</th><th></th></tr>'+x.patterns.map(function(p){
+      return '<tr><td class="num"><b>'+p.n+' ×</b></td><td>'+p.pieces.map(function(q){return q.q+' × '+fmtLen(q.len,S.units)+' <span class="pequeno tenue">'+h(q.mark)+'</span>';}).join('<br>')+'</td><td>'+fmtLen(p.off,S.units)+'</td><td><div class="bar" aria-hidden="true">'+p.pieces.map(function(q){var a='';for(var i=0;i<Math.min(q.q,40);i++)a+='<i style="width:'+(100*q.len/x.stock)+'%"></i>';return a;}).join('')+'</div></td></tr>';}).join('')+'</table></div>';
+  });
+  html+='<h2 style="margin-top:28px">Formulas used on your numbers</h2>'+r.steps.map(function(s){return '<details><summary>'+h(s.name)+'</summary><ul>'+s.lines.map(function(l){return '<li class="pequeno">'+h(l)+'</li>';}).join('')+'</ul></details>';}).join('');
+  if(S.units==='imperial')html+='<p class="pequeno tenue">Lengths are shown to the nearest 1/8 in.</p>';
+  out.innerHTML=html;
+}
+function all(){drawTop();drawElements();drawSizes();render();}
+
+$('units').addEventListener('change',function(){S.units=this.value;all();});
+['waste','inc','baseX','kerf'].forEach(function(k){$(k).addEventListener('input',function(){P()[k]=this.value.trim();render();});});
+$('elements').addEventListener('input',function(ev){
+  var t=ev.target,k=t.getAttribute('data-k');if(!k)return;
+  var i=+t.closest('[data-i]').getAttribute('data-i');P().elements[i][k]=k==='name'?t.value:t.value.trim();
+  if(k==='s1'||k==='s2')drawSizes();render();
+});
+$('elements').addEventListener('click',function(ev){
+  var d=ev.target.getAttribute('data-del'),c=ev.target.getAttribute('data-dup');
+  if(d!==null){P().elements.splice(+d,1);all();}
+  if(c!==null){var e=JSON.parse(JSON.stringify(P().elements[+c]));e.name+=' copy';P().elements.splice(+c+1,0,e);all();}
+});
+document.querySelectorAll('[data-add]').forEach(function(b){b.addEventListener('click',function(){
+  if(P().elements.length>=60)return;
+  var t=this.getAttribute('data-add');P().elements.push(blank(S.units,t,P().elements.length+1));all();
+});});
+$('sizes').addEventListener('input',function(ev){
+  var t=ev.target,z=t.getAttribute('data-z');if(!z)return;
+  (P().sizes[z]=P().sizes[z]||{})[t.getAttribute('data-k')]=t.value.trim();render();
+});
+function hasWork(){return P().elements.some(function(e){return e.L||e.W;})&&JSON.stringify(P())!==JSON.stringify(example(S.units));}
+$('b-example').addEventListener('click',function(){
+  if(hasWork()&&!confirm('Replace your current entries with the example?'))return;
+  S[S.units]=example(S.units);$('note').textContent='Example data loaded: replace every value with what your plans say.';all();
+  $('results').scrollIntoView({behavior:'smooth'});
+});
+$('b-clear').addEventListener('click',function(){
+  if(hasWork()&&!confirm('Delete your current entries?'))return;
+  S[S.units]=empty(S.units);$('note').textContent='Your entries are saved on this device only.';all();
+});
+$('results').addEventListener('click',function(ev){
+  if(ev.target.id==='b-print'){var d=document.querySelectorAll('#results details');d.forEach(function(x){x.open=true;});window.print();}
+  if(ev.target.id==='b-csv'&&last){
+    var u=UNITS[S.units],rows=[['Bar','Stock length ('+u.len+')','Piece length ('+u.len+')','Quantity','For']];
+    last.sizes.forEach(function(x){x.cutList.forEach(function(c){rows.push([u.label(x.size),+(x.stock/u.U).toFixed(4),+(c.len/u.U).toFixed(4),c.q,c.mark]);});});
+    Tabla.descargarCSV('rebar-cut-list.csv',rows);
+  }
+});
+$('b-save').addEventListener('click',function(){
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='rebar-project.json';document.body.appendChild(a);a.click();a.remove();
+});
+$('f-load').addEventListener('change',function(){
+  var f=this.files[0];if(!f)return;var me=this;
+  f.text().then(function(t){var o;try{o=JSON.parse(t);}catch(e){}if(valid(o)){S=o;all();$('note').textContent='Backup restored.';}else $('note').textContent='That file is not a backup from this page.';me.value='';});
+});
+
+window.addEventListener('beforeprint',function(){document.querySelectorAll('#results details').forEach(function(x){x.open=true;});});
+
+window.__autoprueba=function(){
+  var fails=[];function eq(a,b,m){if(Math.abs(a-b)>0.001)fails.push(m+': '+a+' ≠ '+b);}
+  var p=empty('metric');p.elements=[blank('metric','slab',1)];
+  var e=p.elements[0];e.L='6';e.W='4';e.T='100';e.cover='50';e.sp1='200';e.sp2='200';
+  var r=compute(p,'metric');
+  eq(r.errors.length,0,'slab errors');eq(r.sizes[0].bars,52,'slab bars (21 + 31)');eq(r.conc.net,2.4,'concrete');eq(r.conc.order,2.75,'order step');
+  var s=split(13900,6000,500);eq(s.full,2,'full pieces');eq(s.last,2900,'last piece');
+  eq(pack([{len:2000,q:9,mark:'a'}],6000,0)[0].n,3,'no kerf');
+  eq(pack([{len:2000,q:9,mark:'a'}],6000,5).reduce(function(a,x){return a+x.n;},0),5,'with kerf');
+  var mix=pack([{len:3500,q:4,mark:'a'},{len:2500,q:4,mark:'b'}],6000,0);eq(mix[0].n,4,'offcut reuse');eq(mix[0].off,0,'offcut zero');
+  var b=empty('metric'),x=blank('metric','beam',1);x.L='8';x.W='0.3';x.T='400';x.cover='40';x.count='4';x.sp2='200';x.hook='200';x.s1='12';x.s2='8';b.elements=[x];b.sizes={12:{lap:'600'}};
+  var rb=compute(b,'metric');eq(rb.errors.length,0,'beam errors');eq(rb.sizes[0].cutList[0].len,1280,'stirrup length');eq(rb.sizes[0].cutList[0].q,41,'stirrup count');
+  eq(feet('12\' 6 1/2"'),12+6.5/12,'feet and inches');eq(feet('6"'),0.5,'inches only');eq(feet("12' 6"),12.5,'feet inches, no inch mark');eq(feet('12.5'),12.5,'decimal feet');eq(UNITS.imperial.unit('4')*20,13.36,'#4 weight');
+  return {ok:!fails.length,detalle:fails.join('; ')||'all known cases match'};
+};
+all();
+})();
+</script>
+<script src="comun/config.js"></script>
+<script src="../comun/base.js"></script>
+</body>
+</html>
